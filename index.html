@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gym Tracker</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div class="app">
+
+  <section id="screen-today" class="screen" data-screen="today">
+    <h1>Today</h1>
+  </section>
+
+  <section id="screen-program" class="screen" data-screen="program" hidden>
+    <h1>Program</h1>
+  </section>
+
+  <section id="screen-exercises" class="screen" data-screen="exercises" hidden>
+    <h1>Exercises</h1>
+  </section>
+
+  <section id="screen-body" class="screen" data-screen="body" hidden>
+    <h1>Body</h1>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab" data-tab="today">Today</button>
+    <button class="tab" data-tab="program">Program</button>
+    <button class="tab" data-tab="exercises">Exercises</button>
+    <button class="tab" data-tab="body">Body</button>
+  </nav>
+
+</div>
+
+<script type="module" src="./router.js"></script>
+</body>
+</html>
