@@ -1,16 +1,19 @@
 // Shows/hides <section class="screen"> elements based on the active tab,
 // and calls each screen module's render function. No history/back-stack —
-// this is a single-level tab app.
+// this is a single-level tab app. Also owns entering/exiting the full-screen
+// live logging session, since that's the one cross-screen navigation the
+// app needs (screens never import each other for navigation).
 import { db } from './db.js';
 import { renderTodayScreen } from './home.js';
 import { renderProgramScreen, openCreateForm } from './programs.js';
 import { renderExercisesScreen } from './exercises.js';
 import { renderOnboardingScreen } from './onboarding.js';
+import { getOrCreateSessionForWorkout, renderSessionScreen } from './session.js';
 
 const TABS = ['today', 'program', 'exercises', 'body'];
 
 const RENDERERS = {
-  today: renderTodayScreen,
+  today: () => renderTodayScreen(startWorkout),
   program: renderProgramScreen,
   exercises: renderExercisesScreen,
   body: () => {} // static content in index.html for now
@@ -25,7 +28,14 @@ function showScreen(name) {
     tabButton.classList.toggle('on', active);
   }
   document.getElementById('screen-onboarding').hidden = true;
+  document.getElementById('screen-session').hidden = true;
+  document.getElementById('tab-bar').hidden = false;
   RENDERERS[name]();
+}
+
+async function startWorkout(workoutId) {
+  const session = await getOrCreateSessionForWorkout(workoutId);
+  await renderSessionScreen(session.id, () => showScreen('today'));
 }
 
 function initTabs() {

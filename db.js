@@ -116,3 +116,41 @@ export async function createLadderPreset({ name, rungs }) {
   await db.ladderPresets.put(preset);
   return preset;
 }
+
+// ---------- Sessions ----------
+
+export async function createSession({ workoutId, programId, date, targetsSnapshot }) {
+  const session = { id: newId(), workoutId, programId, date, targetsSnapshot, modifiedAt: now() };
+  await db.sessions.put(session);
+  return session;
+}
+
+export async function getLastSessionForWorkout(workoutId) {
+  const sessions = await db.sessions.where('workoutId').equals(workoutId).toArray();
+  sessions.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  return sessions[0] ?? null;
+}
+
+// The most recently logged Set for this exact exercise, anywhere — used to
+// pre-fill a fresh set so the owner never faces a blank field.
+export async function getLastLoggedSet(exerciseId) {
+  const sets = await db.sets.where('exerciseId').equals(exerciseId)
+    .filter((s) => s.done).toArray();
+  sets.sort((a, b) => b.modifiedAt - a.modifiedAt);
+  return sets[0] ?? null;
+}
+
+// ---------- Sets ----------
+
+export async function getSetsForSession(sessionId) {
+  const sets = await db.sets.where('sessionId').equals(sessionId).toArray();
+  return sets.sort((a, b) => a.order - b.order);
+}
+
+export async function createSets(sets) {
+  await db.sets.bulkPut(sets);
+}
+
+export async function updateSet(id, changes) {
+  await db.sets.update(id, { ...changes, modifiedAt: now() });
+}

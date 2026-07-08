@@ -178,3 +178,60 @@ button, input, select, textarea {
 
 /* ---------- empty state ---------- */
 .empty-state { text-align: center; padding: 40px 20px; color: var(--ink-sub); font-size: 13.5px; }
+
+/* ---------- hero (Today) ---------- */
+.hero { background: var(--forest); color: #EFF2EA; border-radius: var(--radius-lg); padding: 20px; position: relative; overflow: hidden; }
+.hero .lg { position: absolute; right: -30px; bottom: -40px; width: 170px; height: 170px; border-radius: 50%; background: rgba(255,255,255,.05); }
+.hero .eyebrow { color: #A9BBA8; }
+.hero h2 { font-family: 'Fraunces', serif; font-size: 26px; font-weight: 600; margin: 8px 0 3px; letter-spacing: -.01em; }
+.hero .meta { font-size: 12.5px; color: #B9C7B6; margin-bottom: 16px; }
+.hero .btn { background: #EFF2EA; color: var(--forest); margin-top: 2px; }
+
+/* ---------- set rows (logging) ---------- */
+.setrow {
+  display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); padding: 11px 13px; margin-bottom: 8px;
+}
+.setrow.cur { border-color: var(--forest); border-width: 1.5px; box-shadow: 0 0 0 3px var(--forest-soft); }
+.setrow.done { opacity: .6; }
+.setrow .sn {
+  width: 22px; height: 22px; border-radius: 50%; background: var(--surface-sub); color: var(--ink-sub);
+  display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0;
+}
+.setrow.done .sn { background: var(--forest); color: #EFF2EA; }
+.setrow .val { font-size: 15px; font-weight: 600; color: var(--ink); }
+.setrow.upcoming .val { color: var(--ink-sub); }
+.setrow .unit { font-size: 11px; color: var(--ink-sub); font-weight: 500; }
+.setrow .grow { flex: 1; }
+.setrow .check { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); flex-shrink: 0; }
+.setrow.done .check { background: var(--forest); border-color: var(--forest); }
+
+/* ---------- stepper ---------- */
+.stepper { display: flex; align-items: center; gap: 14px; background: var(--surface-sub); border-radius: 999px; padding: 5px; width: fit-content; }
+.stepper button {
+  width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--surface);
+  font-size: 20px; color: var(--forest); box-shadow: var(--shadow); cursor: pointer;
+}
+.stepper .num { font-family: 'Fraunces', serif; font-size: 20px; font-weight: 700; min-width: 34px; text-align: center; color: var(--forest-deep); }
+
+/* ---------- rest pill ---------- */
+.rest {
+  position: sticky; top: 0; background: var(--forest-deep); color: #EFF2EA;
+  border-radius: 999px; padding: 9px 16px; display: flex; align-items: center; justify-content: space-between;
+  font-size: 12.5px; font-weight: 600; box-shadow: var(--shadow); margin-bottom: 14px; z-index: 5;
+}
+.rest button { background: none; border: none; color: inherit; opacity: .75; font: inherit; cursor: pointer; }
+
+/* ---------- stopwatch dial ---------- */
+.dial { width: 150px; height: 150px; margin: 8px auto 12px; position: relative; }
+.dial svg { transform: rotate(-90deg); }
+.dial .t { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.dial .t .big { font-family: 'Fraunces', serif; font-size: 34px; font-weight: 600; color: var(--forest-deep); }
+.dial .t .sm { font-size: 11px; color: var(--ink-sub); }
+
+/* ---------- session completion ---------- */
+.complete-wrap { flex: 1; display: flex; flex-direction: column; justify-content: center; text-align: center; padding: 26px; }
+.metric { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.metric:last-child { border: none; }
+.metric .ml { font-size: 13.5px; color: var(--ink); }
+.metric .mv { font-size: 15px; font-weight: 600; color: var(--forest-deep); }
