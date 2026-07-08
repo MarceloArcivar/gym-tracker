@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gym Tracker — UX Mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* ---- Palette: earthy, organic, deep forest green as the sole accent ---- */
+  --bg:          #F3F1E9;   /* warm green-tinted paper */
+  --surface:     #FBFAF5;   /* cards */
+  --surface-sub: #ECE9DD;   /* recessed / rails */
+  --line:        #DDD8C7;   /* hairlines */
+  --forest:      #2E4034;   /* THE accent — deep forest green */
+  --forest-deep: #1F2C24;   /* pressed / text-on-light headings */
+  --forest-soft: #E4EAE1;   /* accent tint fill */
+  --moss:        #5B7060;   /* secondary green text */
+  --ink:         #23261F;   /* primary text */
+  --ink-sub:     #6C6F63;   /* secondary text */
+  --gold:        #B98A3C;   /* PR / earned marker (used sparingly) */
+  --clay:        #9C5B49;   /* quiet warning: plateau/regression only */
+  --radius-lg:   26px;
+  --radius-md:   18px;
+  --radius-sm:   12px;
+  --shadow:      0 1px 2px rgba(31,44,36,.04), 0 6px 20px rgba(31,44,36,.06);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:'Inter',system-ui,sans-serif;
+  background:var(--bg);
+  color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+  padding:48px 20px 80px;
+  line-height:1.45;
+}
+.page-head{max-width:1180px;margin:0 auto 40px}
+.page-head h1{
+  font-family:'Fraunces',serif;font-weight:600;font-size:38px;
+  color:var(--forest-deep);letter-spacing:-.02em;
+}
+.page-head p{color:var(--ink-sub);margin-top:8px;max-width:640px;font-size:15px}
+.tokens{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.swatch{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);
+  border-radius:999px;padding:6px 14px 6px 6px;font-size:12.5px;color:var(--ink-sub)}
+.dot{width:22px;height:22px;border-radius:50%}
+
+.grid{max-width:1180px;margin:0 auto;display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:34px 28px}
+.flow-label{grid-column:1/-1;font-family:'Fraunces',serif;font-size:22px;color:var(--forest-deep);
+  font-weight:600;margin-top:26px;padding-bottom:10px;border-bottom:1px solid var(--line);letter-spacing:-.01em}
+.flow-label span{font-family:'Inter';font-size:12.5px;color:var(--moss);font-weight:500;
+  display:block;margin-top:3px;letter-spacing:0}
+
+.frame-wrap{display:flex;flex-direction:column;gap:10px}
+.frame-cap{font-size:12.5px;color:var(--ink-sub);padding-left:4px}
+.frame-cap b{color:var(--forest);font-weight:600}
+/* phone frame */
+.phone{
+  width:320px;height:660px;background:var(--bg);border-radius:38px;
+  border:8px solid #23261F;box-shadow:var(--shadow);overflow:hidden;position:relative;
+  display:flex;flex-direction:column;
+}
+.status{height:30px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 22px;font-size:11px;color:var(--ink-sub);font-weight:600;flex-shrink:0}
+.screen{flex:1;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.scr-body{flex:1;overflow-y:auto;padding:6px 18px 12px}
+.scr-body::-webkit-scrollbar{display:none}
+
+/* ---------- shared components ---------- */
+.h-title{font-family:'Fraunces',serif;font-size:25px;font-weight:600;color:var(--forest-deep);
+  letter-spacing:-.02em;margin:8px 0 2px}
+.h-sub{font-size:13px;color:var(--ink-sub);margin-bottom:16px}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--moss)}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);
+  padding:16px;box-shadow:var(--shadow)}
+.card+.card{margin-top:12px}
+
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  background:var(--forest);color:#F3F1E9;border:none;border-radius:999px;
+  padding:15px;font:600 15px 'Inter';cursor:pointer}
+.btn-ghost{background:transparent;color:var(--forest);border:1.5px solid var(--forest)}
+.btn-soft{background:var(--forest-soft);color:var(--forest);border:none}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--forest-soft);color:var(--forest);
+  border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600}
+.pill-gold{background:#F4EBD7;color:var(--gold)}
+.pill-line{background:transparent;border:1px solid var(--line);color:var(--ink-sub);font-weight:500}
+
+/* bottom tab */
+.tabs{height:62px;background:var(--surface);border-top:1px solid var(--line);
+  display:flex;justify-content:space-around;align-items:center;flex-shrink:0}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--ink-sub);font-weight:500}
+.tab.on{color:var(--forest)}
+.tab .ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7}
+.tab.on .ic{stroke-width:2}
+
+/* today hero */
+.hero{background:var(--forest);color:#EFF2EA;border-radius:var(--radius-lg);padding:20px;position:relative;overflow:hidden}
+.hero .lg{position:absolute;right:-30px;bottom:-40px;width:170px;height:170px;border-radius:50%;
+  background:rgba(255,255,255,.05)}
+.hero .eyebrow{color:#A9BBA8}
+.hero h2{font-family:'Fraunces',serif;font-size:26px;font-weight:600;margin:8px 0 3px;letter-spacing:-.01em}
+.hero .meta{font-size:12.5px;color:#B9C7B6;margin-bottom:16px}
+.hero .btn{background:#EFF2EA;color:var(--forest);margin-top:2px}
+
+/* week strip */
+.week{display:flex;gap:6px;justify-content:space-between;margin-top:4px}
+.day{flex:1;text-align:center}
+.day .d{font-size:10px;color:var(--ink-sub);margin-bottom:5px}
+.day .dot2{width:26px;height:26px;border-radius:50%;margin:0 auto;border:1.5px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--ink-sub)}
+.day.done .dot2{background:var(--forest);border-color:var(--forest);color:#EFF2EA}
+.day.today .dot2{border-color:var(--forest);border-width:2px;color:var(--forest);font-weight:700}
+
+/* set rows (logging) */
+.ex-head{display:flex;align-items:baseline;justify-content:space-between;margin:2px 0 3px}
+.ex-head .n{font-family:'Fraunces',serif;font-size:20px;font-weight:600;color:var(--forest-deep)}
+.ex-head .c{font-size:11.5px;color:var(--ink-sub);font-weight:600}
+.setrow{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius-sm);padding:11px 13px;margin-bottom:8px}
+.setrow.cur{border-color:var(--forest);border-width:1.5px;background:var(--surface);box-shadow:0 0 0 3px var(--forest-soft)}
+.setrow.done{opacity:.6}
+.setrow .sn{width:22px;height:22px;border-radius:50%;background:var(--surface-sub);color:var(--ink-sub);
+  display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+.setrow.done .sn{background:var(--forest);color:#EFF2EA}
+.setrow .val{font-size:15px;font-weight:600;color:var(--ink)}
+.setrow .unit{font-size:11px;color:var(--ink-sub);font-weight:500}
+.setrow .grow{flex:1}
+.check{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);flex-shrink:0}
+.setrow.done .check{background:var(--forest);border-color:var(--forest)}
+
+.stepper{display:flex;align-items:center;gap:14px;background:var(--surface-sub);border-radius:999px;padding:5px}
+.stepper button{width:34px;height:34px;border-radius:50%;border:none;background:var(--surface);
+  font-size:20px;color:var(--forest);box-shadow:var(--shadow)}
+.stepper .num{font-size:20px;font-weight:700;min-width:34px;text-align:center;color:var(--forest-deep)}
+
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chip{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 14px;
+  font-size:13px;color:var(--ink-sub);font-weight:500}
+.chip.on{background:var(--forest);border-color:var(--forest);color:#EFF2EA;font-weight:600}
+
+/* rest pill */
+.rest{position:absolute;top:8px;left:18px;right:18px;background:var(--forest-deep);color:#EFF2EA;
+  border-radius:999px;padding:9px 16px;display:flex;align-items:center;justify-content:space-between;
+  font-size:12.5px;font-weight:600;box-shadow:var(--shadow);z-index:5}
+
+/* stopwatch dial */
+.dial{width:150px;height:150px;margin:8px auto 12px;position:relative}
+.dial svg{transform:rotate(-90deg)}
+.dial .t{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.dial .t .big{font-family:'Fraunces',serif;font-size:34px;font-weight:600;color:var(--forest-deep)}
+.dial .t .sm{font-size:11px;color:var(--ink-sub)}
+
+/* sparkline */
+.spark{width:100%;height:52px}
+
+/* level up takeover */
+.takeover{position:absolute;inset:0;background:linear-gradient(160deg,#2E4034,#1F2C24);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  padding:32px;z-index:20;color:#EFF2EA}
+.takeover .ring{width:96px;height:96px;border-radius:50%;border:2px solid rgba(255,255,255,.25);
+  display:flex;align-items:center;justify-content:center;margin-bottom:22px;position:relative}
+.takeover .ring::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:1px solid rgba(255,255,255,.1)}
+.takeover .ring svg{width:44px;height:44px;stroke:#EFF2EA;fill:none;stroke-width:1.6}
+.takeover .eyebrow{color:#9FB49E;margin-bottom:14px}
+.takeover h2{font-family:'Fraunces',serif;font-size:30px;font-weight:600;line-height:1.15;margin-bottom:12px;letter-spacing:-.01em}
+.takeover p{font-size:14px;color:#C3D0C0;max-width:230px;margin-bottom:6px}
+.takeover .rung-move{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.08);
+  border-radius:999px;padding:9px 18px;margin:16px 0 26px;font-size:14px;font-weight:600}
+.takeover .rung-move .to{color:#EFF2EA}
+.takeover .rung-move .fr{color:#9FB49E}
+.takeover .btn{background:#EFF2EA;color:var(--forest);max-width:230px}
+.takeover .later{color:#9FB49E;font-size:13px;margin-top:14px;font-weight:500}
+
+/* nudge (quiet) */
+.nudge{border-radius:var(--radius-sm);padding:12px 14px;display:flex;gap:11px;align-items:flex-start;font-size:12.5px;line-height:1.4}
+.nudge.ready{background:var(--forest-soft);color:var(--forest)}
+.nudge.plateau{background:#F1E7DF;color:var(--clay)}
+.nudge .ni{width:18px;height:18px;flex-shrink:0;margin-top:1px;stroke:currentColor;fill:none;stroke-width:1.8}
+.nudge b{font-weight:700}
+
+/* generic list row */
+.lrow{display:flex;align-items:center;gap:12px;padding:13px 4px;border-bottom:1px solid var(--line)}
+.lrow:last-child{border:none}
+.lrow .ico{width:38px;height:38px;border-radius:12px;background:var(--forest-soft);flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;color:var(--forest);font-weight:700;font-size:13px}
+.lrow .tt{flex:1}
+.lrow .tt .a{font-size:14px;font-weight:600;color:var(--ink)}
+.lrow .tt .b{font-size:11.5px;color:var(--ink-sub)}
+.lrow .more{color:var(--ink-sub);font-size:20px}
+
+.seg{display:flex;background:var(--surface-sub);border-radius:999px;padding:3px;gap:2px;margin-bottom:14px}
+.seg span{flex:1;text-align:center;font-size:12px;font-weight:600;color:var(--ink-sub);padding:7px;border-radius:999px}
+.seg span.on{background:var(--surface);color:var(--forest);box-shadow:var(--shadow)}
+
+.metric{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.metric:last-child{border:none}
+.metric .ml{font-size:13.5px;color:var(--ink)}
+.metric .mv{font-size:15px;font-weight:600;color:var(--forest-deep)}
+.metric .md{font-size:11px;color:var(--moss);font-weight:600}
+
+.field{background:var(--surface-sub);border-radius:var(--radius-sm);padding:11px 14px;margin-bottom:10px}
+.field .fl{font-size:10.5px;color:var(--ink-sub);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.field .fv{font-size:16px;font-weight:600;color:var(--forest-deep);margin-top:2px}
+
+.note{font-size:11px;color:var(--ink-sub);font-style:italic;text-align:center;margin-top:8px}
+.welcome{flex:1;display:flex;flex-direction:column;justify-content:center;padding:26px;text-align:center}
+.welcome .mark{width:60px;height:60px;border-radius:20px;background:var(--forest);margin:0 auto 20px;
+  display:flex;align-items:center;justify-content:center}
+.welcome .mark svg{width:32px;height:32px;stroke:#EFF2EA;fill:none;stroke-width:1.6}
+.welcome h2{font-family:'Fraunces',serif;font-size:27px;font-weight:600;color:var(--forest-deep);margin-bottom:8px}
+.welcome p{font-size:13.5px;color:var(--ink-sub);margin-bottom:26px}
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <h1>Personal Gym Tracker — UX Design</h1>
+  <p>Calm, organic, light. Deep forest green as the single accent against warm green-tinted paper. Rounded-soft shapes, neutral everyday microcopy, and one deliberately big moment: the full-screen level-up. Every user flow below.</p>
+  <div class="tokens">
+    <div class="swatch"><span class="dot" style="background:#F3F1E9"></span>Paper #F3F1E9</div>
+    <div class="swatch"><span class="dot" style="background:#2E4034"></span>Forest #2E4034</div>
+    <div class="swatch"><span class="dot" style="background:#E4EAE1"></span>Forest tint #E4EAE1</div>
+    <div class="swatch"><span class="dot" style="background:#5B7060"></span>Moss #5B7060</div>
+    <div class="swatch"><span class="dot" style="background:#B98A3C"></span>Gold / PR #B98A3C</div>
+    <div class="swatch"><span class="dot" style="background:#9C5B49"></span>Clay / caution #9C5B49</div>
+    <div class="swatch"><span class="dot" style="background:#fff;border:1px solid #ccc"></span>Fraunces + Inter</div>
+  </div>
+</div>
+
+<div class="grid">
+
+<!-- ============ FLOW 5 (first) : ONBOARDING ============ -->
+<div class="flow-label">Flow 5 — First run<span>The very first thing a new install shows, before Today exists.</span></div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Welcome</b> — zero programs saved</div>
+  <div class="phone"><div class="status"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen"><div class="welcome">
+      <div class="mark"><svg viewBox="0 0 24 24"><path d="M4 12h16M7 8v8M17 8v8M4 10v4M20 10v4"/></svg></div>
+      <h2>Let's set up your training</h2>
+      <p>Build a program from scratch, or start from one and make it yours.</p>
+      <button class="btn" style="margin-bottom:10px">Start with a sample</button>
+      <button class="btn btn-ghost">Build my own</button>
+    </div></div>
+  </div>
+</div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Pick a sample</b> — 3 pre-built programs</div>
+  <div class="phone"><div class="status"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen"><div class="scr-body">
+      <div class="h-title" style="margin-top:12px">Choose a starting point</div>
+      <div class="h-sub">Every day, exercise and target is editable after.</div>
+      <div class="card" style="border-color:var(--forest);border-width:1.5px">
+        <span class="pill">Recommended</span>
+        <div class="ex-head" style="margin-top:8px"><span class="n" style="font-size:18px">4-Day Push / Pull / Legs + Skill</span></div>
+        <div class="h-sub" style="margin:2px 0 0">Weighted lifts with muscle-up &amp; handstand progressions built in.</div>
+      </div>
+      <div class="card">
+        <div class="ex-head"><span class="n" style="font-size:18px">3-Day Full Body</span></div>
+        <div class="h-sub" style="margin:2px 0 0">Simple, frequent, great to start.</div>
+      </div>
+      <div class="card">
+        <div class="ex-head"><span class="n" style="font-size:18px">5-Day Body-part Split</span></div>
+        <div class="h-sub" style="margin:2px 0 0">Higher volume, one focus per day.</div>
+      </div>
+    </div></div>
+  </div>
+</div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Review before starting</b> — tap any row to edit</div>
+  <div class="phone"><div class="status"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen"><div class="scr-body">
+      <div class="h-title" style="margin-top:12px">4-Day PPL + Skill</div>
+      <div class="h-sub">Looks good? You can fine-tune anything.</div>
+      <div class="card">
+        <span class="eyebrow">Pull A</span>
+        <div class="lrow"><div class="ico">W</div><div class="tt"><div class="a">Weighted Pull-up</div><div class="b">4 × 6 · +2.5 kg steps</div></div><span class="more">›</span></div>
+        <div class="lrow"><div class="ico" style="background:#EAE3D3;color:#B98A3C">S</div><div class="tt"><div class="a">Muscle-up progression</div><div class="b">4 sets · Straddle → Full</div></div><span class="more">›</span></div>
+        <div class="lrow"><div class="ico">W</div><div class="tt"><div class="a">Barbell Row</div><div class="b">4 × 8 · +2.5 kg steps</div></div><span class="more">›</span></div>
+      </div>
+      <button class="btn" style="margin-top:14px">Looks good — start training</button>
+      <button class="btn btn-ghost" style="margin-top:10px">Edit before starting</button>
+    </div></div>
+  </div>
+</div>
+
+<!-- ============ FLOW 1 : TODAY / START ============ -->
+<div class="flow-label">Flow 1 — Starting a session<span>Home screen (Today), the weekly streak, and one-tap start.</span></div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Today</b> — the home screen</div>
+  <div class="phone"><div class="status"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen">
+      <div class="scr-body">
+        <div class="eyebrow" style="margin-top:12px">Wednesday · Foundation block</div>
+        <div class="hero" style="margin-top:12px">
+          <div class="lg"></div>
+          <div class="eyebrow">Up next · rested longest</div>
+          <h2>Pull A</h2>
+          <div class="meta">6 exercises · ~52 min · last done 4 days ago</div>
+          <button class="btn">Start workout</button>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <span class="eyebrow">This week</span><span class="pill pill-line">3 of 4 goal</span>
+          </div>
+          <div class="week">
+            <div class="day done"><div class="d">M</div><div class="dot2">✓</div></div>
+            <div class="day"><div class="d">T</div><div class="dot2"></div></div>
+            <div class="day done"><div class="d">W</div><div class="dot2">✓</div></div>
+            <div class="day"><div class="d">T</div><div class="dot2"></div></div>
+            <div class="day done"><div class="d">F</div><div class="dot2">✓</div></div>
+            <div class="day today"><div class="d">S</div><div class="dot2">·</div></div>
+            <div class="day"><div class="d">S</div><div class="dot2"></div></div>
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--ink-sub);margin:16px 0 8px;font-weight:600">Or pick another day</div>
+        <div class="card" style="padding:12px 16px">
+          <div class="lrow" style="padding:9px 0"><div class="tt"><div class="a">Push A</div><div class="b">Done 2 days ago</div></div><span class="more">›</span></div>
+          <div class="lrow" style="padding:9px 0"><div class="tt"><div class="a">Legs</div><div class="b">Done 5 days ago</div></div><span class="more">›</span></div>
+        </div>
+      </div>
+      <div class="tabs">
+        <div class="tab on"><svg class="ic" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Today</div>
+        <div class="tab"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Program</div>
+        <div class="tab"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v18M5 12l7-4 7 4"/></svg>Exercises</div>
+        <div class="tab"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Body</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ FLOW 2 : LOGGING ============ -->
+<div class="flow-label">Flow 2 — Logging mid-workout<span>One exercise at a time. The everyday screen — calm, ≤2 taps to log a set. Three modes shown.</span></div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Weighted set</b> — inline, current set highlighted</div>
+  <div class="phone"><div class="status"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen">
+      <div class="scr-body" style="padding-top:14px">
+        <div class="ex-head"><span class="n">Weighted Pull-up</span><span class="c">Exercise 1/6</span></div>
+        <div class="h-sub" style="margin:2px 0 14px">Target 4 × 6 · last time 4 × 6 @ 12.5 kg</div>
+
+        <div class="setrow done"><div class="sn">1</div><span class="val">12.5</span><span class="unit">kg</span><span class="val">·</span><span class="val">6</span><span class="unit">reps</span><span class="grow"></span><div class="check"></div></div>
+        <div class="setrow cur">
+          <div class="sn">2</div>
+          <span class="val">12.5</span><span class="unit">kg</span><span class="val">·</span><span class="val">6</span><span class="unit">reps</span>
+          <span class="grow"></span><div class="check"></div>
+        </div>
+        <div class="setrow"><div class="sn">3</div><span class="val" style="color:var(--ink-sub)">12.5</span><span class="unit">kg</span><span class="val" style="color:var(--ink-sub)">·</span><span class="val" style="color:var(--ink-sub)">6</span><span class="unit">reps</span><span class="grow"></span><div class="check"></div></div>
+        <div class="setrow"><div class="sn">4</div><span class="val" style="color:var(--ink-sub)">12.5</span><span class="unit">kg</span><span class="val" style="color:var(--ink-sub)">·</span><span class="val" style="color:var(--ink-sub)">6</span><span class="unit">reps</span><span class="grow"></span><div class="check"></div></div>
+
+        <button class="btn" style="margin-top:14px">Log set ✓</button>
+        <div style="display:flex;gap:10px;margin-top:10px">
+          <button class="btn btn-soft" style="font-size:13px;padding:12px">Skip set</button>
+          <button class="btn btn-soft" style="font-size:13px;padding:12px">Swap exercise</button>
+        </div>
+        <div class="note">Weight &amp; reps tap to edit inline — one tap on "Log set" advances.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Bodyweight-progression</b> — rung chips + rep stepper · <b>rest pill active</b></div>
+  <div class="phone"><div class="status"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen">
+      <div class="rest">Rest · 1:12 <span style="opacity:.7">Skip ›</span></div>
+      <div class="scr-body" style="padding-top:44px">
+        <div class="ex-head"><span class="n">Muscle-up work</span><span class="c">Exercise 2/6</span></div>
+        <div class="h-sub" style="margin:2px 0 14px">Target 4 × 5 @ Straddle</div>
+        <div class="setrow done"><div class="sn">1</div><span class="val">Straddle</span><span class="grow"></span><span class="val">5</span><span class="unit">reps</span><div class="check" style="margin-left:8px"></div></div>
+        <div class="setrow cur"><div class="sn">2</div><span class="val">Straddle</span><span class="grow"></span><span class="val">5</span><span class="unit">reps</span><div class="check" style="margin-left:8px"></div></div>
+
+        <div class="card" style="margin-top:14px">
+          <div class="eyebrow" style="margin-bottom:9px">Rung</div>
+          <div class="chips" style="margin-bottom:16px">
+            <span class="chip">Tuck</span><span class="chip">Adv. tuck</span><span class="chip on">Straddle</span><span class="chip">Full</span>
+          </div>
+          <div class="eyebrow" style="margin-bottom:9px">Reps</div>
+          <div class="stepper" style="width:fit-content"><button>−</button><span class="num">5</span><button>+</button></div>
+        </div>
+        <button class="btn" style="margin-top:14px">Log set ✓</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Skill-hold</b> — stopwatch dial + quality chips</div>
+  <div class="phone"><div class="status"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen">
+      <div class="scr-body" style="padding-top:14px">
+        <div class="ex-head"><span class="n">Handstand hold</span><span class="c">Exercise 3/6</span></div>
+        <div class="h-sub" style="margin:2px 0 10px">Target 3 × 20s @ Freestanding</div>
+        <div class="dial">
+          <svg width="150" height="150" viewBox="0 0 150 150">
+            <circle cx="75" cy="75" r="66" stroke="#DDD8C7" stroke-width="7" fill="none"/>
+            <circle cx="75" cy="75" r="66" stroke="#2E4034" stroke-width="7" fill="none"
+              stroke-dasharray="414" stroke-dashoffset="150" stroke-linecap="round"/>
+          </svg>
+          <div class="t"><span class="big">0:16</span><span class="sm">hold running</span></div>
+        </div>
+        <button class="btn" style="background:var(--clay)">Stop hold</button>
+        <div class="card" style="margin-top:12px">
+          <div class="eyebrow" style="margin-bottom:9px">Quality</div>
+          <div class="chips"><span class="chip on">Clean</span><span class="chip">Wobbly</span><span class="chip">Wall touch</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Swap exercise</b> — search &amp; pick over the library</div>
+  <div class="phone"><div class="status"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen">
+      <div class="scr-body" style="padding-top:14px">
+        <div class="ex-head"><span class="n">Swap for…</span></div>
+        <div class="h-sub" style="margin:2px 0 12px">Replaces the not-yet-logged sets this session only. Your template stays put.</div>
+        <div class="field" style="display:flex;align-items:center;gap:8px"><span style="color:var(--ink-sub)">🔍</span><span class="fv" style="font-size:14px;color:var(--ink-sub);font-weight:400">Search exercises</span></div>
+        <div class="card" style="padding:6px 16px">
+          <div class="lrow"><div class="ico">W</div><div class="tt"><div class="a">Chest-to-bar Pull-up</div><div class="b">Weighted</div></div><span class="more">›</span></div>
+          <div class="lrow"><div class="ico">W</div><div class="tt"><div class="a">Lat Pulldown</div><div class="b">Weighted</div></div><span class="more">›</span></div>
+          <div class="lrow"><div class="ico" style="background:#EAE3D3;color:#B98A3C">S</div><div class="tt"><div class="a">Ring Row progression</div><div class="b">Bodyweight ladder</div></div><span class="more">›</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Session complete</b></div>
+  <div class="phone"><div class="status"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen"><div class="scr-body" style="display:flex;flex-direction:column;justify-content:center;text-align:center;padding:26px">
+      <div style="font-family:'Fraunces';font-size:52px;margin-bottom:6px">🎉</div>
+      <div class="h-title" style="font-size:28px">Session complete</div>
+      <div class="h-sub" style="margin-top:6px">Pull A · 24 sets · 51 min</div>
+      <div class="card" style="text-align:left;margin-top:8px">
+        <div class="metric"><span class="ml">Total volume</span><span class="mv">4,120 kg</span></div>
+        <div class="metric"><span class="ml">Sets at / above target</span><span class="mv">22 / 24</span></div>
+        <div class="metric"><span class="ml">New personal best</span><span class="mv" style="color:var(--gold)">Barbell Row</span></div>
+      </div>
+      <button class="btn" style="margin-top:16px">Back to Today</button>
+    </div></div>
+  </div>
+</div>
+
+<!-- ============ FLOW 3 : LEVEL-UP ============ -->
+<div class="flow-label">Flow 3 — The level-up moment<span>The one deliberately big moment. Full-screen, breathe-and-celebrate. Plateau &amp; regression stay quiet by contrast.</span></div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Ready to progress</b> — full-screen takeover (fires once)</div>
+  <div class="phone"><div class="status" style="color:#9FB49E"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen">
+      <div class="takeover">
+        <div class="ring"><svg viewBox="0 0 24 24"><path d="M12 3v13M6 9l6-6 6 6M5 21h14"/></svg></div>
+        <div class="eyebrow">Ready to progress</div>
+        <h2>You've earned<br>the next rung</h2>
+        <p>Five clean sessions at Straddle, every set on target.</p>
+        <div class="rung-move"><span class="fr">Straddle</span><span>→</span><span class="to">Full</span></div>
+        <button class="btn">Move up to Full</button>
+        <div class="later">Stay at Straddle for now</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Weighted level-up</b> — same beat, quieter words</div>
+  <div class="phone"><div class="status" style="color:#9FB49E"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen">
+      <div class="takeover">
+        <div class="ring"><svg viewBox="0 0 24 24"><path d="M12 3v13M6 9l6-6 6 6M5 21h14"/></svg></div>
+        <div class="eyebrow">Ready to progress</div>
+        <h2>Time to add<br>weight</h2>
+        <p>Five clean sessions of Weighted Pull-up at 12.5 kg.</p>
+        <div class="rung-move"><span class="fr">12.5 kg</span><span>→</span><span class="to">15 kg</span></div>
+        <button class="btn">Bump to 15 kg</button>
+        <div class="later">Keep it at 12.5 kg</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Quiet nudges</b> — plateau &amp; regression live on history, never mid-workout</div>
+  <div class="phone"><div class="status"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen"><div class="scr-body" style="padding-top:14px">
+      <div class="h-title">Progression notes</div>
+      <div class="h-sub">Calm, explained, never interrupting.</div>
+      <div class="card">
+        <div class="nudge ready"><svg class="ni" viewBox="0 0 24 24"><path d="M12 3v13M6 9l6-6 6 6"/></svg><div><b>Ready to progress</b> — Barbell Row: 5 sessions at 60 kg on target. Suggest 62.5 kg.</div></div>
+      </div>
+      <div class="card">
+        <div class="nudge plateau"><svg class="ni" viewBox="0 0 24 24"><path d="M4 12h16"/></svg><div><b>Plateau</b> — Overhead Press: 6 sessions at 40 kg without hitting target. Consider a deload or variation.</div></div>
+      </div>
+      <div class="card">
+        <div class="nudge plateau"><svg class="ni" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg><div><b>Performance dipped</b> — Handstand hold: last session below the one before. Worth watching.</div></div>
+      </div>
+    </div></div>
+  </div>
+</div>
+
+<!-- ============ FLOW 4 : HISTORY + BODY ============ -->
+<div class="flow-label">Flow 4 — History &amp; measurements<span>Reviewing progress. Exercise history is editable (feeds the engine); body metrics trend over time.</span></div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Exercise history</b> — PR, trend, editable past sets</div>
+  <div class="phone"><div class="status"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen"><div class="scr-body" style="padding-top:14px">
+      <div class="ex-head"><span class="n">Weighted Pull-up</span></div>
+      <div style="display:flex;gap:8px;margin:6px 0 14px"><span class="pill pill-gold">PR · 15 kg × 6</span><span class="pill">Ladder: at Straddle</span></div>
+      <div class="card">
+        <span class="eyebrow">Top set · last 8 sessions</span>
+        <svg class="spark" viewBox="0 0 260 52" preserveAspectRatio="none" style="margin-top:8px">
+          <polyline points="0,40 37,38 74,34 111,34 148,28 185,26 222,18 260,14" fill="none" stroke="#2E4034" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="260" cy="14" r="3.5" fill="#B98A3C"/>
+        </svg>
+      </div>
+      <div style="font-size:12px;color:var(--ink-sub);margin:16px 0 6px;font-weight:600">Past sessions · tap to edit</div>
+      <div class="card" style="padding:6px 16px">
+        <div class="lrow"><div class="tt"><div class="a">Mon · 15 kg × 6, 6, 6, 5</div><div class="b">4 sets</div></div><span class="pill pill-gold" style="font-size:10px">PR</span></div>
+        <div class="lrow"><div class="tt"><div class="a">Thu · 12.5 kg × 6, 6, 6, 6</div><div class="b">4 sets</div></div><span class="more">›</span></div>
+        <div class="lrow"><div class="tt"><div class="a">Mon · 12.5 kg × 6, 6, 5, 5</div><div class="b">4 sets</div></div><span class="more">›</span></div>
+      </div>
+    </div></div>
+  </div>
+</div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Edit a past set</b> — correction that re-feeds nudges</div>
+  <div class="phone"><div class="status"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen"><div class="scr-body" style="padding-top:14px">
+      <div class="ex-head"><span class="n">Edit set</span></div>
+      <div class="h-sub" style="margin:2px 0 14px">Thu · Weighted Pull-up · set 3</div>
+      <div style="display:flex;gap:10px">
+        <div class="field" style="flex:1"><div class="fl">Weight (kg)</div><div class="fv">12.5</div></div>
+        <div class="field" style="flex:1"><div class="fl">Reps</div><div class="fv">6</div></div>
+      </div>
+      <div class="field"><div class="fl">Note</div><div class="fv" style="font-size:13px;font-weight:400;color:var(--ink-sub)">Felt strong, grip slipped last rep</div></div>
+      <div style="display:flex;gap:8px;margin-top:2px"><span class="pill pill-line">Mark skipped</span><span class="pill pill-line">Delete set</span></div>
+      <div class="nudge ready" style="margin-top:16px"><svg class="ni" viewBox="0 0 24 24"><path d="M12 3v13M6 9l6-6 6 6"/></svg><div>Editing this may change the progression nudge for this exercise.</div></div>
+      <button class="btn" style="margin-top:14px">Save changes</button>
+    </div></div>
+  </div>
+</div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Body — trends</b></div>
+  <div class="phone"><div class="status"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen">
+      <div class="scr-body" style="padding-top:14px">
+        <div class="h-title">Body</div>
+        <div class="seg" style="margin-top:12px"><span>1M</span><span class="on">3M</span><span>6M</span><span>1Y</span></div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <span class="eyebrow">Bodyweight</span><span class="pill pill-line">▲ 1.2 kg · 3 wks</span>
+          </div>
+          <svg class="spark" viewBox="0 0 260 52" preserveAspectRatio="none" style="margin-top:10px">
+            <polyline points="0,34 43,36 86,30 130,32 173,24 216,22 260,18" fill="none" stroke="#2E4034" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div style="font-family:'Fraunces';font-size:24px;color:var(--forest-deep);font-weight:600;margin-top:6px">78.4 <span style="font-size:14px;color:var(--ink-sub);font-family:Inter">kg today</span></div>
+        </div>
+        <div class="card">
+          <span class="eyebrow">Measurements · vs last entry</span>
+          <div class="metric"><span class="ml">Arms</span><span><span class="mv">38.5 cm</span> <span class="md">▲ 0.3</span></span></div>
+          <div class="metric"><span class="ml">Chest</span><span><span class="mv">104 cm</span> <span class="md">▲ 0.5</span></span></div>
+          <div class="metric"><span class="ml">Waist</span><span><span class="mv">81 cm</span> <span class="md" style="color:var(--clay)">▼ 0.4</span></span></div>
+          <div class="metric"><span class="ml">Belly</span><span><span class="mv">85 cm</span> <span class="md" style="color:var(--clay)">▼ 0.6</span></span></div>
+          <div class="metric"><span class="ml">Legs</span><span><span class="mv">58 cm</span> <span class="md">▲ 0.2</span></span></div>
+        </div>
+        <button class="btn" style="margin-top:14px">+ Log today's measurements</button>
+      </div>
+      <div class="tabs">
+        <div class="tab"><svg class="ic" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Today</div>
+        <div class="tab"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Program</div>
+        <div class="tab"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v18M5 12l7-4 7 4"/></svg>Exercises</div>
+        <div class="tab on"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Body</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Log measurements</b> — one entry per day</div>
+  <div class="phone"><div class="status"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen"><div class="scr-body" style="padding-top:14px">
+      <div class="h-title">Today's measurements</div>
+      <div class="h-sub">Log any subset — Saturday, 8 Feb.</div>
+      <div class="field"><div class="fl">Bodyweight (kg)</div><div class="fv">78.4</div></div>
+      <div style="display:flex;gap:10px">
+        <div class="field" style="flex:1"><div class="fl">Arms</div><div class="fv">38.5</div></div>
+        <div class="field" style="flex:1"><div class="fl">Chest</div><div class="fv">104</div></div>
+      </div>
+      <div style="display:flex;gap:10px">
+        <div class="field" style="flex:1"><div class="fl">Waist</div><div class="fv">81</div></div>
+        <div class="field" style="flex:1"><div class="fl">Belly</div><div class="fv">85</div></div>
+      </div>
+      <div class="field"><div class="fl">Legs</div><div class="fv">58</div></div>
+      <button class="btn" style="margin-top:6px">Save today</button>
+    </div></div>
+  </div>
+</div>
+
+<!-- ============ SUPPORTING : PROGRAM + LIBRARY ============ -->
+<div class="flow-label">Supporting screens<span>Program builder and exercise library — where days and movements are defined.</span></div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Program</b> — days &amp; the deferred revise stub</div>
+  <div class="phone"><div class="status"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen">
+      <div class="scr-body" style="padding-top:14px">
+        <div class="ex-head"><span class="n">Foundation block</span><span class="c">Active</span></div>
+        <div class="h-sub" style="margin:2px 0 14px">Started 12 Jan · 4× / week goal</div>
+        <div class="card" style="padding:6px 16px">
+          <div class="lrow"><div class="ico">A</div><div class="tt"><div class="a">Pull A</div><div class="b">6 exercises</div></div><span class="more">›</span></div>
+          <div class="lrow"><div class="ico">B</div><div class="tt"><div class="a">Push A</div><div class="b">6 exercises</div></div><span class="more">›</span></div>
+          <div class="lrow"><div class="ico">C</div><div class="tt"><div class="a">Legs</div><div class="b">5 exercises</div></div><span class="more">›</span></div>
+          <div class="lrow"><div class="ico">D</div><div class="tt"><div class="a">Upper #2</div><div class="b">7 exercises</div></div><span class="more">›</span></div>
+        </div>
+        <button class="btn btn-ghost" style="margin-top:14px">+ Add a day</button>
+        <div class="card" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;opacity:.55">
+          <div><div style="font-size:13px;font-weight:600">Revise program</div><div style="font-size:11px;color:var(--ink-sub)">Coming later</div></div>
+          <span class="pill pill-line">Soon</span>
+        </div>
+      </div>
+      <div class="tabs">
+        <div class="tab"><svg class="ic" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Today</div>
+        <div class="tab on"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Program</div>
+        <div class="tab"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v18M5 12l7-4 7 4"/></svg>Exercises</div>
+        <div class="tab"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Body</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>Exercise library</b> — three modes, colour-coded</div>
+  <div class="phone"><div class="status"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen">
+      <div class="scr-body" style="padding-top:14px">
+        <div class="ex-head"><span class="n">Exercises</span></div>
+        <div class="field" style="display:flex;align-items:center;gap:8px;margin-top:10px"><span style="color:var(--ink-sub)">🔍</span><span class="fv" style="font-size:14px;color:var(--ink-sub);font-weight:400">Search library</span></div>
+        <div class="chips" style="margin-bottom:12px"><span class="chip on">All</span><span class="chip">Weighted</span><span class="chip">Progression</span><span class="chip">Skill</span></div>
+        <div class="card" style="padding:6px 16px">
+          <div class="lrow"><div class="ico">W</div><div class="tt"><div class="a">Weighted Pull-up</div><div class="b">Weighted · Back</div></div><span class="more">⋯</span></div>
+          <div class="lrow"><div class="ico" style="background:#EAE3D3;color:#B98A3C">S</div><div class="tt"><div class="a">Muscle-up progression</div><div class="b">Ladder · Tuck → Full</div></div><span class="more">⋯</span></div>
+          <div class="lrow"><div class="ico" style="background:#E4EAE1;color:#2E4034">H</div><div class="tt"><div class="a">Handstand hold</div><div class="b">Skill-hold · Freestanding</div></div><span class="more">⋯</span></div>
+          <div class="lrow"><div class="ico">W</div><div class="tt"><div class="a">Barbell Row</div><div class="b">Weighted · Back</div></div><span class="more">⋯</span></div>
+        </div>
+        <button class="btn" style="margin-top:14px">+ New exercise</button>
+      </div>
+      <div class="tabs">
+        <div class="tab"><svg class="ic" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Today</div>
+        <div class="tab"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Program</div>
+        <div class="tab on"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v18M5 12l7-4 7 4"/></svg>Exercises</div>
+        <div class="tab"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Body</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="frame-wrap">
+  <div class="frame-cap"><b>New / edit exercise</b> — mode drives the fields</div>
+  <div class="phone"><div class="status"><span>9:41</span><span>▲ ◐ ▮</span></div>
+    <div class="screen"><div class="scr-body" style="padding-top:14px">
+      <div class="ex-head"><span class="n">New exercise</span></div>
+      <div class="field" style="margin-top:12px"><div class="fl">Name</div><div class="fv" style="font-weight:400;color:var(--ink-sub);font-size:14px">Ring dips</div></div>
+      <div class="eyebrow" style="margin:6px 0 8px">Mode</div>
+      <div class="chips" style="margin-bottom:14px"><span class="chip on">Weighted</span><span class="chip">Progression</span><span class="chip">Skill-hold</span></div>
+      <div class="field"><div class="fl">Primary muscle</div><div class="fv" style="font-size:14px">Chest</div></div>
+      <div class="field"><div class="fl">Weight increment</div><div class="fv">2.5 kg</div></div>
+      <div class="note" style="text-align:left">Switch to Progression or Skill-hold and this becomes a rung ladder editor instead (load from a preset or type your own).</div>
+      <button class="btn" style="margin-top:14px">Save exercise</button>
+    </div></div>
+  </div>
+</div>
+
+</div>
+</body>
+</html>
