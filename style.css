@@ -1,3 +1,19 @@
+@font-face {
+  font-family: 'Fraunces';
+  src: url('./lib/fonts/Fraunces-variable.woff2') format('woff2');
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('./lib/fonts/Inter-variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --bg: #F3F1E9;
   --surface: #FBFAF5;
@@ -28,11 +44,16 @@ html, body {
 }
 
 body {
-  font-family: system-ui, sans-serif;
+  font-family: 'Inter', system-ui, sans-serif;
   background: var(--bg);
   color: var(--ink);
   display: flex;
   flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
 }
 
 .app {
@@ -47,29 +68,113 @@ body {
 .screen {
   flex: 1;
   overflow-y: auto;
-  padding: 20px;
+  padding: 20px 20px 32px;
 }
 
+/* ---------- typography ---------- */
+.h-title {
+  font-family: 'Fraunces', serif;
+  font-size: 25px;
+  font-weight: 600;
+  color: var(--forest-deep);
+  letter-spacing: -.02em;
+  margin: 8px 0 2px;
+}
+.h-sub { font-size: 13px; color: var(--ink-sub); margin-bottom: 16px; }
+.eyebrow {
+  font-size: 11px; font-weight: 700; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--moss);
+}
+
+/* ---------- buttons ---------- */
+.btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; background: var(--forest); color: #F3F1E9; border: none;
+  border-radius: 999px; padding: 15px; font: 600 15px 'Inter'; cursor: pointer;
+}
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-ghost { background: transparent; color: var(--forest); border: 1.5px solid var(--forest); }
+.btn-soft { background: var(--forest-soft); color: var(--forest); border: none; }
+.btn-small { padding: 10px; font-size: 13px; width: auto; }
+.btn-row { display: flex; gap: 10px; margin-top: 10px; }
+.btn-row .btn { flex: 1; }
+
+/* ---------- card / pill / chip ---------- */
+.card {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-md); padding: 16px; box-shadow: var(--shadow);
+}
+.card + .card { margin-top: 12px; }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; background: var(--forest-soft);
+  color: var(--forest); border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 600;
+}
+.pill-gold { background: #F4EBD7; color: var(--gold); }
+.pill-line { background: transparent; border: 1px solid var(--line); color: var(--ink-sub); font-weight: 500; }
+
+.chips { display: flex; gap: 7px; flex-wrap: wrap; }
+.chip {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  padding: 8px 14px; font-size: 13px; color: var(--ink-sub); font-weight: 500; cursor: pointer;
+}
+.chip.on { background: var(--forest); border-color: var(--forest); color: #EFF2EA; font-weight: 600; }
+
+/* ---------- list rows ---------- */
+.lrow { display: flex; align-items: center; gap: 12px; padding: 13px 4px; border-bottom: 1px solid var(--line); }
+.lrow:last-child { border: none; }
+.lrow .ico {
+  width: 38px; height: 38px; border-radius: 12px; background: var(--forest-soft); flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; color: var(--forest); font-weight: 700; font-size: 13px;
+}
+.lrow .ico.mode-progression { background: #EAE3D3; color: var(--gold); }
+.lrow .ico.mode-skill { background: var(--forest-soft); color: var(--forest); }
+.lrow .tt { flex: 1; }
+.lrow .tt .a { font-size: 14px; font-weight: 600; color: var(--ink); }
+.lrow .tt .b { font-size: 11.5px; color: var(--ink-sub); }
+.lrow .more { color: var(--ink-sub); font-size: 20px; background: none; border: none; cursor: pointer; }
+.lrow-tap { width: 100%; background: none; border: none; text-align: left; cursor: pointer; }
+
+/* ---------- form fields ---------- */
+.field { margin-bottom: 12px; }
+.field .fl {
+  font-size: 10.5px; color: var(--ink-sub); font-weight: 600; text-transform: uppercase;
+  letter-spacing: .06em; margin-bottom: 5px; display: block;
+}
+.field input, .field select, .field textarea {
+  width: 100%; background: var(--surface-sub); border: none; border-radius: var(--radius-sm);
+  padding: 11px 14px; font-size: 15px; font-weight: 600; color: var(--forest-deep);
+}
+.field textarea { font-weight: 400; resize: vertical; min-height: 60px; }
+.field-row { display: flex; gap: 10px; }
+.field-row .field { flex: 1; }
+
+.note { font-size: 11px; color: var(--ink-sub); font-style: italic; margin-top: 8px; }
+.warn-note {
+  font-size: 12px; color: var(--clay); background: #F1E7DF; border-radius: var(--radius-sm);
+  padding: 10px 12px; margin: 10px 0;
+}
+
+/* ---------- tab bar ---------- */
 .tabs {
-  height: 62px;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  flex-shrink: 0;
+  height: 62px; background: var(--surface); border-top: 1px solid var(--line);
+  display: flex; justify-content: space-around; align-items: center; flex-shrink: 0;
 }
+.tab { background: none; border: none; font-size: 10px; color: var(--ink-sub); font-weight: 500; padding: 6px 10px; }
+.tab.on { color: var(--forest); font-weight: 700; }
 
-.tab {
-  background: none;
-  border: none;
-  font-size: 11px;
-  color: var(--ink-sub);
-  font-weight: 500;
-  padding: 6px 10px;
+/* ---------- onboarding welcome ---------- */
+.welcome { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 26px; text-align: center; }
+.welcome .mark {
+  width: 60px; height: 60px; border-radius: 20px; background: var(--forest); margin: 0 auto 20px;
 }
+.welcome h2 { font-family: 'Fraunces', serif; font-size: 27px; font-weight: 600; color: var(--forest-deep); margin-bottom: 8px; }
+.welcome p { font-size: 13.5px; color: var(--ink-sub); margin-bottom: 26px; }
 
-.tab.on {
-  color: var(--forest);
-  font-weight: 700;
-}
+/* ---------- ex-head (shared header for exercise/day-focused screens) ---------- */
+.ex-head { display: flex; align-items: baseline; justify-content: space-between; margin: 2px 0 3px; }
+.ex-head .n { font-family: 'Fraunces', serif; font-size: 20px; font-weight: 600; color: var(--forest-deep); }
+.ex-head .c { font-size: 11.5px; color: var(--ink-sub); font-weight: 600; }
+
+/* ---------- empty state ---------- */
+.empty-state { text-align: center; padding: 40px 20px; color: var(--ink-sub); font-size: 13.5px; }

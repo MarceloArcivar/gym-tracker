@@ -1,5 +1,6 @@
 // Dexie database instance + schema. See docs/data-model.md for the full spec.
 import Dexie from './lib/dexie.mjs';
+import { newId, now } from './util.js';
 
 export const db = new Dexie('gymTracker');
 
@@ -12,3 +13,106 @@ db.version(1).stores({
   sets: 'id, sessionId, exerciseId',
   bodyMetrics: 'id, &date'
 });
+
+// ---------- Programs ----------
+
+// isActive isn't indexed (Dexie can't index booleans) — scan for it.
+export async function getActiveProgram() {
+  const programs = await db.programs.toArray();
+  return programs.find((p) => p.isActive);
+}
+
+export async function createProgram({ name, startedAt, sessionsPerWeekGoal }) {
+  const existing = await db.programs.toArray();
+  const program = {
+    id: newId(),
+    name,
+    startedAt,
+    sessionsPerWeekGoal,
+    isActive: existing.length === 0,
+    version: 1,
+    previousVersionId: null,
+    modifiedAt: now()
+  };
+  await db.programs.put(program);
+  return program;
+}
+
+export async function setActiveProgram(programId) {
+  const all = await db.programs.toArray();
+  await db.transaction('rw', db.programs, async () => {
+    for (const p of all) {
+      const shouldBeActive = p.id === programId;
+      if (p.isActive !== shouldBeActive) {
+        await db.programs.update(p.id, { isActive: shouldBeActive, modifiedAt: now() });
+      }
+    }
+  });
+}
+
+// ---------- Workouts ----------
+
+export async function getWorkoutsForProgram(programId) {
+  const workouts = await db.workouts.where('programId').equals(programId).toArray();
+  return workouts.sort((a, b) => a.order - b.order);
+}
+
+export async function createWorkout({ programId, name }) {
+  const existing = await getWorkoutsForProgram(programId);
+  const workout = {
+    id: newId(),
+    programId,
+    name,
+    order: existing.length,
+    exercises: [],
+    modifiedAt: now()
+  };
+  await db.workouts.put(workout);
+  return workout;
+}
+
+export async function updateWorkout(id, changes) {
+  await db.workouts.update(id, { ...changes, modifiedAt: now() });
+}
+
+export async function deleteWorkout(id) {
+  await db.workouts.delete(id);
+}
+
+// ---------- Exercises ----------
+
+export async function createExercise(data) {
+  const exercise = { id: newId(), modifiedAt: now(), ...data };
+  await db.exercises.put(exercise);
+  return exercise;
+}
+
+export async function updateExercise(id, changes) {
+  await db.exercises.update(id, { ...changes, modifiedAt: now() });
+}
+
+// Deletion is blocked if the exercise is used in any Workout or has logged Sets.
+export async function getExerciseUsage(exerciseId) {
+  const allWorkouts = await db.workouts.toArray();
+  const usedInWorkouts = allWorkouts.filter((w) =>
+    w.exercises.some((item) => item.exerciseId === exerciseId)
+  );
+  const setCount = await db.sets.where('exerciseId').equals(exerciseId).count();
+  return { usedInWorkouts, setCount };
+}
+
+export async function deleteExercise(id) {
+  const { usedInWorkouts, setCount } = await getExerciseUsage(id);
+  if (usedInWorkouts.length > 0 || setCount > 0) {
+    throw new Error('Exercise is in use and cannot be deleted.');
+  }
+  await db.exercises.delete(id);
+}
+
+// ---------- Ladder presets ----------
+
+export async function createLadderPreset({ name, rungs }) {
+  const preset = { id: newId(), name, rungs, modifiedAt: now() };
+  await db.ladderPresets.put(preset);
+  return preset;
+}

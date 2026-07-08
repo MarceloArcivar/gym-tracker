@@ -27,3 +27,16 @@ export function todayString() {
   const dd = String(d.getDate()).padStart(2, '0');
   return `${yyyy}-${mm}-${dd}`;
 }
+
+export function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str ?? '';
+  return div.innerHTML;
+}
+
+export function modeLabel(mode) {
+  if (mode === MODES.WEIGHTED) return 'Weighted';
+  if (mode === MODES.BODYWEIGHT_PROGRESSION) return 'Bodyweight ladder';
+  if (mode === MODES.SKILL_HOLD) return 'Skill-hold';
+  return mode;
+}
