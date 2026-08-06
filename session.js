@@ -436,45 +436,50 @@ function wireRestPill(sessionId, onExit) {
 // ========== Actions ==========
 
 async function handleLogSet(sessionId, set, exercise, workoutId, onExit) {
-  const comment = document.getElementById('s-note').value.trim();
-  let fields = {};
-  if (exercise.mode === MODES.WEIGHTED) {
-    fields = {
-      weight: Number(document.getElementById('s-weight').value) || 0,
-      reps: Number(document.getElementById('s-reps').value) || 0
-    };
-  } else if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
-    fields = {
-      rung: document.getElementById('s-rung-value').value,
-      reps: Number(document.getElementById('s-reps-value').value) || 0
-    };
-  } else {
-    fields = {
-      rung: document.getElementById('s-rung-value').value,
-      duration: Number(document.getElementById('s-duration-value').value) || 0,
-      quality: document.getElementById('s-quality-value').value
-    };
+  try {
+    const comment = document.getElementById('s-note').value.trim();
+    let fields = {};
+    if (exercise.mode === MODES.WEIGHTED) {
+      fields = {
+        weight: Number(document.getElementById('s-weight').value) || 0,
+        reps: Number(document.getElementById('s-reps').value) || 0
+      };
+    } else if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
+      fields = {
+        rung: document.getElementById('s-rung-value').value,
+        reps: Number(document.getElementById('s-reps-value').value) || 0
+      };
+    } else {
+      fields = {
+        rung: document.getElementById('s-rung-value').value,
+        duration: Number(document.getElementById('s-duration-value').value) || 0,
+        quality: document.getElementById('s-quality-value').value
+      };
+    }
+
+    // Check the progression state before and after this write — if it just
+    // crossed into "ready," this is the exact moment to celebrate (fires once).
+    // Wrapped defensively: a problem here must never block the actual set
+    // from being logged, since that's the one thing this screen can't fail at.
+    let preState = { state: 'holding' };
+    try { preState = await getProgressionState(exercise.id, workoutId); } catch (err) { console.error('Progression check failed:', err); }
+
+    await updateSet(set.id, { done: true, comment, ...fields });
+    resetStopwatchState();
+    restEndsAt = Date.now() + restDurationMs;
+
+    let postState = { state: 'holding' };
+    try { postState = await getProgressionState(exercise.id, workoutId); } catch (err) { console.error('Progression check failed:', err); }
+
+    if (preState.state !== 'ready' && postState.state === 'ready') {
+      renderLevelUp(sessionId, exercise, workoutId, postState, onExit);
+      return;
+    }
+    await renderCurrent(sessionId, onExit);
+  } catch (err) {
+    console.error('Failed to log set:', err);
+    alert(`Couldn't log that set — ${err.message}. Please tell Claude this exact message.`);
   }
-
-  // Check the progression state before and after this write — if it just
-  // crossed into "ready," this is the exact moment to celebrate (fires once).
-  // Wrapped defensively: a problem here must never block the actual set
-  // from being logged, since that's the one thing this screen can't fail at.
-  let preState = { state: 'holding' };
-  try { preState = await getProgressionState(exercise.id, workoutId); } catch (err) { console.error('Progression check failed:', err); }
-
-  await updateSet(set.id, { done: true, comment, ...fields });
-  resetStopwatchState();
-  restEndsAt = Date.now() + restDurationMs;
-
-  let postState = { state: 'holding' };
-  try { postState = await getProgressionState(exercise.id, workoutId); } catch (err) { console.error('Progression check failed:', err); }
-
-  if (preState.state !== 'ready' && postState.state === 'ready') {
-    renderLevelUp(sessionId, exercise, workoutId, postState, onExit);
-    return;
-  }
-  await renderCurrent(sessionId, onExit);
 }
 
 function renderLevelUp(sessionId, exercise, workoutId, state, onExit) {
@@ -508,9 +513,14 @@ function renderLevelUp(sessionId, exercise, workoutId, state, onExit) {
 }
 
 async function handleSkipSet(sessionId, set, onExit) {
-  await updateSet(set.id, { skipped: true });
-  resetStopwatchState();
-  await renderCurrent(sessionId, onExit);
+  try {
+    await updateSet(set.id, { skipped: true });
+    resetStopwatchState();
+    await renderCurrent(sessionId, onExit);
+  } catch (err) {
+    console.error('Failed to skip set:', err);
+    alert(`Couldn't skip that set — ${err.message}. Please tell Claude this exact message.`);
+  }
 }
 
 async function handleUnskip(sessionId, setId, onExit) {
@@ -552,24 +562,29 @@ async function renderSwap(sessionId, activeIndex, onExit) {
 }
 
 async function performSwap(sessionId, activeIndex, newExerciseId, onExit) {
-  swapSearch = '';
-  const session = await db.sessions.get(sessionId);
-  const sets = await getSetsForSession(sessionId);
-  const chunks = buildChunks(session.targetsSnapshot, sets);
-  const chunk = chunks[activeIndex];
-  const newExercise = await db.exercises.get(newExerciseId);
-  const fields = await prefillFields(newExercise, null);
+  try {
+    swapSearch = '';
+    const session = await db.sessions.get(sessionId);
+    const sets = await getSetsForSession(sessionId);
+    const chunks = buildChunks(session.targetsSnapshot, sets);
+    const chunk = chunks[activeIndex];
+    const newExercise = await db.exercises.get(newExerciseId);
+    const fields = await prefillFields(newExercise, null);
 
-  for (const set of chunk) {
-    if (!set.done && !set.skipped) {
-      await updateSet(set.id, {
-        exerciseId: newExerciseId,
-        weight: null, reps: null, rung: null, duration: null, quality: null,
-        ...fields
-      });
+    for (const set of chunk) {
+      if (!set.done && !set.skipped) {
+        await updateSet(set.id, {
+          exerciseId: newExerciseId,
+          weight: null, reps: null, rung: null, duration: null, quality: null,
+          ...fields
+        });
+      }
     }
+    await renderCurrent(sessionId, onExit);
+  } catch (err) {
+    console.error('Failed to swap exercise:', err);
+    alert(`Couldn't swap that exercise — ${err.message}. Please tell Claude this exact message.`);
   }
-  await renderCurrent(sessionId, onExit);
 }
 
 // ========== Completion ==========
