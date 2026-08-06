@@ -290,6 +290,7 @@ function modePanelHtml(exercise, set) {
       <div class="chips" id="s-rung-chips" style="margin-bottom:10px">
         ${exercise.rungs.map((r) => `<span class="chip ${r === set.rung ? 'on' : ''}" data-rung="${escapeHtml(r)}">${escapeHtml(r)}</span>`).join('')}
       </div>
+      <input type="hidden" id="s-rung-value" value="${escapeHtml(set.rung || '')}">
       <div class="dial">
         <svg width="150" height="150" viewBox="0 0 150 150">
           <circle cx="75" cy="75" r="66" stroke="#DDD8C7" stroke-width="7" fill="none"/>
