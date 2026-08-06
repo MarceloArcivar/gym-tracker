@@ -1,6 +1,8 @@
 // Today screen: hero card for the suggested workout day, one tap to start it,
 // and a list of the program's other days with when they were last done.
-import { getActiveProgram, getWorkoutsForProgram, getLastSessionForWorkout } from './db.js';
+// If a session was left mid-workout, that takes over the hero as "Resume"
+// so tapping it always continues the right session instead of guessing.
+import { getActiveProgram, getWorkoutsForProgram, getLastSessionForWorkout, getInProgressSession } from './db.js';
 import { escapeHtml, todayString } from './util.js';
 
 const section = () => document.getElementById('screen-today');
@@ -37,6 +39,8 @@ export async function renderTodayScreen(onStartWorkout) {
     return;
   }
 
+  const inProgress = await getInProgressSession(program.id);
+
   const withLastDate = await Promise.all(workouts.map(async (w) => {
     const lastSession = await getLastSessionForWorkout(w.id);
     return { workout: w, lastDate: lastSession?.date ?? null };
@@ -44,17 +48,19 @@ export async function renderTodayScreen(onStartWorkout) {
 
   // Suggested = whichever day was done longest ago, or never.
   withLastDate.sort((a, b) => (a.lastDate ?? '0000-00-00') < (b.lastDate ?? '0000-00-00') ? -1 : 1);
-  const suggested = withLastDate[0];
-  const rest = withLastDate.slice(1);
+  const heroEntry = inProgress
+    ? withLastDate.find((w) => w.workout.id === inProgress.workout.id) ?? { workout: inProgress.workout, lastDate: null }
+    : withLastDate[0];
+  const rest = withLastDate.filter((w) => w.workout.id !== heroEntry.workout.id);
 
   section().innerHTML = `
     <div class="eyebrow">${escapeHtml(program.name)}</div>
     <div class="hero" style="margin-top:10px">
       <div class="lg"></div>
-      <div class="eyebrow">Up next · rested longest</div>
-      <h2>${escapeHtml(suggested.workout.name)}</h2>
-      <div class="meta">${suggested.workout.exercises.length} exercises · ${daysAgoText(suggested.lastDate)}</div>
-      <button class="btn" id="h-start">Start workout</button>
+      <div class="eyebrow">${inProgress ? 'Continue where you left off' : 'Up next · rested longest'}</div>
+      <h2>${escapeHtml(heroEntry.workout.name)}</h2>
+      <div class="meta">${inProgress ? 'Workout in progress' : `${heroEntry.workout.exercises.length} exercises · ${daysAgoText(heroEntry.lastDate)}`}</div>
+      <button class="btn" id="h-start">${inProgress ? 'Resume workout' : 'Start workout'}</button>
     </div>
     ${rest.length > 0 ? `
       <div style="font-size:12px;color:var(--ink-sub);margin:16px 0 8px;font-weight:600">Or pick another day</div>
@@ -69,7 +75,7 @@ export async function renderTodayScreen(onStartWorkout) {
     ` : ''}
   `;
 
-  document.getElementById('h-start').addEventListener('click', () => onStartWorkout(suggested.workout.id));
+  document.getElementById('h-start').addEventListener('click', () => onStartWorkout(heroEntry.workout.id));
   section().querySelectorAll('[data-pick-workout]').forEach((row) => {
     row.addEventListener('click', () => onStartWorkout(row.dataset.pickWorkout));
   });

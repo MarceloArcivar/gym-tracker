@@ -131,6 +131,26 @@ export async function getLastSessionForWorkout(workoutId) {
   return sessions[0] ?? null;
 }
 
+// Finds any session in this program with a set that's neither done nor
+// skipped — i.e. a workout the owner started but didn't finish. Today uses
+// this to offer "Resume" instead of guessing which day to suggest.
+export async function getInProgressSession(programId) {
+  const workouts = await getWorkoutsForProgram(programId);
+  const workoutIds = new Set(workouts.map((w) => w.id));
+  const allSessions = await db.sessions.toArray();
+  const relevant = allSessions.filter((s) => workoutIds.has(s.workoutId));
+  relevant.sort((a, b) => b.modifiedAt - a.modifiedAt);
+
+  for (const session of relevant) {
+    const sets = await db.sets.where('sessionId').equals(session.id).toArray();
+    if (sets.some((s) => !s.done && !s.skipped)) {
+      const workout = workouts.find((w) => w.id === session.workoutId);
+      return { session, workout };
+    }
+  }
+  return null;
+}
+
 // The most recently logged Set for this exact exercise, anywhere — used to
 // pre-fill a fresh set so the owner never faces a blank field.
 export async function getLastLoggedSet(exerciseId) {

@@ -7,13 +7,19 @@ import { MODES, escapeHtml, modeLabel, newId, now, todayString } from './util.js
 
 const section = () => document.getElementById('screen-session');
 
+const DEFAULT_REST_MS = 120000; // 2 minutes
+const REST_STEP_MS = 15000;
+
 // ---- module-scoped ephemeral UI state (not persisted; a reload resets it) ----
 let restEndsAt = null;
 let restInterval = null;
+let restDurationMs = DEFAULT_REST_MS; // adjustable in-session via the pill's +/- controls
+let lastActiveIndex = null; // used to clear rest when the exercise changes
 let stopwatchRunning = false;
 let stopwatchStartedAt = null;
 let stopwatchInterval = null;
 let swapSearch = '';
+let beforeUnloadHandler = null;
 
 // ========== Data helpers ==========
 
@@ -104,7 +110,23 @@ export async function renderSessionScreen(sessionId, onExit) {
     el.hidden = el.id !== 'screen-session';
   });
   document.getElementById('tab-bar').hidden = true;
+  lastActiveIndex = null;
+
+  // Every set write already saves immediately, so nothing is ever lost —
+  // this is just a native "are you sure" if the tab is closed mid-workout.
+  beforeUnloadHandler = (e) => { e.preventDefault(); e.returnValue = ''; };
+  window.addEventListener('beforeunload', beforeUnloadHandler);
+
   await renderCurrent(sessionId, onExit);
+}
+
+function leaveSessionScreen() {
+  if (beforeUnloadHandler) {
+    window.removeEventListener('beforeunload', beforeUnloadHandler);
+    beforeUnloadHandler = null;
+  }
+  stopIntervalHandles();
+  restEndsAt = null;
 }
 
 function stopIntervalHandles() {
@@ -128,6 +150,13 @@ async function renderCurrent(sessionId, onExit) {
   const chunks = buildChunks(items, sets);
   const activeIndex = chunks.findIndex((chunk) => chunk.some((s) => !s.done && !s.skipped));
 
+  // Rest is tied to the exercise you just finished a set of — moving on to
+  // a different exercise clears it rather than letting it bleed across.
+  if (lastActiveIndex !== null && activeIndex !== lastActiveIndex) {
+    restEndsAt = null;
+  }
+  lastActiveIndex = activeIndex;
+
   if (activeIndex === -1) {
     await renderCompletion(session, sets, items, onExit);
   } else {
@@ -147,10 +176,12 @@ async function renderExercise(session, chunks, activeIndex, sessionId, onExit) {
   for (let i = 0; i < chunk.length; i++) {
     const s = chunk[i];
     if (!exerciseCache[s.exerciseId]) exerciseCache[s.exerciseId] = await db.exercises.get(s.exerciseId);
-    rowsHtml.push(setRowHtml(s, s.id === currentSet.id, exerciseCache[s.exerciseId], i + 1));
+    const otherExerciseName = s.exerciseId !== currentSet.exerciseId ? exerciseCache[s.exerciseId].name : null;
+    rowsHtml.push(setRowHtml(s, s.id === currentSet.id, exerciseCache[s.exerciseId], i + 1, otherExerciseName));
   }
 
   section().innerHTML = `
+    <button class="btn-ghost btn btn-small" id="s-end-early" style="width:auto;margin-bottom:10px">‹ End workout early</button>
     ${restPillHtml()}
     <div class="ex-head"><span class="n">${escapeHtml(currentExercise.name)}</span><span class="c">Exercise ${activeIndex + 1}/${chunks.length}</span></div>
     <div class="h-sub">${targetSublineText(targetItem, currentExercise)}</div>
@@ -167,6 +198,12 @@ async function renderExercise(session, chunks, activeIndex, sessionId, onExit) {
     </div>
   `;
 
+  document.getElementById('s-end-early').addEventListener('click', () => {
+    if (confirm("End this workout now? Everything you've logged so far is saved — you can resume this session later from Today.")) {
+      leaveSessionScreen();
+      onExit();
+    }
+  });
   wireRestPill(sessionId, onExit);
   wireModePanel(currentExercise);
   section().querySelectorAll('[data-unskip]').forEach((row) => {
@@ -183,7 +220,7 @@ function targetSublineText(item, exercise) {
   return `Target ${item.sets} × ${item.targetDuration}s @ ${escapeHtml(item.targetRung)}`;
 }
 
-function setRowHtml(set, isCurrent, exercise, num) {
+function setRowHtml(set, isCurrent, exercise, num, otherExerciseName) {
   if (set.skipped) {
     return `
       <div class="setrow" style="cursor:pointer;font-style:italic;color:var(--ink-sub)" data-unskip="${set.id}">
@@ -217,6 +254,7 @@ function setRowHtml(set, isCurrent, exercise, num) {
   return `
     <div class="setrow ${set.done ? 'done' : isCurrent ? 'cur' : 'upcoming'}">
       <div class="sn">${set.done ? '✓' : num}</div>
+      ${otherExerciseName ? `<span class="unit" style="font-style:italic">${escapeHtml(otherExerciseName)} ·</span>` : ''}
       ${valueHtml}
       <span class="grow"></span>
       <div class="check"></div>
@@ -344,17 +382,44 @@ function restPillHtml() {
   if (remaining <= 0) { restEndsAt = null; return ''; }
   const mm = Math.floor(remaining / 60);
   const ss = String(remaining % 60).padStart(2, '0');
-  return `<div class="rest" id="s-rest-pill"><span id="s-rest-time">Rest · ${mm}:${ss}</span><button type="button" id="s-rest-skip">Skip ›</button></div>`;
+  return `
+    <div class="rest" id="s-rest-pill">
+      <button type="button" id="s-rest-minus" title="15s less">−</button>
+      <span id="s-rest-time">Rest · ${mm}:${ss}</span>
+      <button type="button" id="s-rest-plus" title="15s more">+</button>
+      <button type="button" id="s-rest-skip">Skip ›</button>
+    </div>
+  `;
 }
 
 function wireRestPill(sessionId, onExit) {
   const pill = document.getElementById('s-rest-pill');
   if (!pill) return;
+
+  const updateDisplay = () => {
+    const remaining = Math.max(0, Math.round((restEndsAt - Date.now()) / 1000));
+    const mm = Math.floor(remaining / 60);
+    const ss = String(remaining % 60).padStart(2, '0');
+    const el = document.getElementById('s-rest-time');
+    if (el) el.textContent = `Rest · ${mm}:${ss}`;
+  };
+
   document.getElementById('s-rest-skip').addEventListener('click', () => {
     restEndsAt = null;
     stopIntervalHandles();
     renderCurrent(sessionId, onExit);
   });
+  document.getElementById('s-rest-minus').addEventListener('click', () => {
+    restEndsAt = Math.max(Date.now(), restEndsAt - REST_STEP_MS);
+    restDurationMs = Math.max(REST_STEP_MS, restDurationMs - REST_STEP_MS);
+    updateDisplay();
+  });
+  document.getElementById('s-rest-plus').addEventListener('click', () => {
+    restEndsAt += REST_STEP_MS;
+    restDurationMs += REST_STEP_MS;
+    updateDisplay();
+  });
+
   restInterval = setInterval(() => {
     if (!restEndsAt) return;
     const remaining = Math.max(0, Math.round((restEndsAt - Date.now()) / 1000));
@@ -364,10 +429,7 @@ function wireRestPill(sessionId, onExit) {
       renderCurrent(sessionId, onExit);
       return;
     }
-    const mm = Math.floor(remaining / 60);
-    const ss = String(remaining % 60).padStart(2, '0');
-    const el = document.getElementById('s-rest-time');
-    if (el) el.textContent = `Rest · ${mm}:${ss}`;
+    updateDisplay();
   }, 1000);
 }
 
@@ -396,13 +458,17 @@ async function handleLogSet(sessionId, set, exercise, workoutId, onExit) {
 
   // Check the progression state before and after this write — if it just
   // crossed into "ready," this is the exact moment to celebrate (fires once).
-  const preState = await getProgressionState(exercise.id, workoutId);
+  // Wrapped defensively: a problem here must never block the actual set
+  // from being logged, since that's the one thing this screen can't fail at.
+  let preState = { state: 'holding' };
+  try { preState = await getProgressionState(exercise.id, workoutId); } catch (err) { console.error('Progression check failed:', err); }
+
   await updateSet(set.id, { done: true, comment, ...fields });
   resetStopwatchState();
-  if (exercise.mode === MODES.WEIGHTED) {
-    restEndsAt = Date.now() + 90000;
-  }
-  const postState = await getProgressionState(exercise.id, workoutId);
+  restEndsAt = Date.now() + restDurationMs;
+
+  let postState = { state: 'holding' };
+  try { postState = await getProgressionState(exercise.id, workoutId); } catch (err) { console.error('Progression check failed:', err); }
 
   if (preState.state !== 'ready' && postState.state === 'ready') {
     renderLevelUp(sessionId, exercise, workoutId, postState, onExit);
@@ -509,7 +575,7 @@ async function performSwap(sessionId, activeIndex, newExerciseId, onExit) {
 // ========== Completion ==========
 
 async function renderCompletion(session, sets, items, onExit) {
-  restEndsAt = null;
+  leaveSessionScreen(); // nothing left to lose once every set is resolved
   const workout = await db.workouts.get(session.workoutId);
   const chunks = buildChunks(items, sets);
 
