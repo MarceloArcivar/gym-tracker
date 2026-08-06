@@ -134,6 +134,7 @@ button, input, select, textarea {
 .lrow .tt .a { font-size: 14px; font-weight: 600; color: var(--ink); }
 .lrow .tt .b { font-size: 11.5px; color: var(--ink-sub); }
 .lrow .more { color: var(--ink-sub); font-size: 20px; background: none; border: none; cursor: pointer; flex-shrink: 0; }
+.lrow .more:disabled { opacity: .25; cursor: default; }
 .lrow .pill { flex-shrink: 0; white-space: nowrap; }
 .lrow-tap { width: 100%; background: none; border: none; text-align: left; cursor: pointer; }
 
@@ -177,6 +178,10 @@ button, input, select, textarea {
 .ex-head { display: flex; align-items: baseline; justify-content: space-between; margin: 2px 0 3px; }
 .ex-head .n { font-family: 'Fraunces', serif; font-size: 20px; font-weight: 600; color: var(--forest-deep); }
 .ex-head .c { font-size: 11.5px; color: var(--ink-sub); font-weight: 600; }
+
+/* ---------- sparkline (Body trend) ---------- */
+.spark { display: block; width: 100%; height: 44px; }
+.spark polyline { fill: none; stroke: var(--forest); stroke-width: 2; }
 
 /* ---------- empty state ---------- */
 .empty-state { text-align: center; padding: 40px 20px; color: var(--ink-sub); font-size: 13.5px; }

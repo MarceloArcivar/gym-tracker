@@ -5,10 +5,95 @@ import { MODES } from './util.js';
 // Each sample program is declared once here: its exercises (deduped by name+mode),
 // then its workout days referencing those exercises by name.
 const SAMPLES = {
+  myroutine: {
+    name: '4-Day Pull / Push / Legs / Upper',
+    description: 'Muscle-up & handstand skill work, weighted strength, and a lighter accessory day.',
+    recommended: true,
+    sessionsPerWeekGoal: 4,
+    exercises: [
+      { name: 'Weighted Pull-up', mode: MODES.WEIGHTED, muscle: 'Back', increment: 2.5 },
+      { name: 'Chest-to-Bar Explosive Pull-up', mode: MODES.WEIGHTED, muscle: 'Back', increment: 2.5 },
+      { name: 'Band-Assisted Muscle-Up', mode: MODES.WEIGHTED, muscle: 'Back', increment: 2.5 },
+      { name: 'Slow Negative Muscle-Up', mode: MODES.WEIGHTED, muscle: 'Back', increment: 2.5 },
+      { name: 'Straight-Bar Dip', mode: MODES.WEIGHTED, muscle: 'Chest', increment: 2.5 },
+      { name: 'Seated Cable Row', mode: MODES.WEIGHTED, muscle: 'Back', increment: 2.5 },
+      { name: 'EZ-Bar Curl', mode: MODES.WEIGHTED, muscle: 'Arms', increment: 2.5 },
+      { name: 'Hanging Leg Raise', mode: MODES.WEIGHTED, muscle: 'Core', increment: 2.5 },
+      { name: 'Dead Hang', mode: MODES.SKILL_HOLD, muscle: 'Back', rungs: ['Hold'] },
+      { name: 'Wall Handstand Hold', mode: MODES.SKILL_HOLD, muscle: 'Shoulders', rungs: ['Hold'] },
+      { name: 'Shoulder Taps', mode: MODES.WEIGHTED, muscle: 'Shoulders', increment: 2.5 },
+      { name: 'Freestanding Handstand Attempt', mode: MODES.WEIGHTED, muscle: 'Shoulders', increment: 2.5 },
+      { name: 'Weighted Dip', mode: MODES.WEIGHTED, muscle: 'Chest', increment: 2.5 },
+      { name: 'Overhead Press', mode: MODES.WEIGHTED, muscle: 'Shoulders', increment: 2.5 },
+      { name: 'Incline DB Press', mode: MODES.WEIGHTED, muscle: 'Chest', increment: 2 },
+      { name: 'Cable Lateral Raise', mode: MODES.WEIGHTED, muscle: 'Shoulders', increment: 1 },
+      { name: 'Hollow Hold', mode: MODES.SKILL_HOLD, muscle: 'Core', rungs: ['Hold'] },
+      { name: 'Back Squat', mode: MODES.WEIGHTED, muscle: 'Legs', increment: 2.5 },
+      { name: 'Romanian Deadlift', mode: MODES.WEIGHTED, muscle: 'Legs', increment: 2.5 },
+      { name: 'Bulgarian Split Squat', mode: MODES.WEIGHTED, muscle: 'Legs', increment: 2.5 },
+      { name: 'Leg Curl', mode: MODES.WEIGHTED, muscle: 'Legs', increment: 2.5 },
+      { name: 'Leg Extension', mode: MODES.WEIGHTED, muscle: 'Legs', increment: 2.5 },
+      { name: 'Calf Raise', mode: MODES.WEIGHTED, muscle: 'Legs', increment: 2.5 },
+      { name: 'Tuck/Straddle Planche Lean', mode: MODES.SKILL_HOLD, muscle: 'Chest', rungs: ['Tuck', 'Straddle'] },
+      { name: 'L-Sit Hold', mode: MODES.SKILL_HOLD, muscle: 'Core', rungs: ['Hold'] },
+      { name: 'Wide-Grip Pull-up', mode: MODES.WEIGHTED, muscle: 'Back', increment: 2.5 },
+      { name: 'Ring Rows', mode: MODES.WEIGHTED, muscle: 'Back', increment: 2.5 },
+      { name: 'Face Pull', mode: MODES.WEIGHTED, muscle: 'Back', increment: 1.25 },
+      { name: 'Push-up', mode: MODES.WEIGHTED, muscle: 'Chest', increment: 2.5 },
+      { name: 'DB Lateral Raise', mode: MODES.WEIGHTED, muscle: 'Shoulders', increment: 1 },
+      { name: 'Bicep Curl', mode: MODES.WEIGHTED, muscle: 'Arms', increment: 2.5 },
+      { name: 'Cable Tricep Pushdown', mode: MODES.WEIGHTED, muscle: 'Arms', increment: 2.5 },
+      { name: 'Plank with Shoulder Taps', mode: MODES.SKILL_HOLD, muscle: 'Core', rungs: ['Hold'] },
+      { name: 'Side Plank', mode: MODES.SKILL_HOLD, muscle: 'Core', rungs: ['Hold'] }
+    ],
+    workouts: [
+      { name: 'Pull + Muscle-up', items: [
+        { exercise: 'Chest-to-Bar Explosive Pull-up', sets: 4, reps: 3, weight: 0 },
+        { exercise: 'Band-Assisted Muscle-Up', sets: 4, reps: 3, weight: 0 },
+        { exercise: 'Slow Negative Muscle-Up', sets: 3, reps: 1, weight: 0 },
+        { exercise: 'Straight-Bar Dip', sets: 3, reps: 5, weight: 0 },
+        { exercise: 'Weighted Pull-up', sets: 4, reps: 5, weight: 0 },
+        { exercise: 'Seated Cable Row', sets: 3, reps: 10, weight: 0 },
+        { exercise: 'EZ-Bar Curl', sets: 3, reps: 15, weight: 0 },
+        { exercise: 'Hanging Leg Raise', sets: 4, reps: 8, weight: 0 },
+        { exercise: 'Dead Hang', sets: 2, targetDuration: 45, targetRung: 'Hold' }
+      ]},
+      { name: 'Push + Handstand', items: [
+        { exercise: 'Wall Handstand Hold', sets: 4, targetDuration: 40, targetRung: 'Hold' },
+        { exercise: 'Shoulder Taps', sets: 3, reps: 10, weight: 0 },
+        { exercise: 'Freestanding Handstand Attempt', sets: 1, reps: 9, weight: 0 },
+        { exercise: 'Weighted Dip', sets: 4, reps: 6, weight: 0 },
+        { exercise: 'Overhead Press', sets: 4, reps: 5, weight: 0 },
+        { exercise: 'Incline DB Press', sets: 3, reps: 10, weight: 0 },
+        { exercise: 'Cable Lateral Raise', sets: 3, reps: 12, weight: 0 },
+        { exercise: 'Hollow Hold', sets: 3, targetDuration: 40, targetRung: 'Hold' }
+      ]},
+      { name: 'Legs', items: [
+        { exercise: 'Back Squat', sets: 5, reps: 5, weight: 0 },
+        { exercise: 'Romanian Deadlift', sets: 4, reps: 8, weight: 0 },
+        { exercise: 'Bulgarian Split Squat', sets: 3, reps: 10, weight: 0 },
+        { exercise: 'Leg Curl', sets: 3, reps: 12, weight: 0 },
+        { exercise: 'Leg Extension', sets: 3, reps: 12, weight: 0 },
+        { exercise: 'Calf Raise', sets: 4, reps: 15, weight: 0 }
+      ]},
+      { name: 'Upper #2', items: [
+        { exercise: 'Tuck/Straddle Planche Lean', sets: 3, targetDuration: 20, targetRung: 'Tuck' },
+        { exercise: 'L-Sit Hold', sets: 3, targetDuration: 20, targetRung: 'Hold' },
+        { exercise: 'Wide-Grip Pull-up', sets: 4, reps: 10, weight: 0 },
+        { exercise: 'Face Pull', sets: 3, reps: 15, weight: 0 },
+        { exercise: 'Push-up', sets: 4, reps: 12, weight: 0 },
+        { exercise: 'DB Lateral Raise', sets: 3, reps: 15, weight: 0 },
+        { exercise: 'Bicep Curl', sets: 2, reps: 15, weight: 0 },
+        { exercise: 'Cable Tricep Pushdown', sets: 2, reps: 15, weight: 0 },
+        { exercise: 'Plank with Shoulder Taps', sets: 3, targetDuration: 30, targetRung: 'Hold' },
+        { exercise: 'Side Plank', sets: 3, targetDuration: 30, targetRung: 'Hold' }
+      ]}
+    ]
+  },
   ppl: {
     name: '4-Day Push / Pull / Legs + Skill',
     description: "Weighted lifts with muscle-up & handstand progressions built in.",
-    recommended: true,
+    recommended: false,
     sessionsPerWeekGoal: 4,
     exercises: [
       { name: 'Weighted Pull-up', mode: MODES.WEIGHTED, muscle: 'Back', increment: 2.5 },

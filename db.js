@@ -178,3 +178,55 @@ export async function updateSet(id, changes) {
 export async function deleteSet(id) {
   await db.sets.delete(id);
 }
+
+// ---------- Body metrics ----------
+
+export async function getBodyMetrics() {
+  const all = await db.bodyMetrics.toArray();
+  return all.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+
+export async function getBodyMetricByDate(date) {
+  return (await db.bodyMetrics.where('date').equals(date).toArray())[0] ?? null;
+}
+
+// One entry per calendar date — logging again on a date that already has an
+// entry edits it in place instead of creating a duplicate.
+export async function upsertBodyMetric({ date, weightKg, armsCm, chestCm, waistCm, bellyCm, legsCm }) {
+  const existing = await getBodyMetricByDate(date);
+  const record = {
+    id: existing?.id ?? newId(),
+    date,
+    weightKg: weightKg ?? null,
+    armsCm: armsCm ?? null,
+    chestCm: chestCm ?? null,
+    waistCm: waistCm ?? null,
+    bellyCm: bellyCm ?? null,
+    legsCm: legsCm ?? null,
+    modifiedAt: now()
+  };
+  await db.bodyMetrics.put(record);
+  return record;
+}
+
+export async function deleteBodyMetric(id) {
+  await db.bodyMetrics.delete(id);
+}
+
+// ---------- Erase everything ----------
+
+// Wipes every table. Used only behind an explicit, typed confirmation in the
+// UI — see body.js. Irreversible; there is no soft-delete anywhere in this app.
+export async function eraseAllData() {
+  await db.transaction('rw', db.programs, db.workouts, db.exercises, db.ladderPresets, db.sessions, db.sets, db.bodyMetrics, async () => {
+    await Promise.all([
+      db.programs.clear(),
+      db.workouts.clear(),
+      db.exercises.clear(),
+      db.ladderPresets.clear(),
+      db.sessions.clear(),
+      db.sets.clear(),
+      db.bodyMetrics.clear()
+    ]);
+  });
+}

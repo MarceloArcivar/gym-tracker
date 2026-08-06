@@ -45,7 +45,7 @@ async function renderList(workout, onBack) {
     </div>
     ${workout.exercises.length === 0
       ? '<div class="empty-state">No exercises yet. Add the first one below.</div>'
-      : `<div class="card" style="padding:6px 16px">${workout.exercises.map((item, i) => itemRowHtml(item, i, exerciseById[item.exerciseId])).join('')}</div>`
+      : `<div class="card" style="padding:6px 16px">${workout.exercises.map((item, i) => itemRowHtml(item, i, exerciseById[item.exerciseId], workout.exercises.length)).join('')}</div>`
     }
     <button class="btn" id="w-add-ex" style="margin-top:14px">+ Add exercise</button>
     <button class="btn btn-ghost" id="w-delete" style="margin-top:10px;border-color:var(--clay);color:var(--clay)">Delete this day</button>
@@ -88,9 +88,24 @@ async function renderList(workout, onBack) {
       renderWorkoutEditor(workout.id, onBack);
     });
   });
+  section().querySelectorAll('[data-move-up]').forEach((btn) => {
+    btn.addEventListener('click', (e) => { e.stopPropagation(); moveItem(workout, Number(btn.dataset.moveUp), -1, onBack); });
+  });
+  section().querySelectorAll('[data-move-down]').forEach((btn) => {
+    btn.addEventListener('click', (e) => { e.stopPropagation(); moveItem(workout, Number(btn.dataset.moveDown), 1, onBack); });
+  });
 }
 
-function itemRowHtml(item, index, exercise) {
+async function moveItem(workout, index, delta, onBack) {
+  const target = index + delta;
+  if (target < 0 || target >= workout.exercises.length) return;
+  const next = workout.exercises.slice();
+  [next[index], next[target]] = [next[target], next[index]];
+  await updateWorkout(workout.id, { exercises: next.map((it, i) => ({ ...it, order: i })) });
+  renderWorkoutEditor(workout.id, onBack);
+}
+
+function itemRowHtml(item, index, exercise, total) {
   if (!exercise) return '';
   const targetText = exercise.mode === MODES.WEIGHTED
     ? `${item.sets} × ${item.reps} @ ${item.weight} kg`
@@ -100,7 +115,11 @@ function itemRowHtml(item, index, exercise) {
   return `
     <div class="lrow" data-edit-item="${index}" style="cursor:pointer">
       <div class="tt"><div class="a">${escapeHtml(exercise.name)}</div><div class="b">${targetText}</div></div>
-      <button class="more" data-remove-item="${index}" title="Remove">✕</button>
+      <div style="display:flex;gap:2px;flex-shrink:0">
+        <button class="more" data-move-up="${index}" title="Move up" ${index === 0 ? 'disabled' : ''}>↑</button>
+        <button class="more" data-move-down="${index}" title="Move down" ${index === total - 1 ? 'disabled' : ''}>↓</button>
+        <button class="more" data-remove-item="${index}" title="Remove">✕</button>
+      </div>
     </div>
   `;
 }

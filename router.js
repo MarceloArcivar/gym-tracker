@@ -9,6 +9,7 @@ import { renderProgramScreen, openCreateForm } from './programs.js';
 import { renderExercisesScreen } from './exercises.js';
 import { renderOnboardingScreen } from './onboarding.js';
 import { getOrCreateSessionForWorkout, renderSessionScreen } from './session.js';
+import { renderBodyScreen } from './body.js';
 
 const TABS = ['today', 'program', 'exercises', 'body'];
 
@@ -16,7 +17,7 @@ const RENDERERS = {
   today: () => renderTodayScreen(startWorkout),
   program: renderProgramScreen,
   exercises: renderExercisesScreen,
-  body: () => {} // static content in index.html for now
+  body: renderBodyScreen
 };
 
 function showScreen(name) {
