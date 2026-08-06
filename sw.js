@@ -1,0 +1,61 @@
+// Minimal app-shell service worker (Phase 5) — caches everything needed for
+// a cold offline load. No app logic here; the app already works offline
+// once loaded since all data access is IndexedDB with zero network calls.
+const CACHE_NAME = 'gym-tracker-v1';
+
+const SHELL_FILES = [
+  './',
+  './index.html',
+  './style.css',
+  './router.js',
+  './db.js',
+  './util.js',
+  './home.js',
+  './programs.js',
+  './workouts.js',
+  './exercises.js',
+  './presets.js',
+  './exercise-history.js',
+  './progression.js',
+  './onboarding.js',
+  './seed.js',
+  './session.js',
+  './manifest.json',
+  './lib/dexie.mjs',
+  './lib/fonts/Fraunces-variable.woff2',
+  './lib/fonts/Inter-variable.woff2'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_FILES)));
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((names) => Promise.all(
+      names.filter((n) => n !== CACHE_NAME).map((n) => caches.delete(n))
+    ))
+  );
+  self.clients.claim();
+});
+
+// Cache-first: instant + offline-capable. Refreshes the cache in the
+// background on every successful network fetch so updates still arrive.
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      const networkFetch = fetch(event.request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => cached);
+      return cached || networkFetch;
+    })
+  );
+});
