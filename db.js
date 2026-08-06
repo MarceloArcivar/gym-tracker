@@ -154,3 +154,7 @@ export async function createSets(sets) {
 export async function updateSet(id, changes) {
   await db.sets.update(id, { ...changes, modifiedAt: now() });
 }
+
+export async function deleteSet(id) {
+  await db.sets.delete(id);
+}

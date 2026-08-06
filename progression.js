@@ -1,1 +1,169 @@
-// Phase 3 — progression engine. Not yet implemented.
+// Progression engine — exact ruleset per docs/progression-engine.md.
+// Computed lazily from db.sets every time it's called. Nothing about
+// progression state is ever stored.
+import { db, updateWorkout } from './db.js';
+import { MODES } from './util.js';
+
+function rungIndex(exercise, rungName) {
+  return (exercise.rungs || []).indexOf(rungName);
+}
+
+function sessionPerformance(sets, exercise) {
+  if (exercise.mode === MODES.WEIGHTED) return sets.reduce((sum, s) => sum + (s.weight || 0) * (s.reps || 0), 0);
+  if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) return sets.reduce((sum, s) => sum + (s.reps || 0), 0);
+  return sets.reduce((sum, s) => sum + (s.duration || 0), 0);
+}
+
+function sessionHitsTarget(sets, exercise, targetReps, targetDuration) {
+  if (exercise.mode === MODES.WEIGHTED) return sets.every((s) => (s.reps || 0) >= targetReps);
+  if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) return sets.every((s) => (s.reps || 0) >= targetReps);
+  return sets.every((s) => (s.duration || 0) >= targetDuration);
+}
+
+function levelOf(sets, exercise) {
+  if (exercise.mode === MODES.WEIGHTED) return sets[0]?.weight;
+  return sets[0]?.rung;
+}
+
+function levelDisplay(exercise, level) {
+  return exercise.mode === MODES.WEIGHTED ? `${level} kg` : level;
+}
+
+// Returns the current progression state for one exercise, as evaluated on
+// one specific workout day (the same exercise can be Ready on one day and
+// Holding on another — see progression-engine.md §3).
+export async function getProgressionState(exerciseId, workoutId) {
+  const exercise = await db.exercises.get(exerciseId);
+  const workout = await db.workouts.get(workoutId);
+  const currentItem = workout?.exercises.find((it) => it.exerciseId === exerciseId) || null;
+
+  const allSets = await db.sets.where('exerciseId').equals(exerciseId).toArray();
+  const sessionIds = [...new Set(allSets.map((s) => s.sessionId))];
+  const sessions = await db.sessions.bulkGet(sessionIds);
+  const sessionById = Object.fromEntries(sessions.filter(Boolean).map((s) => [s.id, s]));
+
+  const relevantSets = allSets.filter((s) => sessionById[s.sessionId]?.workoutId === workoutId);
+
+  const bySession = {};
+  for (const s of relevantSets) {
+    (bySession[s.sessionId] ??= []).push(s);
+  }
+
+  let sessionGroups = Object.entries(bySession).map(([sessionId, sets]) => {
+    const session = sessionById[sessionId];
+    // If this exercise was originally planned for the day (it's in the
+    // snapshot) but some of its slots got swapped away mid-session, fewer
+    // Set rows remain under this exerciseId than were planned — that's a
+    // partial session for this exercise and must be ignored (progression-
+    // engine.md §5), the same way a skip is ignored.
+    const plannedItem = session.targetsSnapshot.find((it) => it.exerciseId === exerciseId);
+    const countOk = !plannedItem || sets.length === plannedItem.sets;
+    return {
+      sessionId,
+      date: session.date,
+      sets,
+      anySkipped: sets.some((s) => s.skipped),
+      allResolved: countOk && sets.every((s) => s.done || s.skipped)
+    };
+  });
+
+  // Only fully-resolved sessions (no set still mid-workout) are eligible at all.
+  sessionGroups = sessionGroups.filter((g) => g.allResolved);
+  // Most recent first.
+  sessionGroups.sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    const aMax = Math.max(...a.sets.map((s) => s.modifiedAt));
+    const bMax = Math.max(...b.sets.map((s) => s.modifiedAt));
+    return bMax - aMax;
+  });
+
+  // Skipped-set rule: a session with any skip for this exercise doesn't
+  // count and doesn't reset — it's simply removed from the sequence.
+  const series = sessionGroups.filter((g) => !g.anySkipped).map((g) => g.sets);
+
+  if (series.length === 0) return { state: 'holding' };
+
+  // "Current level" — the live template's target if this exercise is still
+  // planned on this day, else a self-baseline from the most recent session
+  // (covers a swapped-in exercise with no target of its own).
+  const level = currentItem
+    ? (exercise.mode === MODES.WEIGHTED ? currentItem.weight : currentItem.targetRung)
+    : levelOf(series[0], exercise);
+
+  // The comparison window: the contiguous run of most-recent sessions at
+  // this exact level. Changing weight/rung starts a fresh window.
+  const windowSessions = [];
+  for (const sets of series) {
+    if (levelOf(sets, exercise) === level) windowSessions.push(sets);
+    else break;
+  }
+
+  if (windowSessions.length === 0) return { state: 'holding' };
+
+  const baselineSets = windowSessions[windowSessions.length - 1];
+  const targetReps = currentItem
+    ? (exercise.mode === MODES.WEIGHTED ? currentItem.reps : currentItem.targetReps)
+    : baselineSets.reduce((m, s) => Math.min(m, s.reps || 0), Infinity);
+  const targetDuration = currentItem
+    ? currentItem.targetDuration
+    : baselineSets.reduce((m, s) => Math.min(m, s.duration || 0), Infinity);
+
+  const hits = windowSessions.map((sets) => sessionHitsTarget(sets, exercise, targetReps, targetDuration));
+  const perf = windowSessions.map((sets) => sessionPerformance(sets, exercise));
+
+  // 1. Regression — last 2 sessions at this level, performance dropped.
+  if (windowSessions.length >= 2 && perf[0] < perf[1]) {
+    return {
+      state: 'regression',
+      level,
+      justification: 'Performance dipped — last session was below the one before.'
+    };
+  }
+
+  // 2. Ready to progress — last 5 sessions at this level all hit target.
+  if (windowSessions.length >= 5 && hits.slice(0, 5).every(Boolean)) {
+    const suggestion = buildSuggestion(exercise, level);
+    return {
+      state: 'ready',
+      level,
+      sessionsCount: 5,
+      justification: `${windowSessions.length} clean sessions at ${levelDisplay(exercise, level)}, every set on target.`,
+      suggestion
+    };
+  }
+
+  // 3. Plateau — 6+ sessions at this level, not a clean 5-streak.
+  if (windowSessions.length >= 6) {
+    return {
+      state: 'plateau',
+      level,
+      justification: `${windowSessions.length} sessions at ${levelDisplay(exercise, level)} without hitting target. Consider a deload, a variation, or an easier rung.`
+    };
+  }
+
+  // 4. Holding — the default, silent state.
+  return { state: 'holding', level };
+}
+
+function buildSuggestion(exercise, level) {
+  if (exercise.mode === MODES.WEIGHTED) {
+    const next = level + (exercise.increment || 2.5);
+    return { kind: 'weight', from: level, to: next };
+  }
+  const idx = rungIndex(exercise, level);
+  const next = exercise.rungs[idx + 1];
+  if (!next) return { kind: 'rung', from: level, to: null }; // already at the top rung
+  return { kind: 'rung', from: level, to: next };
+}
+
+// Applies a suggested progression: bumps the WorkoutItem's weight (weighted)
+// or advances it to the next rung (laddered) in the given workout's template.
+export async function applyProgression(exerciseId, workoutId, suggestion) {
+  const workout = await db.workouts.get(workoutId);
+  const nextExercises = workout.exercises.map((item) => {
+    if (item.exerciseId !== exerciseId) return item;
+    if (suggestion.kind === 'weight') return { ...item, weight: suggestion.to };
+    return { ...item, targetRung: suggestion.to };
+  });
+  await updateWorkout(workoutId, { exercises: nextExercises });
+}

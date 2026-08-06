@@ -1,22 +1,30 @@
 // Exercise library screen: list, filter/search, add/edit form, delete with usage guard.
 import { db, createExercise, updateExercise, deleteExercise, getExerciseUsage } from './db.js';
 import { listLadderPresets, saveLadderPreset } from './presets.js';
+import { renderExerciseHistoryScreen } from './exercise-history.js';
 import { MUSCLES, MODES, WEIGHT_INCREMENTS, escapeHtml, modeLabel } from './util.js';
 
 const section = () => document.getElementById('screen-exercises');
 
 // ---- module-scoped UI state ----
-let view = 'list'; // 'list' | 'form'
+let view = 'list'; // 'list' | 'form' | 'history'
 let filterMode = 'all';
 let searchQuery = '';
 let editingId = null; // exercise id being edited, or null for "new"
 let formMode = MODES.WEIGHTED;
 let formRungs = [];
 let blockedMessage = null; // set when a delete is blocked; shown once, then cleared
+let historyExerciseId = null;
 
 export async function renderExercisesScreen() {
   if (view === 'form') {
     await renderForm();
+  } else if (view === 'history') {
+    await renderExerciseHistoryScreen(historyExerciseId, () => {
+      view = 'list';
+      historyExerciseId = null;
+      renderList();
+    });
   } else {
     await renderList();
   }
@@ -72,6 +80,14 @@ async function renderList() {
       handleDelete(btn.dataset.deleteId);
     });
   });
+  section().querySelectorAll('[data-history-id]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      historyExerciseId = btn.dataset.historyId;
+      view = 'history';
+      renderExercisesScreen();
+    });
+  });
   document.getElementById('ex-new').addEventListener('click', () => openForm(null));
 }
 
@@ -87,6 +103,7 @@ function exerciseRowHtml(ex) {
     <div class="lrow" data-edit-id="${ex.id}" style="cursor:pointer">
       <div class="ico ${iconClass}">${iconLetter}</div>
       <div class="tt"><div class="a">${escapeHtml(ex.name)}</div><div class="b">${sub}</div></div>
+      <span class="pill pill-line" data-history-id="${ex.id}" style="cursor:pointer">History</span>
       <button class="more" data-delete-id="${ex.id}" title="Delete">🗑</button>
     </div>
   `;
