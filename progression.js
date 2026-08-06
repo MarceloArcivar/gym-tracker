@@ -35,7 +35,7 @@ function levelDisplay(exercise, level) {
 export async function getProgressionState(exerciseId, workoutId) {
   const exercise = await db.exercises.get(exerciseId);
   const workout = await db.workouts.get(workoutId);
-  const currentItem = workout?.exercises.find((it) => it.exerciseId === exerciseId) || null;
+  const currentItem = workout?.exercises?.find((it) => it.exerciseId === exerciseId) || null;
 
   const allSets = await db.sets.where('exerciseId').equals(exerciseId).toArray();
   const sessionIds = [...new Set(allSets.map((s) => s.sessionId))];
