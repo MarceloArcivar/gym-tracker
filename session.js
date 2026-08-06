@@ -2,6 +2,7 @@
 // pre-fill / never-blank, mark done/skip, auto-advance, rest timer,
 // skill-hold stopwatch, per-set note, mid-session swap.
 import { db, getLastLoggedSet, createSession, getSetsForSession, createSets, updateSet } from './db.js';
+import { getProgressionState, applyProgression } from './progression.js';
 import { MODES, escapeHtml, modeLabel, newId, now, todayString } from './util.js';
 
 const section = () => document.getElementById('screen-session');
@@ -171,7 +172,7 @@ async function renderExercise(session, chunks, activeIndex, sessionId, onExit) {
   section().querySelectorAll('[data-unskip]').forEach((row) => {
     row.addEventListener('click', () => handleUnskip(sessionId, row.dataset.unskip, onExit));
   });
-  document.getElementById('s-log').addEventListener('click', () => handleLogSet(sessionId, currentSet, currentExercise, onExit));
+  document.getElementById('s-log').addEventListener('click', () => handleLogSet(sessionId, currentSet, currentExercise, session.workoutId, onExit));
   document.getElementById('s-skip').addEventListener('click', () => handleSkipSet(sessionId, currentSet, onExit));
   document.getElementById('s-swap').addEventListener('click', () => renderSwap(sessionId, activeIndex, onExit));
 }
@@ -372,7 +373,7 @@ function wireRestPill(sessionId, onExit) {
 
 // ========== Actions ==========
 
-async function handleLogSet(sessionId, set, exercise, onExit) {
+async function handleLogSet(sessionId, set, exercise, workoutId, onExit) {
   const comment = document.getElementById('s-note').value.trim();
   let fields = {};
   if (exercise.mode === MODES.WEIGHTED) {
@@ -393,12 +394,51 @@ async function handleLogSet(sessionId, set, exercise, onExit) {
     };
   }
 
+  // Check the progression state before and after this write — if it just
+  // crossed into "ready," this is the exact moment to celebrate (fires once).
+  const preState = await getProgressionState(exercise.id, workoutId);
   await updateSet(set.id, { done: true, comment, ...fields });
   resetStopwatchState();
   if (exercise.mode === MODES.WEIGHTED) {
     restEndsAt = Date.now() + 90000;
   }
+  const postState = await getProgressionState(exercise.id, workoutId);
+
+  if (preState.state !== 'ready' && postState.state === 'ready') {
+    renderLevelUp(sessionId, exercise, workoutId, postState, onExit);
+    return;
+  }
   await renderCurrent(sessionId, onExit);
+}
+
+function renderLevelUp(sessionId, exercise, workoutId, state, onExit) {
+  stopIntervalHandles();
+  const { suggestion } = state;
+  const isWeight = suggestion.kind === 'weight';
+  const headline = isWeight ? 'Time to add<br>weight' : "You've earned<br>the next rung";
+  const fromLabel = isWeight ? `${suggestion.from} kg` : escapeHtml(suggestion.from);
+  const toLabel = suggestion.to == null ? null : (isWeight ? `${suggestion.to} kg` : escapeHtml(suggestion.to));
+
+  section().innerHTML = `
+    <div class="takeover">
+      <div class="ring"><svg viewBox="0 0 24 24"><path d="M12 3v13M6 9l6-6 6 6M5 21h14"/></svg></div>
+      <div class="eyebrow">Ready to progress</div>
+      <h2>${headline}</h2>
+      <p>${escapeHtml(state.justification)}</p>
+      ${toLabel ? `<div class="rung-move"><span class="fr">${fromLabel}</span><span>→</span><span class="to">${toLabel}</span></div>` : `<div class="rung-move"><span class="fr">${fromLabel}</span></div>`}
+      ${toLabel ? `<button class="btn" id="lu-apply">${isWeight ? `Bump to ${toLabel}` : `Move up to ${toLabel}`}</button>` : ''}
+      <div class="later" id="lu-later">${toLabel ? `Stay at ${fromLabel} for now` : 'Continue'}</div>
+    </div>
+  `;
+
+  const applyBtn = document.getElementById('lu-apply');
+  if (applyBtn) {
+    applyBtn.addEventListener('click', async () => {
+      await applyProgression(exercise.id, workoutId, suggestion);
+      renderCurrent(sessionId, onExit);
+    });
+  }
+  document.getElementById('lu-later').addEventListener('click', () => renderCurrent(sessionId, onExit));
 }
 
 async function handleSkipSet(sessionId, set, onExit) {
