@@ -173,25 +173,25 @@ async function renderTargetForm(workout, onBack) {
     <div class="h-sub">Set the target for this day.</div>
     <div class="field">
       <label class="fl">Sets</label>
-      <input type="number" id="t-sets" min="1" inputmode="numeric" value="${targetDraft.sets}">
+      <input type="text" id="t-sets" inputmode="numeric" value="${targetDraft.sets}">
     </div>
     ${exercise.mode === MODES.WEIGHTED ? `
       <div class="field-row">
-        <div class="field"><label class="fl">Reps</label><input type="number" id="t-reps" min="1" inputmode="numeric" value="${targetDraft.reps}"></div>
-        <div class="field"><label class="fl">Weight (kg)</label><input type="number" id="t-weight" min="0" step="0.5" inputmode="decimal" value="${targetDraft.weight}"></div>
+        <div class="field"><label class="fl">Reps</label><input type="text" id="t-reps" inputmode="numeric" value="${targetDraft.reps}"></div>
+        <div class="field"><label class="fl">Weight (kg)</label><input type="text" id="t-weight" inputmode="decimal" value="${targetDraft.weight}"></div>
       </div>
     ` : exercise.mode === MODES.BODYWEIGHT_PROGRESSION ? `
       <div class="field">
         <label class="fl">Target rung</label>
         <select id="t-rung">${exercise.rungs.map((r) => `<option value="${escapeHtml(r)}" ${r === targetDraft.targetRung ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}</select>
       </div>
-      <div class="field"><label class="fl">Reps</label><input type="number" id="t-reps" min="1" inputmode="numeric" value="${targetDraft.targetReps}"></div>
+      <div class="field"><label class="fl">Reps</label><input type="text" id="t-reps" inputmode="numeric" value="${targetDraft.targetReps}"></div>
     ` : `
       <div class="field">
         <label class="fl">Target rung</label>
         <select id="t-rung">${exercise.rungs.map((r) => `<option value="${escapeHtml(r)}" ${r === targetDraft.targetRung ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}</select>
       </div>
-      <div class="field"><label class="fl">Duration (seconds)</label><input type="number" id="t-duration" min="1" inputmode="numeric" value="${targetDraft.targetDuration}"></div>
+      <div class="field"><label class="fl">Duration (seconds)</label><input type="text" id="t-duration" inputmode="numeric" value="${targetDraft.targetDuration}"></div>
     `}
     <div class="btn-row">
       <button class="btn btn-ghost" id="t-cancel">Cancel</button>

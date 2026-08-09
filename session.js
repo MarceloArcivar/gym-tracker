@@ -242,9 +242,9 @@ function setRowHtml(set, isCurrent, exercise, num, otherExerciseName) {
   let valueHtml;
   if (isCurrent && exercise.mode === MODES.WEIGHTED) {
     valueHtml = `
-      <input type="number" id="s-weight" step="0.5" inputmode="decimal" value="${set.weight}" style="width:60px;background:var(--surface-sub);border:none;border-radius:8px;padding:6px 8px;font:600 15px 'Inter';color:var(--ink)">
+      <input type="text" id="s-weight" inputmode="decimal" value="${set.weight}" style="width:60px;background:var(--surface-sub);border:none;border-radius:8px;padding:6px 8px;font:600 15px 'Inter';color:var(--ink)">
       <span class="unit">kg</span><span class="val">·</span>
-      <input type="number" id="s-reps" inputmode="numeric" value="${set.reps}" style="width:48px;background:var(--surface-sub);border:none;border-radius:8px;padding:6px 8px;font:600 15px 'Inter';color:var(--ink)">
+      <input type="text" id="s-reps" inputmode="numeric" value="${set.reps}" style="width:48px;background:var(--surface-sub);border:none;border-radius:8px;padding:6px 8px;font:600 15px 'Inter';color:var(--ink)">
       <span class="unit">reps</span>
     `;
   } else if (exercise.mode === MODES.WEIGHTED) {
