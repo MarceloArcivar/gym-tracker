@@ -63,7 +63,12 @@ async function renderList() {
 
   document.getElementById('ex-search').addEventListener('input', (e) => {
     searchQuery = e.target.value;
-    renderList();
+    const cursorPos = e.target.selectionStart;
+    renderList().then(() => {
+      const input = document.getElementById('ex-search');
+      input.focus();
+      input.setSelectionRange(cursorPos, cursorPos);
+    });
   });
   section().querySelectorAll('[data-filter]').forEach((chip) => {
     chip.addEventListener('click', () => {

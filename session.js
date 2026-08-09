@@ -180,11 +180,19 @@ async function renderExercise(session, chunks, activeIndex, sessionId, onExit) {
     rowsHtml.push(setRowHtml(s, s.id === currentSet.id, exerciseCache[s.exerciseId], i + 1, otherExerciseName));
   }
 
+  const nextItem = session.targetsSnapshot[activeIndex + 1];
+  let upNextHtml = '';
+  if (nextItem) {
+    const nextExercise = await db.exercises.get(nextItem.exerciseId);
+    upNextHtml = `<div class="h-sub" style="opacity:.65">Up next: ${escapeHtml(nextExercise.name)}</div>`;
+  }
+
   section().innerHTML = `
     <button class="btn-ghost btn btn-small" id="s-end-early" style="width:auto;margin-bottom:10px">‹ End workout early</button>
     ${restPillHtml()}
     <div class="ex-head"><span class="n">${escapeHtml(currentExercise.name)}</span><span class="c">Exercise ${activeIndex + 1}/${chunks.length}</span></div>
     <div class="h-sub">${targetSublineText(targetItem, currentExercise)}</div>
+    ${upNextHtml}
     ${rowsHtml.join('')}
     ${modePanelHtml(currentExercise, currentSet)}
     <div class="field" style="margin-top:6px">
@@ -234,9 +242,9 @@ function setRowHtml(set, isCurrent, exercise, num, otherExerciseName) {
   let valueHtml;
   if (isCurrent && exercise.mode === MODES.WEIGHTED) {
     valueHtml = `
-      <input type="number" id="s-weight" step="0.5" value="${set.weight}" style="width:60px;background:var(--surface-sub);border:none;border-radius:8px;padding:6px 8px;font:600 15px 'Inter';color:var(--ink)">
+      <input type="number" id="s-weight" step="0.5" inputmode="decimal" value="${set.weight}" style="width:60px;background:var(--surface-sub);border:none;border-radius:8px;padding:6px 8px;font:600 15px 'Inter';color:var(--ink)">
       <span class="unit">kg</span><span class="val">·</span>
-      <input type="number" id="s-reps" value="${set.reps}" style="width:48px;background:var(--surface-sub);border:none;border-radius:8px;padding:6px 8px;font:600 15px 'Inter';color:var(--ink)">
+      <input type="number" id="s-reps" inputmode="numeric" value="${set.reps}" style="width:48px;background:var(--surface-sub);border:none;border-radius:8px;padding:6px 8px;font:600 15px 'Inter';color:var(--ink)">
       <span class="unit">reps</span>
     `;
   } else if (exercise.mode === MODES.WEIGHTED) {
