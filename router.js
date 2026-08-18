@@ -10,11 +10,12 @@ import { renderExercisesScreen } from './exercises.js';
 import { renderOnboardingScreen } from './onboarding.js';
 import { getOrCreateSessionForWorkout, renderSessionScreen } from './session.js';
 import { renderBodyScreen } from './body.js';
+import { renderQuickTimerScreen } from './quick-timer.js';
 
 const TABS = ['today', 'program', 'exercises', 'body'];
 
 const RENDERERS = {
-  today: () => renderTodayScreen(startWorkout),
+  today: () => renderTodayScreen(startWorkout, startQuickTimer),
   program: renderProgramScreen,
   exercises: renderExercisesScreen,
   body: renderBodyScreen
@@ -37,6 +38,10 @@ function showScreen(name) {
 async function startWorkout(workoutId) {
   const session = await getOrCreateSessionForWorkout(workoutId);
   await renderSessionScreen(session.id, () => showScreen('today'));
+}
+
+function startQuickTimer() {
+  renderQuickTimerScreen(() => showScreen('today'));
 }
 
 function initTabs() {

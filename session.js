@@ -4,6 +4,7 @@
 import { db, getLastLoggedSet, createSession, getSetsForSession, createSets, updateSet } from './db.js';
 import { getProgressionState, applyProgression } from './progression.js';
 import { MODES, escapeHtml, modeLabel, newId, now, todayString } from './util.js';
+import { primeSound, tickHoldEnding, tickRestEnding, soundToggleHtml, wireSoundToggle } from './sound.js';
 
 const section = () => document.getElementById('screen-session');
 
@@ -20,6 +21,11 @@ let stopwatchStartedAt = null;
 let stopwatchInterval = null;
 let swapSearch = '';
 let beforeUnloadHandler = null;
+
+// ---- skill-hold auto-cycle state (setup -> countdown -> holding -> resting -> repeat) ----
+let holdFlow = null;
+let holdFlowInterval = null;
+let holdSetupDraft = null;
 
 // ========== Data helpers ==========
 
@@ -127,11 +133,14 @@ function leaveSessionScreen() {
   }
   stopIntervalHandles();
   restEndsAt = null;
+  holdFlow = null;
+  holdSetupDraft = null;
 }
 
 function stopIntervalHandles() {
   if (restInterval) { clearInterval(restInterval); restInterval = null; }
   if (stopwatchInterval) { clearInterval(stopwatchInterval); stopwatchInterval = null; }
+  if (holdFlowInterval) { clearInterval(holdFlowInterval); holdFlowInterval = null; }
 }
 
 function resetStopwatchState() {
@@ -154,6 +163,8 @@ async function renderCurrent(sessionId, onExit) {
   // a different exercise clears it rather than letting it bleed across.
   if (lastActiveIndex !== null && activeIndex !== lastActiveIndex) {
     restEndsAt = null;
+    holdFlow = null;
+    holdSetupDraft = null;
   }
   lastActiveIndex = activeIndex;
 
@@ -165,12 +176,17 @@ async function renderCurrent(sessionId, onExit) {
 }
 
 async function renderExercise(session, chunks, activeIndex, sessionId, onExit) {
-  resetStopwatchState();
   const chunk = chunks[activeIndex];
   const currentSet = chunk.find((s) => !s.done && !s.skipped);
   const currentExercise = await db.exercises.get(currentSet.exerciseId);
   const targetItem = session.targetsSnapshot[activeIndex];
 
+  if (currentExercise.mode === MODES.SKILL_HOLD) {
+    renderHoldFlow(chunk, chunks.length, activeIndex, currentSet, currentExercise, targetItem, session.workoutId, sessionId, onExit);
+    return;
+  }
+
+  resetStopwatchState();
   const exerciseCache = {};
   const rowsHtml = [];
   for (let i = 0; i < chunk.length; i++) {
@@ -194,7 +210,7 @@ async function renderExercise(session, chunks, activeIndex, sessionId, onExit) {
     <div class="h-sub">${targetSublineText(targetItem, currentExercise)}</div>
     ${upNextHtml}
     ${rowsHtml.join('')}
-    ${modePanelHtml(currentExercise, currentSet)}
+    ${modePanelHtml(currentExercise, currentSet, targetItem)}
     <div class="field" style="margin-top:6px">
       <label class="fl">Note (optional)</label>
       <input type="text" id="s-note" value="${escapeHtml(currentSet.comment || '')}" placeholder="Add a note for this set">
@@ -270,49 +286,24 @@ function setRowHtml(set, isCurrent, exercise, num, otherExerciseName) {
   `;
 }
 
-function modePanelHtml(exercise, set) {
+function modePanelHtml(exercise, set, item) {
   if (exercise.mode === MODES.WEIGHTED) return '';
 
-  if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
-    return `
-      <div class="card" style="margin-top:6px">
-        <div class="eyebrow" style="margin-bottom:9px">Rung</div>
-        <div class="chips" id="s-rung-chips" style="margin-bottom:16px">
-          ${exercise.rungs.map((r) => `<span class="chip ${r === set.rung ? 'on' : ''}" data-rung="${escapeHtml(r)}">${escapeHtml(r)}</span>`).join('')}
-        </div>
-        <div class="eyebrow" style="margin-bottom:9px">Reps</div>
-        <div class="stepper">
-          <button type="button" id="s-reps-minus">−</button>
-          <span class="num" id="s-reps-display">${set.reps}</span>
-          <button type="button" id="s-reps-plus">+</button>
-        </div>
-        <input type="hidden" id="s-rung-value" value="${escapeHtml(set.rung || '')}">
-        <input type="hidden" id="s-reps-value" value="${set.reps}">
-      </div>
-    `;
-  }
-
+  // SKILL_HOLD never reaches here — it's routed to the auto-cycling hold flow instead.
   return `
     <div class="card" style="margin-top:6px">
       <div class="eyebrow" style="margin-bottom:9px">Rung</div>
-      <div class="chips" id="s-rung-chips" style="margin-bottom:10px">
+      <div class="chips" id="s-rung-chips" style="margin-bottom:16px">
         ${exercise.rungs.map((r) => `<span class="chip ${r === set.rung ? 'on' : ''}" data-rung="${escapeHtml(r)}">${escapeHtml(r)}</span>`).join('')}
       </div>
+      <div class="eyebrow" style="margin-bottom:9px">Reps</div>
+      <div class="stepper">
+        <button type="button" id="s-reps-minus">−</button>
+        <span class="num" id="s-reps-display">${set.reps}</span>
+        <button type="button" id="s-reps-plus">+</button>
+      </div>
       <input type="hidden" id="s-rung-value" value="${escapeHtml(set.rung || '')}">
-      <div class="dial">
-        <svg width="150" height="150" viewBox="0 0 150 150">
-          <circle cx="75" cy="75" r="66" stroke="#DDD8C7" stroke-width="7" fill="none"/>
-          <circle cx="75" cy="75" r="66" stroke="#2E4034" stroke-width="7" fill="none" stroke-dasharray="414" stroke-dashoffset="414" stroke-linecap="round"/>
-        </svg>
-        <div class="t"><span class="big" id="s-duration-display">${set.duration || 0}s</span><span class="sm" id="s-dial-label">tap start</span></div>
-      </div>
-      <button type="button" class="btn" id="s-hold-toggle">Start hold</button>
-      <input type="hidden" id="s-duration-value" value="${set.duration || 0}">
-      <div class="eyebrow" style="margin:14px 0 9px">Quality</div>
-      <div class="chips" id="s-quality-chips">
-        ${['Clean', 'Wobbly', 'Wall touch'].map((q) => `<span class="chip ${q === (set.quality || 'Clean') ? 'on' : ''}" data-quality="${q}">${q}</span>`).join('')}
-      </div>
-      <input type="hidden" id="s-quality-value" value="${escapeHtml(set.quality || 'Clean')}">
+      <input type="hidden" id="s-reps-value" value="${set.reps}">
     </div>
   `;
 }
@@ -337,10 +328,6 @@ function wireModePanel(exercise) {
     wireChipGroup('s-rung-chips', 'data-rung', 's-rung-value', 's-row-rung');
     document.getElementById('s-reps-minus').addEventListener('click', () => stepReps(-1));
     document.getElementById('s-reps-plus').addEventListener('click', () => stepReps(1));
-  } else if (exercise.mode === MODES.SKILL_HOLD) {
-    wireChipGroup('s-rung-chips', 'data-rung', 's-rung-value', 's-row-rung');
-    wireChipGroup('s-quality-chips', 'data-quality', 's-quality-value');
-    wireHoldToggle();
   }
 }
 
@@ -353,36 +340,316 @@ function stepReps(delta) {
   if (rowEl) rowEl.textContent = next;
 }
 
-function wireHoldToggle() {
-  const btn = document.getElementById('s-hold-toggle');
-  btn.addEventListener('click', () => {
-    if (!stopwatchRunning) {
-      stopwatchRunning = true;
-      stopwatchStartedAt = Date.now();
-      btn.textContent = 'Stop';
-      document.getElementById('s-dial-label').textContent = 'hold running';
-      stopwatchInterval = setInterval(() => {
-        const elapsed = Math.round((Date.now() - stopwatchStartedAt) / 1000);
-        const disp = document.getElementById('s-duration-display');
-        const hidden = document.getElementById('s-duration-value');
-        const rowEl = document.getElementById('s-row-duration');
-        if (disp) disp.textContent = `${elapsed}s`;
-        if (hidden) hidden.value = elapsed;
-        if (rowEl) rowEl.textContent = `${elapsed}s`;
-      }, 250);
-    } else {
-      stopwatchRunning = false;
-      clearInterval(stopwatchInterval);
-      stopwatchInterval = null;
-      const elapsed = Math.round((Date.now() - stopwatchStartedAt) / 1000);
-      document.getElementById('s-duration-value').value = elapsed;
-      document.getElementById('s-duration-display').textContent = `${elapsed}s`;
-      document.getElementById('s-dial-label').textContent = 'hold recorded';
-      const rowEl = document.getElementById('s-row-duration');
-      if (rowEl) rowEl.textContent = `${elapsed}s`;
-      btn.textContent = 'Start hold';
+const DIAL_CIRCUMFERENCE = 414;
+
+// ========== Skill-hold auto-cycle (setup -> countdown -> holding -> resting -> repeat) ==========
+//
+// One confirmation up front (sets / hold time / rest time), then it runs
+// hands-free: a 5s lead-in, hold counts down to 0 and auto-logs, rest starts
+// immediately with quality chips available (not blocking), and the next
+// hold starts the instant rest ends — no taps required in between.
+
+function endEarlyButtonHtml() {
+  return '<button class="btn-ghost btn btn-small" id="s-end-early" style="width:auto;margin-bottom:10px">‹ End workout early</button>';
+}
+
+function wireEndEarly(onExit) {
+  document.getElementById('s-end-early').addEventListener('click', () => {
+    if (confirm("End this workout now? Everything you've logged so far is saved — you can resume this session later from Today.")) {
+      leaveSessionScreen();
+      onExit();
     }
   });
+}
+
+function renderHoldFlow(chunk, totalExercises, activeIndex, currentSet, exercise, targetItem, workoutId, sessionId, onExit) {
+  stopIntervalHandles();
+  if (!holdFlow || holdFlow.exerciseId !== exercise.id) {
+    holdFlow = null;
+    renderHoldSetup(chunk, totalExercises, activeIndex, currentSet, exercise, targetItem, workoutId, sessionId, onExit);
+    return;
+  }
+  if (holdFlow.phase === 'countdown') renderHoldCountdown(sessionId, onExit);
+  else if (holdFlow.phase === 'holding') renderHoldHolding(sessionId, onExit);
+  else renderHoldRestPhase(sessionId, onExit);
+}
+
+function renderHoldSetup(chunk, totalExercises, activeIndex, currentSet, exercise, targetItem, workoutId, sessionId, onExit) {
+  if (!holdSetupDraft || holdSetupDraft.exerciseId !== exercise.id) {
+    holdSetupDraft = {
+      exerciseId: exercise.id,
+      holdSeconds: targetItem.targetDuration,
+      restSeconds: Math.round(restDurationMs / 1000)
+    };
+  }
+  const remainingCount = chunk.filter((s) => !s.done && !s.skipped).length;
+
+  section().innerHTML = `
+    ${endEarlyButtonHtml()}
+    <div class="ex-head"><span class="n">${escapeHtml(exercise.name)}</span><span class="c">Exercise ${activeIndex + 1}/${totalExercises}</span></div>
+    <div class="h-sub">${targetSublineText(targetItem, exercise)}</div>
+    <div class="card" style="margin-top:14px">
+      <div class="eyebrow" style="margin-bottom:9px">Sets remaining</div>
+      <div style="font-family:'Fraunces',serif;font-size:26px;font-weight:600;color:var(--forest-deep);margin-bottom:16px">${remainingCount}</div>
+      <div class="eyebrow" style="margin-bottom:9px">Hold time</div>
+      <div class="stepper" style="margin-bottom:16px">
+        <button type="button" id="hf-hold-minus">−</button>
+        <span class="num" id="hf-hold-display">${holdSetupDraft.holdSeconds}s</span>
+        <button type="button" id="hf-hold-plus">+</button>
+      </div>
+      <div class="eyebrow" style="margin-bottom:9px">Rest between sets</div>
+      <div class="stepper">
+        <button type="button" id="hf-rest-minus">−</button>
+        <span class="num" id="hf-rest-display">${holdSetupDraft.restSeconds}s</span>
+        <button type="button" id="hf-rest-plus">+</button>
+      </div>
+      <div style="margin-top:16px">${soundToggleHtml('hf-sound-toggle')}</div>
+    </div>
+    <button class="btn" id="hf-start" style="margin-top:14px">Start</button>
+    <button class="btn btn-soft" id="hf-swap" style="margin-top:8px">Swap exercise</button>
+  `;
+
+  wireEndEarly(onExit);
+  wireSoundToggle('hf-sound-toggle');
+  document.getElementById('hf-hold-minus').addEventListener('click', () => {
+    holdSetupDraft.holdSeconds = Math.max(5, holdSetupDraft.holdSeconds - 5);
+    document.getElementById('hf-hold-display').textContent = `${holdSetupDraft.holdSeconds}s`;
+  });
+  document.getElementById('hf-hold-plus').addEventListener('click', () => {
+    holdSetupDraft.holdSeconds += 5;
+    document.getElementById('hf-hold-display').textContent = `${holdSetupDraft.holdSeconds}s`;
+  });
+  document.getElementById('hf-rest-minus').addEventListener('click', () => {
+    holdSetupDraft.restSeconds = Math.max(15, holdSetupDraft.restSeconds - 15);
+    document.getElementById('hf-rest-display').textContent = `${holdSetupDraft.restSeconds}s`;
+  });
+  document.getElementById('hf-rest-plus').addEventListener('click', () => {
+    holdSetupDraft.restSeconds += 15;
+    document.getElementById('hf-rest-display').textContent = `${holdSetupDraft.restSeconds}s`;
+  });
+  document.getElementById('hf-swap').addEventListener('click', () => renderSwap(sessionId, activeIndex, onExit));
+  document.getElementById('hf-start').addEventListener('click', () => {
+    primeSound();
+    const setIds = chunk.filter((s) => !s.skipped).map((s) => s.id);
+    const startIndex = setIds.indexOf(currentSet.id);
+    restDurationMs = holdSetupDraft.restSeconds * 1000; // keep the shared default in step with what was just confirmed
+    holdFlow = {
+      exerciseId: exercise.id,
+      exerciseName: exercise.name,
+      exerciseIndexLabel: `${activeIndex + 1}/${totalExercises}`,
+      setIds,
+      rung: currentSet.rung,
+      holdSeconds: holdSetupDraft.holdSeconds,
+      restSeconds: holdSetupDraft.restSeconds,
+      phase: 'countdown',
+      setIndex: startIndex,
+      countdownValue: 5,
+      workoutId
+    };
+    holdSetupDraft = null;
+    renderHoldCountdown(sessionId, onExit);
+  });
+}
+
+function renderHoldCountdown(sessionId, onExit) {
+  stopIntervalHandles();
+  section().innerHTML = `
+    ${endEarlyButtonHtml()}
+    <div class="ex-head"><span class="n">${escapeHtml(holdFlow.exerciseName)}</span><span class="c">Exercise ${holdFlow.exerciseIndexLabel}</span></div>
+    <div class="h-sub">Set ${holdFlow.setIndex + 1} of ${holdFlow.setIds.length}</div>
+    <div style="text-align:center;margin-top:56px">
+      <div style="font-family:'Fraunces',serif;font-size:96px;font-weight:700;color:var(--forest-deep)" id="hf-countdown-num">${holdFlow.countdownValue}</div>
+      <div class="sm" style="color:var(--ink-sub);margin-top:6px">get ready…</div>
+    </div>
+  `;
+  wireEndEarly(onExit);
+
+  holdFlowInterval = setInterval(() => {
+    holdFlow.countdownValue -= 1;
+    if (holdFlow.countdownValue <= 0) {
+      clearInterval(holdFlowInterval);
+      holdFlowInterval = null;
+      holdFlow.phase = 'holding';
+      holdFlow.phaseEndsAt = Date.now() + holdFlow.holdSeconds * 1000;
+      renderHoldHolding(sessionId, onExit);
+      return;
+    }
+    const el = document.getElementById('hf-countdown-num');
+    if (el) el.textContent = holdFlow.countdownValue;
+  }, 1000);
+}
+
+function renderHoldHolding(sessionId, onExit) {
+  stopIntervalHandles();
+  const remaining = Math.max(0, Math.ceil((holdFlow.phaseEndsAt - Date.now()) / 1000));
+  section().innerHTML = `
+    ${endEarlyButtonHtml()}
+    <div class="ex-head"><span class="n">${escapeHtml(holdFlow.exerciseName)}</span><span class="c">Exercise ${holdFlow.exerciseIndexLabel}</span></div>
+    <div class="h-sub">Set ${holdFlow.setIndex + 1} of ${holdFlow.setIds.length} · Hold</div>
+    <div class="dial" style="margin:24px auto">
+      <svg width="150" height="150" viewBox="0 0 150 150">
+        <circle cx="75" cy="75" r="66" stroke="#DDD8C7" stroke-width="7" fill="none"/>
+        <circle id="hf-ring" cx="75" cy="75" r="66" stroke="#2E4034" stroke-width="7" fill="none" stroke-dasharray="${DIAL_CIRCUMFERENCE}" stroke-dashoffset="${DIAL_CIRCUMFERENCE}" stroke-linecap="round"/>
+      </svg>
+      <div class="t"><span class="big" id="hf-hold-num">${remaining}s</span><span class="sm">holding…</span></div>
+    </div>
+    <button class="btn btn-soft" id="hf-stop-early">Stop early</button>
+  `;
+  wireEndEarly(onExit);
+  document.getElementById('hf-stop-early').addEventListener('click', () => {
+    stopIntervalHandles();
+    const rem = Math.max(0, Math.ceil((holdFlow.phaseEndsAt - Date.now()) / 1000));
+    const elapsed = Math.max(1, holdFlow.holdSeconds - rem);
+    completeHold(sessionId, onExit, elapsed);
+  });
+
+  let lastTickedSecond = null;
+  holdFlowInterval = setInterval(() => {
+    const rem = Math.max(0, Math.ceil((holdFlow.phaseEndsAt - Date.now()) / 1000));
+    const numEl = document.getElementById('hf-hold-num');
+    const ring = document.getElementById('hf-ring');
+    if (numEl) numEl.textContent = `${rem}s`;
+    if (ring) {
+      const progress = Math.min(1, (holdFlow.holdSeconds - rem) / holdFlow.holdSeconds);
+      ring.style.strokeDashoffset = DIAL_CIRCUMFERENCE * (1 - progress);
+    }
+    if (rem > 0 && rem <= 3 && rem !== lastTickedSecond) {
+      lastTickedSecond = rem;
+      tickHoldEnding();
+    }
+    if (rem <= 0) {
+      clearInterval(holdFlowInterval);
+      holdFlowInterval = null;
+      completeHold(sessionId, onExit, holdFlow.holdSeconds);
+    }
+  }, 200);
+}
+
+// Writes the set the instant a hold ends (target or "Stop early"), then
+// moves straight into resting — no manual "Log set" tap in this flow.
+async function completeHold(sessionId, onExit, actualSeconds) {
+  const setId = holdFlow.setIds[holdFlow.setIndex];
+  const exerciseId = holdFlow.exerciseId;
+  const workoutId = holdFlow.workoutId;
+  const rung = holdFlow.rung;
+  try {
+    let preState = { state: 'holding' };
+    try { preState = await getProgressionState(exerciseId, workoutId); } catch (err) { console.error('Progression check failed:', err); }
+
+    await updateSet(setId, { done: true, duration: actualSeconds, rung, quality: 'Clean', comment: '' });
+
+    let postState = { state: 'holding' };
+    try { postState = await getProgressionState(exerciseId, workoutId); } catch (err) { console.error('Progression check failed:', err); }
+
+    if (preState.state !== 'ready' && postState.state === 'ready') {
+      const exercise = await db.exercises.get(exerciseId);
+      holdFlow = null;
+      renderLevelUp(sessionId, exercise, workoutId, postState, onExit);
+      return;
+    }
+
+    holdFlow.phase = 'resting';
+    holdFlow.lastLoggedSetId = setId;
+    holdFlow.lastLoggedDuration = actualSeconds;
+    holdFlow.lastLoggedQuality = 'Clean';
+    holdFlow.phaseEndsAt = Date.now() + holdFlow.restSeconds * 1000;
+    renderHoldRestPhase(sessionId, onExit);
+  } catch (err) {
+    console.error('Failed to log that hold:', err);
+    alert(`Couldn't log that hold — ${err.message}. Please tell Claude this exact message.`);
+  }
+}
+
+function renderHoldRestPhase(sessionId, onExit) {
+  stopIntervalHandles();
+  const remaining = Math.max(0, Math.round((holdFlow.phaseEndsAt - Date.now()) / 1000));
+  const mm = Math.floor(remaining / 60);
+  const ss = String(remaining % 60).padStart(2, '0');
+  const isLast = holdFlow.setIndex + 1 >= holdFlow.setIds.length;
+
+  section().innerHTML = `
+    ${endEarlyButtonHtml()}
+    <div class="ex-head"><span class="n">${escapeHtml(holdFlow.exerciseName)}</span><span class="c">Exercise ${holdFlow.exerciseIndexLabel}</span></div>
+    <div class="h-sub">Set ${holdFlow.setIndex + 1} of ${holdFlow.setIds.length} logged · ${holdFlow.lastLoggedDuration}s</div>
+    <div class="rest" style="position:static;margin-top:14px">
+      <div class="rest-top">
+        <span class="rest-label">Rest</span>
+        <button type="button" id="hf-rest-skip">Skip ›</button>
+      </div>
+      <div class="rest-main">
+        <button type="button" class="rest-step" id="hf-rest-minus" title="15s less">−</button>
+        <span class="rest-time" id="hf-rest-time">${mm}:${ss}</span>
+        <button type="button" class="rest-step" id="hf-rest-plus" title="15s more">+</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="eyebrow" style="margin-bottom:9px">How did that hold feel?</div>
+      <div class="chips" id="hf-quality-chips">
+        ${['Clean', 'Wobbly', 'Wall touch'].map((q) => `<span class="chip ${q === holdFlow.lastLoggedQuality ? 'on' : ''}" data-quality="${q}">${q}</span>`).join('')}
+      </div>
+    </div>
+    ${isLast ? '' : `<div class="h-sub" style="margin-top:14px;opacity:.65">Next: Set ${holdFlow.setIndex + 2} of ${holdFlow.setIds.length}</div>`}
+  `;
+
+  wireEndEarly(onExit);
+  document.querySelectorAll('#hf-quality-chips .chip').forEach((chip) => {
+    chip.addEventListener('click', async () => {
+      document.querySelectorAll('#hf-quality-chips .chip').forEach((c) => c.classList.remove('on'));
+      chip.classList.add('on');
+      const quality = chip.getAttribute('data-quality');
+      holdFlow.lastLoggedQuality = quality;
+      try { await updateSet(holdFlow.lastLoggedSetId, { quality }); } catch (err) { console.error('Failed to update quality:', err); }
+    });
+  });
+
+  const updateDisplay = () => {
+    const rem = Math.max(0, Math.round((holdFlow.phaseEndsAt - Date.now()) / 1000));
+    const m = Math.floor(rem / 60);
+    const s = String(rem % 60).padStart(2, '0');
+    const el = document.getElementById('hf-rest-time');
+    if (el) el.textContent = `${m}:${s}`;
+  };
+
+  document.getElementById('hf-rest-skip').addEventListener('click', () => advanceAfterRest(sessionId, onExit));
+  document.getElementById('hf-rest-minus').addEventListener('click', () => {
+    holdFlow.phaseEndsAt = Math.max(Date.now(), holdFlow.phaseEndsAt - REST_STEP_MS);
+    holdFlow.restSeconds = Math.max(15, holdFlow.restSeconds - 15);
+    updateDisplay();
+  });
+  document.getElementById('hf-rest-plus').addEventListener('click', () => {
+    holdFlow.phaseEndsAt += REST_STEP_MS;
+    holdFlow.restSeconds += 15;
+    updateDisplay();
+  });
+
+  let lastTickedSecond = null;
+  holdFlowInterval = setInterval(() => {
+    const rem = Math.max(0, Math.round((holdFlow.phaseEndsAt - Date.now()) / 1000));
+    if (rem > 0 && rem <= 3 && rem !== lastTickedSecond) {
+      lastTickedSecond = rem;
+      tickRestEnding();
+    }
+    if (rem <= 0) {
+      clearInterval(holdFlowInterval);
+      holdFlowInterval = null;
+      advanceAfterRest(sessionId, onExit);
+      return;
+    }
+    updateDisplay();
+  }, 1000);
+}
+
+async function advanceAfterRest(sessionId, onExit) {
+  stopIntervalHandles();
+  if (holdFlow.setIndex + 1 < holdFlow.setIds.length) {
+    holdFlow.setIndex += 1;
+    holdFlow.phase = 'holding';
+    holdFlow.phaseEndsAt = Date.now() + holdFlow.holdSeconds * 1000;
+    renderHoldHolding(sessionId, onExit);
+  } else {
+    holdFlow = null;
+    await renderCurrent(sessionId, onExit);
+  }
 }
 
 function restPillHtml() {
@@ -393,10 +660,15 @@ function restPillHtml() {
   const ss = String(remaining % 60).padStart(2, '0');
   return `
     <div class="rest" id="s-rest-pill">
-      <button type="button" id="s-rest-minus" title="15s less">−</button>
-      <span id="s-rest-time">Rest · ${mm}:${ss}</span>
-      <button type="button" id="s-rest-plus" title="15s more">+</button>
-      <button type="button" id="s-rest-skip">Skip ›</button>
+      <div class="rest-top">
+        <span class="rest-label">Rest</span>
+        <button type="button" id="s-rest-skip">Skip ›</button>
+      </div>
+      <div class="rest-main">
+        <button type="button" class="rest-step" id="s-rest-minus" title="15s less">−</button>
+        <span class="rest-time" id="s-rest-time">${mm}:${ss}</span>
+        <button type="button" class="rest-step" id="s-rest-plus" title="15s more">+</button>
+      </div>
     </div>
   `;
 }
@@ -410,7 +682,7 @@ function wireRestPill(sessionId, onExit) {
     const mm = Math.floor(remaining / 60);
     const ss = String(remaining % 60).padStart(2, '0');
     const el = document.getElementById('s-rest-time');
-    if (el) el.textContent = `Rest · ${mm}:${ss}`;
+    if (el) el.textContent = `${mm}:${ss}`;
   };
 
   document.getElementById('s-rest-skip').addEventListener('click', () => {
@@ -429,9 +701,14 @@ function wireRestPill(sessionId, onExit) {
     updateDisplay();
   });
 
+  let lastTickedSecond = null;
   restInterval = setInterval(() => {
     if (!restEndsAt) return;
     const remaining = Math.max(0, Math.round((restEndsAt - Date.now()) / 1000));
+    if (remaining > 0 && remaining <= 3 && remaining !== lastTickedSecond) {
+      lastTickedSecond = remaining;
+      tickRestEnding();
+    }
     if (remaining <= 0) {
       restEndsAt = null;
       clearInterval(restInterval);
@@ -446,6 +723,7 @@ function wireRestPill(sessionId, onExit) {
 
 async function handleLogSet(sessionId, set, exercise, workoutId, onExit) {
   try {
+    primeSound();
     const comment = document.getElementById('s-note').value.trim();
     let fields = {};
     if (exercise.mode === MODES.WEIGHTED) {
@@ -453,16 +731,10 @@ async function handleLogSet(sessionId, set, exercise, workoutId, onExit) {
         weight: Number(document.getElementById('s-weight').value) || 0,
         reps: Number(document.getElementById('s-reps').value) || 0
       };
-    } else if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
-      fields = {
-        rung: document.getElementById('s-rung-value').value,
-        reps: Number(document.getElementById('s-reps-value').value) || 0
-      };
     } else {
       fields = {
         rung: document.getElementById('s-rung-value').value,
-        duration: Number(document.getElementById('s-duration-value').value) || 0,
-        quality: document.getElementById('s-quality-value').value
+        reps: Number(document.getElementById('s-reps-value').value) || 0
       };
     }
 

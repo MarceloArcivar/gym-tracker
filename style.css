@@ -27,6 +27,7 @@
   --ink-sub: #6C6F63;
   --gold: #B98A3C;
   --clay: #9C5B49;
+  --toggle-on: #93C77D;
   --radius-lg: 26px;
   --radius-md: 18px;
   --radius-sm: 12px;
@@ -166,6 +167,30 @@ button, input, select, textarea {
 .tab { background: none; border: none; font-size: 10px; color: var(--ink-sub); font-weight: 500; padding: 6px 10px; }
 .tab.on { color: var(--forest); font-weight: 700; }
 
+/* ---------- sound toggle ---------- */
+.toggle-row { display: flex; align-items: center; justify-content: space-between; }
+.toggle-row .tl { font-size: 13.5px; font-weight: 500; color: var(--ink); }
+.toggle {
+  width: 52px; height: 30px; border-radius: 999px; background: var(--forest-deep); border: none;
+  position: relative; cursor: pointer; padding: 0; flex-shrink: 0; transition: background .2s ease;
+}
+.toggle.on { background: var(--toggle-on); }
+.toggle-thumb {
+  position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); display: flex; align-items: center;
+  justify-content: center; color: var(--forest-deep); transition: transform .2s ease;
+}
+.toggle-thumb svg { width: 14px; height: 14px; }
+.toggle.on .toggle-thumb { transform: translateX(22px); }
+
+/* ---------- floating action button (quick timer) ---------- */
+.fab {
+  position: fixed; right: 20px; bottom: 78px; width: 56px; height: 56px; border-radius: 50%;
+  background: var(--forest-deep); color: #EFF2EA; border: none; box-shadow: var(--shadow);
+  font-size: 28px; line-height: 1; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; z-index: 20;
+}
+
 /* ---------- onboarding welcome ---------- */
 .welcome { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 26px; text-align: center; }
 .welcome .mark {
@@ -224,14 +249,18 @@ button, input, select, textarea {
 /* ---------- rest pill ---------- */
 .rest {
   position: sticky; top: 0; background: var(--forest-deep); color: #EFF2EA;
-  border-radius: 999px; padding: 9px 12px 9px 16px; display: flex; align-items: center; gap: 8px;
-  font-size: 12.5px; font-weight: 600; box-shadow: var(--shadow); margin-bottom: 14px; z-index: 5;
+  border-radius: var(--radius-lg); padding: 14px 18px 18px; box-shadow: var(--shadow); margin-bottom: 14px; z-index: 5;
 }
-.rest #s-rest-time { flex: 1; }
+.rest-top { display: flex; align-items: center; justify-content: space-between; }
+.rest-label { font-size: 12.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; opacity: .75; }
 .rest button { background: none; border: none; color: inherit; opacity: .75; font: inherit; cursor: pointer; }
-.rest #s-rest-minus, .rest #s-rest-plus {
-  width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.12);
-  opacity: 1; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0;
+.rest-main { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 2px; }
+.rest .rest-time {
+  font-family: 'Fraunces', serif; font-size: 56px; font-weight: 600; line-height: 1; min-width: 148px; text-align: center;
+}
+.rest .rest-step {
+  width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.12);
+  opacity: 1; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0;
 }
 
 /* ---------- stopwatch dial ---------- */

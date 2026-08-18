@@ -15,16 +15,27 @@ function daysAgoText(dateStr) {
   return `Done ${diffDays} days ago`;
 }
 
+function quickTimerButtonHtml() {
+  return '<button class="fab" id="h-quick-timer" title="Quick timer" aria-label="Quick timer">+</button>';
+}
+
+function wireQuickTimerButton(onQuickTimer) {
+  document.getElementById('h-quick-timer').addEventListener('click', () => onQuickTimer());
+}
+
 // onStartWorkout(workoutId) is supplied by router.js — home.js never
 // navigates to the session screen itself, it just asks to start one.
-export async function renderTodayScreen(onStartWorkout) {
+// onQuickTimer() opens a standalone sets/hold/rest timer unrelated to the plan.
+export async function renderTodayScreen(onStartWorkout, onQuickTimer) {
   const program = await getActiveProgram();
 
   if (!program) {
     section().innerHTML = `
       <div class="ex-head"><span class="n">Today</span></div>
       <div class="empty-state">No active program yet. Set one up in the Program tab.</div>
+      ${quickTimerButtonHtml()}
     `;
+    wireQuickTimerButton(onQuickTimer);
     return;
   }
 
@@ -35,7 +46,9 @@ export async function renderTodayScreen(onStartWorkout) {
       <div class="eyebrow">${escapeHtml(program.name)}</div>
       <div class="h-title" style="margin-top:4px">Today</div>
       <div class="empty-state">This program has no days yet. Add some in the Program tab.</div>
+      ${quickTimerButtonHtml()}
     `;
+    wireQuickTimerButton(onQuickTimer);
     return;
   }
 
@@ -73,9 +86,11 @@ export async function renderTodayScreen(onStartWorkout) {
         `).join('')}
       </div>
     ` : ''}
+    ${quickTimerButtonHtml()}
   `;
 
   document.getElementById('h-start').addEventListener('click', () => onStartWorkout(heroEntry.workout.id));
+  wireQuickTimerButton(onQuickTimer);
   section().querySelectorAll('[data-pick-workout]').forEach((row) => {
     row.addEventListener('click', () => onStartWorkout(row.dataset.pickWorkout));
   });
