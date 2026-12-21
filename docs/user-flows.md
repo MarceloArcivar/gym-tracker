@@ -9,7 +9,8 @@ Plain-language, step-by-step. These describe the app **to be built**. Where a fl
 1. Open the app → lands on **Today**.
 2. Today shows the active Program's name, a hero card for the suggested Workout (whichever day was done longest ago, or never), and a weekly streak strip.
 3. Tap **"Start workout"** on the hero card, or pick a different day from "Or pick another."
-4. The app creates a Session, snapshots that Workout's current targets into it, and generates one Set row per planned set — **pre-filled** from the last time each exercise was logged anywhere (or the workout's target if never logged).
+4. The app creates a Session, snapshots that Workout's current targets into it, and generates one Set row per planned set — **pre-filled** from the same set number the last time that exercise was logged (by session date), never below the day's current target weight/rung; the workout's target if never logged.
+   - If this day already has an open session (unfinished and touched in the last 12 hours) it is resumed instead. An unfinished session older than that counts as finished, and a fresh session dated today is created.
 5. Screen switches to the live logging view, exercise 1 of N.
 
 *No confirmation step — one tap starts the session.*
@@ -28,9 +29,10 @@ One exercise at a time, shown as a small table of its sets, the first not-yet-do
 4. Any set can be **"Skip this set"** — recorded as skipped (not deleted), values blanked; tapping again undoes the skip. *(Skips affect progression per `progression-engine.md` §4.)*
 5. A free-text note is available per current set.
 6. **Swap for another** opens a search-and-pick over the library; picking a replacement re-targets every *not-yet-logged* set in that exercise to the new one (already-logged sets keep their original). Template untouched. *(Swapped-in sets count toward the new exercise's progression per §5.)*
-7. When every set is done or skipped, auto-advance to the next exercise (header "Exercise i/N" updates).
+7. When every set of an exercise is done or skipped, auto-advance to the next unfinished exercise. The header "Exercise i of N" opens a list of all exercises (done / in progress / not started) — tap any to jump there, e.g. to correct a set or to do exercises out of order. Tapping a logged set opens it to correct or un-log.
+8a. **Finish workout** (⋯ menu, available any time): any sets not yet logged are marked skipped (never deleted) after a confirmation, then the summary shows. **Leave and resume later** keeps the session open.
 8. **If logging a set crosses an exercise into "Ready to progress"** → a **celebratory card animates in** over the session screen (see Flow 3). It fires once.
-9. After the last exercise: "Session complete 🎉" + a button back to Today.
+9. After the last exercise (or Finish): a summary — sets, sets on target, volume vs last time on this day, personal records, exercises that improved — and a button back to Today, where this week's dot fills in.
 
 ---
 
@@ -50,7 +52,7 @@ This is the emotional heart of the app. Built, not deferred.
 ## Flow 4: Reviewing history and measurements
 
 **Exercise history:**
-1. From the Exercise Library, tap the "…" menu on an exercise → "View history."
+1. From the Exercise Library, tap an exercise's row → its detail/history.
 2. Shows: best set ever (PR) for that mode, a top-set trend sparkline, and a reverse-chronological list of past sessions (each tagged "PR" if it was a personal best at the time), plus the current progression state/nudge for that exercise.
 3. **Editable:** from here (or a session-detail view) edit any field of any past set. The change shows immediately **and re-feeds the progression engine** (a corrected set can flip a nudge).
 
