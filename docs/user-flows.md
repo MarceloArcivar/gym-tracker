@@ -39,9 +39,9 @@ One exercise at a time, shown as a small table of its sets, the first not-yet-do
 This is the emotional heart of the app. Built, not deferred.
 
 1. Every time a set is logged, the engine silently re-evaluates that exercise **for the current workout day** (per `progression-engine.md`).
-2. **Ready to progress (loud):** the qualifying set that completes 5 clean sessions at the current level triggers a **celebration card** over the session screen — e.g. *"You've earned it. 5 clean sessions at Straddle. Ready for Full?"* (skill) or *"Ready to add 2.5 kg."* (weighted, same beat, quieter tone). It names the exact justification and the suggested next rung/weight. **Fires once**; won't re-fire until re-earned at the new level.
-3. **Plateau (quiet):** 6+ sessions stuck at a level → a calm, explained note on the Exercise History / detail view suggesting a deload, variation, or easier rung. **Never** a mid-workout interrupt.
-4. **Regression (quiet):** performance dropped across the last 2 sessions → a gentle flag on the history view.
+2. **Ready to progress (loud):** the qualifying set that completes 3 clean sessions in a row at the current level triggers a **celebration card** over the session screen — e.g. *"You've earned it. 3 clean sessions at Straddle. Ready for Full?"* (skill) or *"Ready to add 2.5 kg."* (weighted, same beat, quieter tone). It names the exact justification and the suggested next rung/weight. **Fires once**; won't re-fire until re-earned at the new level.
+3. **Plateau (quiet):** 5+ sessions stuck at a level → a calm, explained note on the Exercise History / detail view suggesting a deload, variation, or easier rung. **Never** a mid-workout interrupt.
+4. **Regression (quiet):** performance dropped across the last 2 sessions and the last one missed target → a gentle flag on the history view.
 5. **Holding:** nothing shown — silence is the default.
 6. The current rung + level-up history is visible on the exercise as a small ladder indicator, not buried in the raw set log.
 

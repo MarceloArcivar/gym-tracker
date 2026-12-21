@@ -21,13 +21,15 @@
 
 Evaluate in this order; the first match wins. All counts are in **qualifying sessions of this exercise on this workout day, at the current level, most recent first.**
 
-1. **Regression** — if the completed performance (the achieved weight×reps for weighted, or reps/duration at rung for laddered) **dropped across the last 2 sessions** at the current level (session N lower than session N-1). → Quiet flag: "Performance dipped — last session was below the one before."
+1. **Regression** — if the completed performance (the achieved weight×reps for weighted, or reps/duration at rung for laddered) **dropped across the last 2 sessions** at the current level (session N lower than session N-1) **and the most recent session missed target**. → Quiet flag: "Performance dipped — last session was below the one before and missed target." *(A session that is lower than the one before but still on target — e.g. 9, 8, 8 reps then 8, 8, 8 — is not a dip: it hit target.)*
 
-2. **Ready to progress** — if the **last 5 sessions** at the current level were all "hitting target" (per §1). → **Loud celebratory nudge.** Suggest: weighted → add one `increment`; laddered → advance to the next rung on the ladder.
+2. **Ready to progress** — if the **last 3 sessions** at the current level were all "hitting target" (per §1). → **Loud celebratory nudge.** Suggest: weighted → add one `increment`; laddered → advance to the next rung on the ladder.
 
-3. **Plateau** — if there have been **6 or more sessions** at the current level and target was **not** hit in that window (i.e. stuck, not progressing, not a fresh drop). → Quiet nudge: suggest a deload, a variation, or an easier rung.
+3. **Plateau** — if there have been **5 or more sessions** at the current level and the last 3 were **not** all on target (i.e. stuck, not progressing, not a fresh drop). → Quiet nudge: suggest a deload, a variation, or an easier rung.
 
-4. **Holding** — anything else (fewer than 5 clean sessions, still building up). → **No nudge.** This is the normal, silent state.
+4. **Holding** — anything else (fewer than 3 clean sessions in a row, still building up). → **No nudge** mid-workout. The history view may show calm progress ("2 of 3 clean sessions at 60 kg"); this is display only and never interrupts.
+
+> **Thresholds (decided 2026-12-21):** `READY_STREAK = 3`, `PLATEAU_SESSIONS = 5`. Previously 5 and 6 — with each workout day trained once a week that meant ~5 weeks per step, so the level-up almost never fired. They are named constants in `progression.js`.
 
 > Weighted and laddered use the **same** four states. The only difference is what "progress" looks like in the suggestion: +increment kg vs. next rung.
 
@@ -47,7 +49,8 @@ The same exercise can appear in two different workout days (e.g. "Weighted Pull-
 
 A session in which **any planned set of the exercise was skipped** (`skipped === true`) is **not a qualifying session**: it does **not** count toward the streak. It also does **not reset** the streak to zero — it is simply **ignored**, as if that session didn't happen for this exercise.
 
-- Example: sessions with results ✅ ✅ (skip) ✅ ✅ ✅ → the skipped one drops out, leaving ✅ ✅ ✅ ✅ ✅ = 5 qualifying → **ready to progress.**
+- Example: sessions with results ✅ (skip) ✅ ✅ → the skipped one drops out, leaving ✅ ✅ ✅ = 3 qualifying → **ready to progress.**
+- "Finish workout" marks unlogged sets as skipped, and a session left unfinished for 12 hours is treated as finished — either way that session is ignored for any exercise whose sets weren't all done (same rule).
 - Rationale: progression must be *earned* on full target volume, but an occasional skip shouldn't punish a genuine streak.
 
 ---
@@ -64,7 +67,7 @@ Mid-session swap re-targets not-yet-logged sets to a different exercise (`Set.ex
 
 ## 6. Level-up UX (how the states surface)
 
-- **Ready to progress → loud.** The moment the qualifying set is logged that crosses into this state, animate a celebration card over the session screen. It names the specific justification (e.g. "5 clean sessions at Straddle") and the suggested next step (next rung, or +2.5 kg). Weighted lifts use the same beat, slightly quieter in tone. **Fires once** per crossing; does not re-fire until the streak is re-earned at the new level.
+- **Ready to progress → loud.** The moment the qualifying set is logged that crosses into this state, animate a celebration card over the session screen. It names the specific justification (e.g. "3 clean sessions in a row at Straddle") and the suggested next step (next rung, or +2.5 kg). Weighted lifts use the same beat, slightly quieter in tone. **Fires once** per crossing; does not re-fire until the streak is re-earned at the new level.
 - **Plateau / Regression → quiet.** Never interrupt a workout. Show these only on the Exercise History / exercise detail view as a calm, explained note. Never a "you're failing" banner mid-session.
 - **Holding → nothing.** Silence is the default.
 
@@ -76,13 +79,14 @@ Every nudge must **explain itself** — name the sessions/streak that justify it
 
 Build data that reproduces each, then confirm the state:
 
-1. **Ready (weighted):** 5 sessions of an exercise on one day, all sets at ≥ target weight×reps, same weight → **Ready to progress**, suggests +increment.
-2. **Ready (skill):** 5 sessions at rung "Straddle", all holds ≥ target duration → **Ready to progress**, suggests next rung. Celebration fires once.
-3. **Holding:** 3 clean sessions only → **no nudge.**
-4. **Plateau:** 6 sessions at the same weight, target never fully hit → **Plateau** nudge.
-5. **Regression:** last session's achieved performance below the prior one → **Regression** flag.
-6. **Skip ignored:** ✅ ✅ (skip) ✅ ✅ ✅ → **Ready** (skip dropped out, 5 remain).
+1. **Ready (weighted):** 3 sessions of an exercise on one day, all sets at ≥ target weight×reps, same weight → **Ready to progress**, suggests +increment.
+2. **Ready (skill):** 3 sessions at rung "Straddle", all holds ≥ target duration → **Ready to progress**, suggests next rung. Celebration fires once.
+3. **Holding:** 2 clean sessions only → **no nudge** (history shows "2 of 3").
+4. **Plateau:** 5 sessions at the same weight, target never fully hit → **Plateau** nudge.
+5. **Regression:** last session's achieved performance below the prior one *and* last session missed target → **Regression** flag.
+6. **Skip ignored:** ✅ (skip) ✅ ✅ → **Ready** (skip dropped out, 3 remain).
 7. **Per-day separation:** same exercise ready on Pull A, holding on Pull B → both states coexist.
 8. **Swap counts:** swap Exercise B in for A on a day, complete B at target → counts toward **B's** streak on that day; A's session ignored.
-9. **Re-fire guard:** after a level-up, the celebration does not fire again until 5 fresh clean sessions at the new level.
+9. **Re-fire guard:** after a level-up, the celebration does not fire again until 3 fresh clean sessions at the new level.
 10. **Edit re-feeds:** edit a past set so a session flips from miss→hit; the state recomputes (e.g. Holding → Ready) on next view.
+11. **Beating target isn't a dip:** sessions 9,8,8 then 8,8,8 then 8,8,8 reps (target 8) → **Ready**, not Regression.

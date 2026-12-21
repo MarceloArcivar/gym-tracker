@@ -4,6 +4,10 @@
 import { db, updateWorkout } from './db.js';
 import { MODES } from './util.js';
 
+// Thresholds — see progression-engine.md §2 (changed from 5/6 on 2026-12-21).
+export const READY_STREAK = 3;
+export const PLATEAU_SESSIONS = 5;
+
 function rungIndex(exercise, rungName) {
   return (exercise.rungs || []).indexOf(rungName);
 }
@@ -26,7 +30,7 @@ function levelOf(sets, exercise) {
 }
 
 function levelDisplay(exercise, level) {
-  return exercise.mode === MODES.WEIGHTED ? `${level} kg` : level;
+  return exercise.mode === MODES.WEIGHTED ? `${Math.round(level * 100) / 100} kg` : level;
 }
 
 // Returns the current progression state for one exercise, as evaluated on
@@ -81,7 +85,10 @@ export async function getProgressionState(exerciseId, workoutId) {
   // count and doesn't reset — it's simply removed from the sequence.
   const series = sessionGroups.filter((g) => !g.anySkipped).map((g) => g.sets);
 
-  if (series.length === 0) return { state: 'holding' };
+  const plannedLevel = currentItem
+    ? (exercise.mode === MODES.WEIGHTED ? currentItem.weight : currentItem.targetRung)
+    : undefined;
+  if (series.length === 0) return { state: 'holding', level: plannedLevel, cleanStreak: 0, needed: READY_STREAK };
 
   // "Current level" — the live template's target if this exercise is still
   // planned on this day, else a self-baseline from the most recent session
@@ -98,7 +105,7 @@ export async function getProgressionState(exerciseId, workoutId) {
     else break;
   }
 
-  if (windowSessions.length === 0) return { state: 'holding' };
+  if (windowSessions.length === 0) return { state: 'holding', level, cleanStreak: 0, needed: READY_STREAK };
 
   const baselineSets = windowSessions[windowSessions.length - 1];
   const targetReps = currentItem
@@ -111,29 +118,33 @@ export async function getProgressionState(exerciseId, workoutId) {
   const hits = windowSessions.map((sets) => sessionHitsTarget(sets, exercise, targetReps, targetDuration));
   const perf = windowSessions.map((sets) => sessionPerformance(sets, exercise));
 
-  // 1. Regression — last 2 sessions at this level, performance dropped.
-  if (windowSessions.length >= 2 && perf[0] < perf[1]) {
+  let cleanStreak = 0;
+  while (cleanStreak < hits.length && hits[cleanStreak]) cleanStreak++;
+
+  // 1. Regression — last 2 sessions at this level, performance dropped AND
+  // the latest missed target (beating target once, then just hitting it, isn't a dip).
+  if (windowSessions.length >= 2 && perf[0] < perf[1] && !hits[0]) {
     return {
       state: 'regression',
       level,
-      justification: 'Performance dipped — last session was below the one before.'
+      justification: 'Performance dipped — last session was below the one before and missed target.'
     };
   }
 
-  // 2. Ready to progress — last 5 sessions at this level all hit target.
-  if (windowSessions.length >= 5 && hits.slice(0, 5).every(Boolean)) {
+  // 2. Ready to progress — last READY_STREAK sessions at this level all hit target.
+  if (cleanStreak >= READY_STREAK) {
     const suggestion = buildSuggestion(exercise, level);
     return {
       state: 'ready',
       level,
-      sessionsCount: 5,
-      justification: `${windowSessions.length} clean sessions at ${levelDisplay(exercise, level)}, every set on target.`,
+      sessionsCount: cleanStreak,
+      justification: `${cleanStreak} clean sessions in a row at ${levelDisplay(exercise, level)}, every set on target.`,
       suggestion
     };
   }
 
-  // 3. Plateau — 6+ sessions at this level, not a clean 5-streak.
-  if (windowSessions.length >= 6) {
+  // 3. Plateau — PLATEAU_SESSIONS+ sessions at this level without a clean streak.
+  if (windowSessions.length >= PLATEAU_SESSIONS) {
     return {
       state: 'plateau',
       level,
@@ -142,7 +153,7 @@ export async function getProgressionState(exerciseId, workoutId) {
   }
 
   // 4. Holding — the default, silent state.
-  return { state: 'holding', level };
+  return { state: 'holding', level, cleanStreak, needed: READY_STREAK };
 }
 
 function buildSuggestion(exercise, level) {
