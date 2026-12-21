@@ -1,7 +1,8 @@
 // First-run wizard: shown instead of Today when zero programs exist.
 import { db } from './db.js';
 import { getSampleList, loadSampleProgram } from './seed.js';
-import { escapeHtml, modeLabel } from './util.js';
+import { escapeHtml, modeLabel, plural } from './util.js';
+import { icon, modeIconHtml } from './ui.js';
 
 const section = () => document.getElementById('screen-onboarding');
 
@@ -21,11 +22,20 @@ export async function renderOnboardingScreen(onComplete) {
 function renderWelcome(onComplete) {
   section().innerHTML = `
     <div class="welcome">
-      <div class="mark"></div>
-      <h2>Let's set up your training</h2>
-      <p>Build a program from scratch, or start from one and make it yours.</p>
-      <button class="btn" id="ob-sample" style="margin-bottom:10px">Start with a sample</button>
-      <button class="btn btn-ghost" id="ob-custom">Build my own</button>
+      <div class="welcome-hero">
+        <div class="mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="24" cy="24" r="17" opacity=".35"/>
+            <path d="M24 32V16M17 22.5l7-7 7 7"/>
+          </svg>
+        </div>
+        <h1>Let's set up your training</h1>
+        <p>Log fast in the gym, and get told — with reasons — when you've earned the next step.</p>
+      </div>
+      <div class="welcome-actions">
+        <button type="button" class="btn" id="ob-sample">Start with a sample</button>
+        <button type="button" class="btn btn-ghost" id="ob-custom">Build my own</button>
+      </div>
     </div>
   `;
   document.getElementById('ob-sample').addEventListener('click', () => {
@@ -33,7 +43,7 @@ function renderWelcome(onComplete) {
     renderOnboardingScreen(onComplete);
   });
   document.getElementById('ob-custom').addEventListener('click', () => {
-    step = 'welcome'; // reset for any future first-run edge case
+    step = 'welcome';
     onComplete({ jumpTo: 'program-create' });
   });
 }
@@ -41,20 +51,26 @@ function renderWelcome(onComplete) {
 function renderPick(onComplete) {
   const samples = getSampleList();
   section().innerHTML = `
-    <div class="screen" style="padding:0">
-      <div class="h-title" style="margin-top:12px">Choose a starting point</div>
-      <div class="h-sub">Every day, exercise and target is editable after.</div>
-      ${samples.map((s) => `
-        <div class="card" data-pick-sample="${s.key}" style="cursor:pointer;${s.recommended ? 'border-color:var(--forest);border-width:1.5px' : ''}">
-          ${s.recommended ? '<span class="pill">Recommended</span>' : ''}
-          <div class="ex-head" style="margin-top:${s.recommended ? '8px' : '0'}"><span class="n" style="font-size:18px">${escapeHtml(s.name)}</span></div>
-          <div class="h-sub" style="margin:2px 0 0">${escapeHtml(s.description)}</div>
-        </div>
-      `).join('')}
-    </div>
+    <button type="button" class="back-btn" id="ob-back">${icon('chevronLeft')}Back</button>
+    <h1 class="h-title">Choose a starting point</h1>
+    <div class="h-sub">Every day, exercise and target is editable after.</div>
+    ${samples.map((s) => `
+      <button type="button" class="card pick-card ${s.recommended ? 'recommended' : ''}" data-pick-sample="${s.key}">
+        ${s.recommended ? '<span class="pill">Recommended</span>' : ''}
+        ${s.advanced ? '<span class="pill pill-line">Advanced</span>' : ''}
+        <span class="pick-name">${escapeHtml(s.name)}</span>
+        <span class="pick-desc">${escapeHtml(s.description)}</span>
+        <span class="pick-meta">${escapeHtml(s.meta)}</span>
+      </button>
+    `).join('')}
   `;
+  document.getElementById('ob-back').addEventListener('click', () => {
+    step = 'welcome';
+    renderOnboardingScreen(onComplete);
+  });
   section().querySelectorAll('[data-pick-sample]').forEach((card) => {
     card.addEventListener('click', async () => {
+      card.disabled = true;
       const program = await loadSampleProgram(card.dataset.pickSample);
       loadedProgramId = program.id;
       step = 'review';
@@ -71,29 +87,29 @@ async function renderReview(onComplete) {
   const exerciseById = Object.fromEntries(exercises.filter(Boolean).map((e) => [e.id, e]));
 
   section().innerHTML = `
-    <div class="screen" style="padding:0">
-      <div class="h-title" style="margin-top:12px">${escapeHtml(program.name)}</div>
-      <div class="h-sub">Looks good? You can fine-tune anything.</div>
-      ${workouts.map((w) => `
-        <div class="card">
-          <span class="eyebrow">${escapeHtml(w.name)}</span>
-          ${w.exercises.map((item) => {
-            const ex = exerciseById[item.exerciseId];
-            if (!ex) return '';
-            return `
-              <div class="lrow">
-                <div class="ico">${ex.mode === 'weighted' ? 'W' : ex.mode === 'bodyweight-progression' ? 'P' : 'S'}</div>
-                <div class="tt"><div class="a">${escapeHtml(ex.name)}</div><div class="b">${item.sets} sets · ${modeLabel(ex.mode)}</div></div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `).join('')}
-      <button class="btn" id="ob-start" style="margin-top:14px">Looks good — start training</button>
-      <button class="btn btn-ghost" id="ob-edit" style="margin-top:10px">Edit before starting</button>
+    <h1 class="h-title">${escapeHtml(program.name)}</h1>
+    <div class="h-sub">${plural(workouts.length, 'day')} · ${program.sessionsPerWeekGoal}× a week. You can fine-tune anything later.</div>
+    ${workouts.map((w) => `
+      <div class="card review-day">
+        <span class="eyebrow">${escapeHtml(w.name)}</span>
+        ${w.exercises.map((item) => {
+          const ex = exerciseById[item.exerciseId];
+          if (!ex) return '';
+          return `
+            <div class="lrow">
+              ${modeIconHtml(ex.mode)}
+              <span class="tt"><span class="a">${escapeHtml(ex.name)}</span><span class="b">${plural(item.sets, 'set')} · ${modeLabel(ex.mode)}</span></span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `).join('')}
+    <div class="sticky-actions">
+      <button type="button" class="btn" id="ob-start">Looks good — start training</button>
+      <button type="button" class="btn btn-ghost" id="ob-edit">Edit before starting</button>
     </div>
   `;
 
-  document.getElementById('ob-start').addEventListener('click', () => onComplete({ jumpTo: 'today' }));
-  document.getElementById('ob-edit').addEventListener('click', () => onComplete({ jumpTo: 'program' }));
+  document.getElementById('ob-start').addEventListener('click', () => { step = 'welcome'; onComplete({ jumpTo: 'today' }); });
+  document.getElementById('ob-edit').addEventListener('click', () => { step = 'welcome'; onComplete({ jumpTo: 'program' }); });
 }
