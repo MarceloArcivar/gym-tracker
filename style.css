@@ -567,6 +567,7 @@ button { background: none; border: none; cursor: pointer; text-align: inherit; f
 .delta { display: inline-block; margin-left: 6px; font-weight: 700; }
 .delta.up { color: var(--forest); }
 .delta.down { color: var(--clay-text); }
+.delta.same { color: var(--ink-sub); font-weight: 600; }
 .complete-card { text-align: left; }
 .complete-card .eyebrow { margin-bottom: 8px; display: block; }
 .complete-list { font-size: 14px; color: var(--ink); font-weight: 500; line-height: 1.5; }
@@ -623,6 +624,8 @@ button { background: none; border: none; cursor: pointer; text-align: inherit; f
 .state-card { margin-bottom: 12px; }
 .state-card .eyebrow { display: block; margin-bottom: 8px; }
 .hist-pills { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 14px; }
+.trend-card .trend-ends { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; color: var(--ink-sub); margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.trend-card .trend-ends .latest { color: var(--forest-deep); }
 .trend-card .trend-caption { font-size: 12px; color: var(--ink-sub); margin-top: 6px; display: flex; justify-content: space-between; }
 .hist-session { display: block; width: 100%; text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--line); min-height: 60px; }
 .hist-group:last-child .hist-session { border-bottom-color: transparent; }

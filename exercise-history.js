@@ -111,6 +111,7 @@ async function renderList(exerciseId, onBack, onEdit) {
 
     ${trendGroups.length >= 2 ? `
       <div class="card trend-card">
+        <div class="trend-ends"><span>${escapeHtml(formatSet(exercise, trendGroups[0].best))}</span><span class="latest">${escapeHtml(formatSet(exercise, trendGroups[trendGroups.length - 1].best))}</span></div>
         ${sparklineSvg(trendGroups.map((g) => setScore(exercise, g.best)))}
         <div class="trend-caption"><span>Best set per session</span><span>${escapeHtml(humanDate(trendGroups[0].session.date))} → ${escapeHtml(humanDate(trendGroups[trendGroups.length - 1].session.date))}</span></div>
       </div>

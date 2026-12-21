@@ -12,7 +12,7 @@ import {
   formatKg, formatSetsSummary, formatSet, compareSets, bestSet, titleHtml
 } from './util.js';
 import { primeSound, tickHoldEnding, tickRestEnding, chimeLevelUp, soundToggleHtml, wireSoundToggle } from './sound.js';
-import { icon, openSheet, confirmSheet, closeActiveSheet, modeIconHtml, wait, replayAnimation, countUp, prefersReducedMotion } from './ui.js';
+import { icon, openSheet, confirmSheet, noticeSheet, closeActiveSheet, modeIconHtml, wait, replayAnimation, countUp, prefersReducedMotion } from './ui.js';
 
 const section = () => document.getElementById('screen-session');
 
@@ -997,7 +997,7 @@ async function completeHold(actualSeconds) {
     renderHoldRestPhase();
   } catch (err) {
     console.error('Failed to log that hold:', err);
-    alert(`Couldn't log that hold — ${err.message}. Please tell Claude this exact message.`);
+    noticeSheet({ title: "Couldn't save that hold", message: "Something went wrong. If the hold isn't ticked in the list, try it again." });
   }
 }
 
@@ -1114,7 +1114,7 @@ async function handleLogSet(set, exercise, workoutId) {
     await renderCurrent();
   } catch (err) {
     console.error('Failed to log set:', err);
-    alert(`Couldn't log that set — ${err.message}. Please tell Claude this exact message.`);
+    noticeSheet({ title: "Couldn't save that set", message: "Something went wrong. If the set isn't ticked in the list, tap Log set again." });
   }
 }
 
@@ -1125,7 +1125,7 @@ async function handleSkipSet(set) {
     await renderCurrent();
   } catch (err) {
     console.error('Failed to skip set:', err);
-    alert(`Couldn't skip that set — ${err.message}. Please tell Claude this exact message.`);
+    noticeSheet({ title: "Couldn't skip that set", message: 'Nothing was changed. Please try again.' });
   }
 }
 
@@ -1188,7 +1188,7 @@ async function performSwap(index, newExerciseId) {
     await renderCurrent();
   } catch (err) {
     console.error('Failed to swap exercise:', err);
-    alert(`Couldn't swap that exercise — ${err.message}. Please tell Claude this exact message.`);
+    noticeSheet({ title: "Couldn't swap the exercise", message: 'Your workout is unchanged. Please try again.' });
   }
 }
 
@@ -1319,9 +1319,11 @@ async function renderCompletion(session, sets, items) {
   const minutes = times.length > 1 ? Math.round((Math.max(...times) - Math.min(...times)) / 60000) : 0;
   const durationText = minutes >= 1 && minutes < 300 ? ` · ${minutes} min` : '';
 
-  const deltaHtml = volumeDelta == null || volumeDelta === 0
+  const deltaHtml = volumeDelta == null
     ? ''
-    : `<span class="delta ${volumeDelta > 0 ? 'up' : 'down'}">${volumeDelta > 0 ? '▲' : '▼'} ${Math.abs(Math.round(volumeDelta)).toLocaleString()} kg vs last time</span>`;
+    : Math.round(volumeDelta) === 0
+      ? '<span class="delta same">Same as last time</span>'
+      : `<span class="delta ${volumeDelta > 0 ? 'up' : 'down'}">${volumeDelta > 0 ? '▲' : '▼'} ${Math.abs(Math.round(volumeDelta)).toLocaleString()} kg vs last time</span>`;
 
   section().classList.remove('flush');
   section().innerHTML = `

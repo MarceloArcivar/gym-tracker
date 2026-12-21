@@ -33,7 +33,7 @@ One exercise at a time, shown as a small table of its sets, the first not-yet-do
 7. When every set of an exercise is done or skipped, auto-advance to the next unfinished exercise. The header "Exercise i of N" opens a list of all exercises (done / in progress / not started) — tap any to jump there, e.g. to correct a set or to do exercises out of order. Tapping a logged set opens it to correct or un-log.
 8a. **Finish workout** (⋯ menu, available any time): any sets not yet logged are marked skipped (never deleted) after a confirmation, then the summary shows. **Leave and resume later** keeps the session open.
 8. **If logging a set crosses an exercise into "Ready to progress"** → a **celebratory card animates in** over the session screen (see Flow 3). It fires once.
-9. After the last exercise (or Finish): a summary — sets, sets on target, volume vs last time on this day, personal records, exercises that improved — and a button back to Today, where this week's dot fills in.
+9. After the last exercise (or Finish): a summary — sets, sets on target, volume vs last time on this day ("Same as last time" when equal), personal records, exercises that improved — and a button back to Today, where this week's dot fills in.
 
 ---
 
@@ -54,7 +54,7 @@ This is the emotional heart of the app. Built, not deferred.
 
 **Exercise history:**
 1. From the Exercise Library, tap an exercise's row → its detail/history.
-2. Shows: best set ever (PR) for that mode, a top-set trend sparkline, and a reverse-chronological list of past sessions (each tagged "PR" if it was a personal best at the time), plus the current progression state/nudge for that exercise.
+2. Shows: best set ever (PR) for that mode, a top-set trend sparkline (first and latest value labelled above it, dates below), and a reverse-chronological list of past sessions (each tagged "PR" if it was a personal best at the time), plus the current progression state/nudge for that exercise.
 3. **Editable:** from here (or a session-detail view) edit any field of any past set. The change shows immediately **and re-feeds the progression engine** (a corrected set can flip a nudge).
 
 **Body measurements:**

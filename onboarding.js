@@ -1,7 +1,7 @@
 // First-run wizard: shown instead of Today when zero programs exist.
 import { db } from './db.js';
 import { getSampleList, loadSampleProgram } from './seed.js';
-import { escapeHtml, modeLabel, plural } from './util.js';
+import { escapeHtml, plural, targetText } from './util.js';
 import { icon, modeIconHtml } from './ui.js';
 
 const section = () => document.getElementById('screen-onboarding');
@@ -98,7 +98,7 @@ async function renderReview(onComplete) {
           return `
             <div class="lrow">
               ${modeIconHtml(ex.mode)}
-              <span class="tt"><span class="a">${escapeHtml(ex.name)}</span><span class="b">${plural(item.sets, 'set')} · ${modeLabel(ex.mode)}</span></span>
+              <span class="tt"><span class="a">${escapeHtml(ex.name)}</span><span class="b">${escapeHtml(targetText(item, ex.mode))}</span></span>
             </div>
           `;
         }).join('')}

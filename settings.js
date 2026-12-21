@@ -2,7 +2,7 @@
 // (CSV export, erase everything) so they aren't on an everyday tab.
 import { eraseAllData } from './db.js';
 import { exportAllDataAsCsv } from './export.js';
-import { icon, confirmSheet, modeIconHtml } from './ui.js';
+import { icon, confirmSheet, noticeSheet, modeIconHtml } from './ui.js';
 import { checkLibrary, downloadFullBackup, convertLibrary } from './library-check.js';
 import { escapeHtml, plural, modeLabel } from './util.js';
 
@@ -50,8 +50,9 @@ function render(onBack) {
   document.getElementById('st-export').addEventListener('click', async () => {
     try {
       await exportAllDataAsCsv();
-    } catch {
-      alert("Couldn't export data. Nothing was changed.");
+    } catch (err) {
+      console.error('Export failed:', err);
+      noticeSheet({ title: "Couldn't export your data", message: 'Nothing was changed. Please try again.' });
     }
   });
   document.getElementById('st-erase').addEventListener('click', async () => {
@@ -134,8 +135,9 @@ async function renderCheck(onBack) {
   document.getElementById('ck-backup')?.addEventListener('click', async () => {
     try {
       backupFile = await downloadFullBackup();
-    } catch {
-      alert("Couldn't create the backup. Nothing was changed.");
+    } catch (err) {
+      console.error('Backup failed:', err);
+      noticeSheet({ title: "Couldn't create the backup", message: 'Nothing was changed. Convert stays locked until a backup is downloaded.' });
       return;
     }
     renderCheck(onBack);
@@ -153,8 +155,9 @@ async function renderCheck(onBack) {
     if (!ok) return;
     try {
       convertResult = await convertLibrary();
-    } catch {
-      alert("Couldn't convert. Nothing was changed.");
+    } catch (err) {
+      console.error('Library conversion failed:', err);
+      noticeSheet({ title: "Couldn't convert your library", message: 'Nothing was changed. Your library is exactly as it was.' });
       return;
     }
     renderCheck(onBack);

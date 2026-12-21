@@ -168,3 +168,19 @@ export function confirmSheet({ title, message = '', confirmLabel = 'Confirm', ca
     sheet.body.querySelector('#cs-cancel').addEventListener('click', () => sheet.close());
   });
 }
+
+// In-app replacement for window.alert(): a short message with an OK button.
+// Resolves once it's closed.
+export function noticeSheet({ title, message = '' }) {
+  return new Promise((resolve) => {
+    const sheet = openSheet({
+      title,
+      bodyHtml: `
+        ${message ? `<p class="sheet-msg">${escapeHtml(message)}</p>` : ''}
+        <button type="button" class="btn" id="ns-ok">OK</button>
+      `,
+      onClose: () => resolve()
+    });
+    sheet.body.querySelector('#ns-ok').addEventListener('click', () => sheet.close());
+  });
+}

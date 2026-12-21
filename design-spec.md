@@ -84,6 +84,8 @@ Type scale (px): screen title 25 · hero day 26 · celebration headline 30 · bi
 
 **Confirm sheet** — replaces native `confirm()`. Says what will be lost in plain words; destructive confirm button is clay; Cancel is soft. Erase-all also requires typing ERASE.
 
+**Notice sheet** — replaces native `alert()` for errors. Plain-words title + one-line message saying what did or didn't change, single OK button. Technical detail goes to `console.error` only — never shown.
+
 **Mode icon** — a 40px rounded square used wherever an exercise is listed: dumbbell on forest-soft (weighted), ladder on gold-soft with gold-text (bodyweight ladder), timer on surface-sub with moss (skill-hold).
 
 **Bottom tab bar** — 4 tabs (Today · Program · Exercises · Body), 62px + the iPhone home-indicator inset, surface bg, top hairline. Each tab = 24px line icon + 11.5px label. Active tab = forest, bold label, icon stroke thickens 1.6 → 2.4. Hidden during onboarding, the live session and the quick timer.
