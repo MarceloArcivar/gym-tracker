@@ -2,11 +2,16 @@
 // (CSV export, erase everything) so they aren't on an everyday tab.
 import { eraseAllData } from './db.js';
 import { exportAllDataAsCsv } from './export.js';
-import { icon, confirmSheet } from './ui.js';
+import { icon, confirmSheet, modeIconHtml } from './ui.js';
+import { checkLibrary } from './library-check.js';
+import { escapeHtml, plural, modeLabel } from './util.js';
 
 const section = () => document.getElementById('screen-settings');
 
+let view = 'main';
+
 export function renderSettingsScreen(onBack) {
+  if (view === 'check') return renderCheck(onBack);
   section().innerHTML = `
     <button type="button" class="back-btn" id="st-back">${icon('chevronLeft')}Today</button>
     <h1 class="h-title">Settings</h1>
@@ -18,6 +23,12 @@ export function renderSettingsScreen(onBack) {
       <div class="note">Downloads your full workout log and body measurements as two CSV files.</div>
     </div>
 
+    <div class="section-label">Library</div>
+    <div class="card">
+      <button type="button" class="btn btn-soft" id="st-check">Check my library</button>
+      <div class="note">Lists bodyweight exercises that are saved as "Weighted" and what converting them would change. Only looks — changes nothing.</div>
+    </div>
+
     <div class="section-label">Danger zone</div>
     <div class="card">
       <button type="button" class="btn btn-ghost btn-clay" id="st-erase">Erase all my data</button>
@@ -26,6 +37,7 @@ export function renderSettingsScreen(onBack) {
   `;
 
   document.getElementById('st-back').addEventListener('click', () => onBack());
+  document.getElementById('st-check').addEventListener('click', () => { view = 'check'; renderSettingsScreen(onBack); });
   document.getElementById('st-export').addEventListener('click', async () => {
     try {
       await exportAllDataAsCsv();
@@ -45,4 +57,54 @@ export function renderSettingsScreen(onBack) {
     await eraseAllData();
     location.reload();
   });
+}
+
+async function renderCheck(onBack) {
+  const r = await checkLibrary();
+  const back = () => { view = 'main'; renderSettingsScreen(onBack); };
+
+  const convertRows = r.toConvert.map((c) => `
+    <div class="check-item">
+      <div class="check-head">${modeIconHtml('weighted')}<div class="check-name">${escapeHtml(c.ex.name)}</div></div>
+      <div class="check-line"><span class="k">Now</span><span>Weighted</span></div>
+      <div class="check-line"><span class="k">Becomes</span><span>Bodyweight ladder</span></div>
+      <div class="check-line"><span class="k">Ladder</span><span>${c.plan.rungs.map(escapeHtml).join(' → ')}</span></div>
+      ${c.targets.length
+        ? c.targets.map((t) => `<div class="check-line"><span class="k">${escapeHtml(t.day)}</span><span>${escapeHtml(t.from)} → ${escapeHtml(t.to)}</span></div>`).join('')
+        : '<div class="check-line"><span class="k">Program</span><span>Not in any workout day</span></div>'}
+      <div class="check-line"><span class="k">History</span><span>${c.loggedCount
+        ? `${plural(c.loggedCount, 'logged set')} — each would be labelled "${escapeHtml(c.plan.targetRung)}"`
+        : 'No logged sets'}</span></div>
+      ${c.weightedCount ? `<div class="check-warn">${plural(c.weightedCount, 'set')} logged with added weight — the weight would be kept but no longer shown.</div>` : ''}
+    </div>`).join('');
+
+  const maybeRows = r.maybe.map((m) => `
+    <div class="lrow">${modeIconHtml('weighted')}<div class="tt"><span class="a">${escapeHtml(m.ex.name)}</span>
+    <span class="b">${m.days.length ? escapeHtml(m.days.join(', ')) : 'Not in any day'} · ${plural(m.loggedCount, 'logged set')} · all at 0 kg</span></div></div>`).join('');
+
+  const doneRows = r.alreadyDone.map((d) => `
+    <div class="lrow">${modeIconHtml(d.mode)}<div class="tt"><span class="a">${escapeHtml(d.ex.name)}</span>
+    <span class="b">Already ${escapeHtml(modeLabel(d.mode))}</span></div></div>`).join('');
+
+  section().innerHTML = `
+    <button type="button" class="back-btn" id="ck-back">${icon('chevronLeft')}Settings</button>
+    <h1 class="h-title">Library check</h1>
+    <div class="h-sub">${plural(r.total, 'exercise')} on this device. This is a preview only — nothing has been changed.</div>
+
+    <div class="section-label">Would be converted · ${r.toConvert.length}</div>
+    ${r.toConvert.length ? `<div class="card check-list">${convertRows}</div>` : '<div class="card"><div class="note">None — nothing in your library needs converting.</div></div>'}
+
+    ${r.maybe.length ? `
+      <div class="section-label">Maybe bodyweight too · ${r.maybe.length}</div>
+      <div class="card">${maybeRows}<div class="note">Weighted, but every target and logged set is 0 kg. Not in the conversion list — tell me if any should be.</div></div>` : ''}
+
+    ${r.alreadyDone.length ? `
+      <div class="section-label">Already correct · ${r.alreadyDone.length}</div>
+      <div class="card">${doneRows}</div>` : ''}
+
+    ${r.missing.length ? `
+      <div class="section-label">In the plan but not on this device · ${r.missing.length}</div>
+      <div class="card"><div class="note">${r.missing.map(escapeHtml).join(', ')}</div></div>` : ''}
+  `;
+  document.getElementById('ck-back').addEventListener('click', back);
 }
