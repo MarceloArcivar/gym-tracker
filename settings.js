@@ -11,6 +11,11 @@ const section = () => document.getElementById('screen-settings');
 let view = 'main';
 
 export function renderSettingsScreen(onBack) {
+  view = 'main';
+  render(onBack);
+}
+
+function render(onBack) {
   if (view === 'check') return renderCheck(onBack);
   section().innerHTML = `
     <button type="button" class="back-btn" id="st-back">${icon('chevronLeft')}Today</button>
@@ -37,7 +42,7 @@ export function renderSettingsScreen(onBack) {
   `;
 
   document.getElementById('st-back').addEventListener('click', () => onBack());
-  document.getElementById('st-check').addEventListener('click', () => { view = 'check'; renderSettingsScreen(onBack); });
+  document.getElementById('st-check').addEventListener('click', () => { view = 'check'; render(onBack); });
   document.getElementById('st-export').addEventListener('click', async () => {
     try {
       await exportAllDataAsCsv();
@@ -61,7 +66,7 @@ export function renderSettingsScreen(onBack) {
 
 async function renderCheck(onBack) {
   const r = await checkLibrary();
-  const back = () => { view = 'main'; renderSettingsScreen(onBack); };
+  const back = () => { view = 'main'; render(onBack); };
 
   const convertRows = r.toConvert.map((c) => `
     <div class="check-item">
