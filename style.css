@@ -236,7 +236,7 @@ button { background: none; border: none; cursor: pointer; text-align: inherit; f
 }
 .lrow:last-child { border-bottom-color: transparent; }
 .lrow.tap { cursor: pointer; }
-.lrow .ico {
+.ico {
   width: 40px; height: 40px; border-radius: 12px; background: var(--forest-soft); flex-shrink: 0;
   display: flex; align-items: center; justify-content: center; color: var(--forest); font-weight: 700; font-size: 13px;
 }
@@ -612,7 +612,7 @@ button { background: none; border: none; cursor: pointer; text-align: inherit; f
 .state-card .eyebrow { display: block; margin-bottom: 8px; }
 .hist-pills { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 14px; }
 .trend-card .trend-caption { font-size: 12px; color: var(--ink-sub); margin-top: 6px; display: flex; justify-content: space-between; }
-.hist-session { display: block; width: 100%; text-align: left; padding: 12px 8px; border-radius: 10px; border-bottom: 1px solid var(--line); min-height: 60px; }
+.hist-session { display: block; width: 100%; text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--line); min-height: 60px; }
 .hist-group:last-child .hist-session { border-bottom-color: transparent; }
 .hist-group.open .hist-session { border-bottom-color: transparent; }
 .hist-top { display: flex; align-items: center; gap: 8px; }
@@ -640,6 +640,28 @@ button { background: none; border: none; cursor: pointer; text-align: inherit; f
 .card-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .row-actions { display: flex; gap: 2px; flex-shrink: 0; }
 .mode-chips { margin-bottom: 14px; }
+
+/* ---------- library, program, body, forms ---------- */
+.filter-chips, .range-chips { margin-bottom: 14px; }
+.chip:disabled { opacity: .4; cursor: not-allowed; }
+.ex-new, .w-add, .p-add-day, .body-log { margin-top: 14px; }
+.ex-delete { display: flex; margin: 18px auto 0; color: var(--clay-text); }
+.ex-delete:active { background: var(--clay-soft); }
+.ex-edit-btn { margin-top: 18px; }
+.ex-title-row { display: flex; gap: 12px; align-items: flex-start; }
+.ex-title-row .ico { margin-top: 6px; }
+.ex-title-sub { margin-bottom: 14px; }
+.inline-input { display: flex; gap: 8px; align-items: center; }
+.inline-input input { flex: 1; min-width: 0; }
+.rung-row { margin-bottom: 8px; }
+.add-rung { width: 100%; margin-top: 4px; }
+.mode-lock-note { margin: -6px 0 12px; }
+.measure-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.measure-grid input::placeholder { font-weight: 400; font-size: 12px; color: var(--ink-sub); }
+.soon-card { margin-top: 12px; display: flex; justify-content: space-between; align-items: center; opacity: .6; }
+.soon-title { font-size: 13.5px; font-weight: 600; }
+.soon-sub { font-size: 12px; color: var(--ink-sub); }
+.card .eyebrow + .metric { margin-top: 4px; }
 
 /* ---------- motion ---------- */
 .fade-in { animation: fadeIn 150ms var(--ease-out) both; }

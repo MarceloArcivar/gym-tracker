@@ -1,7 +1,8 @@
 // Program screen: active program header, its days, create-program form.
 import { db, getActiveProgram, createProgram, setActiveProgram, getWorkoutsForProgram, createWorkout } from './db.js';
 import { renderWorkoutEditor } from './workouts.js';
-import { escapeHtml, todayString } from './util.js';
+import { escapeHtml, todayString, humanDate, plural } from './util.js';
+import { icon } from './ui.js';
 
 const section = () => document.getElementById('screen-program');
 
@@ -35,9 +36,9 @@ async function renderOverview() {
 
   if (!program) {
     section().innerHTML = `
-      <div class="ex-head"><span class="n">Program</span></div>
+      <h1 class="h-title">Program</h1>
       <div class="empty-state">No program yet.</div>
-      <button class="btn" id="p-create">+ Create a program</button>
+      <button type="button" class="btn" id="p-create">${icon('plus')}Create a program</button>
     `;
     document.getElementById('p-create').addEventListener('click', () => {
       view = 'create';
@@ -49,21 +50,22 @@ async function renderOverview() {
   const workouts = await getWorkoutsForProgram(program.id);
 
   section().innerHTML = `
-    <div class="ex-head"><span class="n">${escapeHtml(program.name)}</span><span class="c">Active</span></div>
-    <div class="h-sub">Started ${escapeHtml(program.startedAt)} · ${program.sessionsPerWeekGoal}× / week goal</div>
+    <div class="eyebrow">Active program</div>
+    <h1 class="h-title">${escapeHtml(program.name)}</h1>
+    <div class="h-sub">Started ${escapeHtml(humanDate(program.startedAt))} · ${program.sessionsPerWeekGoal}× a week goal</div>
     ${workouts.length === 0
       ? '<div class="empty-state">No days yet. Add the first one below.</div>'
-      : `<div class="card" style="padding:6px 16px">${workouts.map((w) => `
-          <div class="lrow" data-day="${w.id}" style="cursor:pointer">
-            <div class="ico">${escapeHtml(w.name[0] || '?')}</div>
-            <div class="tt"><div class="a">${escapeHtml(w.name)}</div><div class="b">${w.exercises.length} exercise${w.exercises.length === 1 ? '' : 's'}</div></div>
-            <span class="more">›</span>
-          </div>
+      : `<div class="card list-card">${workouts.map((w) => `
+          <button type="button" class="lrow tap" data-day="${w.id}">
+            <span class="ico">${escapeHtml(w.name[0] || '?')}</span>
+            <span class="tt"><span class="a">${escapeHtml(w.name)}</span><span class="b">${plural(w.exercises.length, 'exercise')}</span></span>
+            <span class="more">${icon('chevronRight')}</span>
+          </button>
         `).join('')}</div>`
     }
-    <button class="btn btn-ghost" id="p-add-day" style="margin-top:14px">+ Add a day</button>
-    <div class="card" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;opacity:.55">
-      <div><div style="font-size:13px;font-weight:600">Revise program</div><div style="font-size:11px;color:var(--ink-sub)">Coming later</div></div>
+    <button type="button" class="btn btn-ghost p-add-day" id="p-add-day">${icon('plus')}Add a day</button>
+    <div class="card soon-card" aria-disabled="true">
+      <div><div class="soon-title">Revise program</div><div class="soon-sub">Coming later</div></div>
       <span class="pill pill-line">Soon</span>
     </div>
   `;
@@ -85,22 +87,22 @@ async function renderOverview() {
 
 function renderCreateForm() {
   section().innerHTML = `
-    <div class="ex-head"><span class="n">New program</span></div>
+    <h1 class="h-title">New program</h1>
     <div class="field">
-      <label class="fl">Name</label>
+      <label class="fl" for="c-name">Name</label>
       <input type="text" id="c-name" placeholder="e.g. Foundation block">
     </div>
     <div class="field">
-      <label class="fl">Start date</label>
+      <label class="fl" for="c-started">Start date</label>
       <input type="date" id="c-started" value="${todayString()}">
     </div>
     <div class="field">
-      <label class="fl">Sessions per week goal</label>
-      <input type="number" id="c-goal" min="1" max="7" value="4">
+      <label class="fl" for="c-goal">Sessions per week goal</label>
+      <input type="text" inputmode="numeric" id="c-goal" value="4">
     </div>
     <div class="btn-row">
-      <button class="btn btn-ghost" id="c-cancel">Cancel</button>
-      <button class="btn" id="c-save">Create program</button>
+      <button type="button" class="btn btn-ghost" id="c-cancel">Cancel</button>
+      <button type="button" class="btn" id="c-save">Create program</button>
     </div>
   `;
 
@@ -112,7 +114,7 @@ function renderCreateForm() {
     const name = document.getElementById('c-name').value.trim();
     if (!name) return;
     const startedAt = document.getElementById('c-started').value || todayString();
-    const sessionsPerWeekGoal = Number(document.getElementById('c-goal').value) || 1;
+    const sessionsPerWeekGoal = Math.min(7, Math.max(1, Number(document.getElementById('c-goal').value) || 1));
     const program = await createProgram({ name, startedAt, sessionsPerWeekGoal });
     await setActiveProgram(program.id);
     view = 'overview';

@@ -1,19 +1,20 @@
 // Body tab: bodyweight + 5 measurements, one entry per calendar date.
 // Trend card (range toggle + sparkline), latest-measurements card, editable
-// history list, and a small "Data" section for CSV export + erase-all-data.
-import { getBodyMetrics, getBodyMetricByDate, upsertBodyMetric, deleteBodyMetric, eraseAllData } from './db.js';
-import { escapeHtml, todayString } from './util.js';
-import { exportAllDataAsCsv } from './export.js';
+// history list. (Export + erase live in Settings.)
+import { getBodyMetrics, getBodyMetricByDate, upsertBodyMetric, deleteBodyMetric } from './db.js';
+import { escapeHtml, todayString, humanDate, daysBetween } from './util.js';
+import { icon, confirmSheet } from './ui.js';
 
 const section = () => document.getElementById('screen-body');
 
 const RANGES = { '1M': 30, '3M': 90, '6M': 180, '1Y': 365 };
+// Stored keys stay as they are; only the on-screen names are clearer.
 const MEASURE_FIELDS = [
-  { key: 'armsCm', label: 'Arms (cm)' },
-  { key: 'chestCm', label: 'Chest (cm)' },
-  { key: 'waistCm', label: 'Waist (cm)' },
-  { key: 'bellyCm', label: 'Belly (cm)' },
-  { key: 'legsCm', label: 'Legs (cm)' }
+  { key: 'armsCm', label: 'Upper arm', hint: 'around the biceps, relaxed', short: 'Arm' },
+  { key: 'chestCm', label: 'Chest', hint: 'across the nipples', short: 'Chest' },
+  { key: 'waistCm', label: 'Waist', hint: 'narrowest point, above the navel', short: 'Waist' },
+  { key: 'bellyCm', label: 'Belly', hint: 'widest point, at the navel', short: 'Belly' },
+  { key: 'legsCm', label: 'Thigh', hint: 'widest part of the upper leg', short: 'Thigh' }
 ];
 
 let view = 'list'; // 'list' | 'form'
@@ -29,7 +30,7 @@ export async function renderBodyScreen() {
 }
 
 function daysAgo(dateStr) {
-  return Math.round((new Date(todayString()) - new Date(dateStr)) / 86400000);
+  return daysBetween(dateStr, todayString());
 }
 
 function dateStringDaysAgo(days) {
@@ -53,34 +54,34 @@ function sparklineSvg(values) {
     const y = pad + (h - pad * 2) * (1 - (v - min) / span);
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   }).join(' ');
-  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="${points}"/></svg>`;
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${points}"/></svg>`;
 }
 
 function trendText(entriesAsc) {
-  if (entriesAsc.length === 0) return 'No weight logged yet.';
-  if (entriesAsc.length === 1) return `${entriesAsc[0].weightKg} kg`;
-  const first = entriesAsc[0];
+  if (entriesAsc.length === 0) return { now: '—', trend: 'No weight logged in this range yet.' };
   const last = entriesAsc[entriesAsc.length - 1];
+  if (entriesAsc.length === 1) return { now: `${last.weightKg} kg`, trend: `Logged ${['Today', 'Yesterday'].includes(humanDate(last.date)) ? humanDate(last.date).toLowerCase() : humanDate(last.date)}` };
+  const first = entriesAsc[0];
   const delta = Math.round((last.weightKg - first.weightKg) * 10) / 10;
   const weeks = Math.max(1, Math.round(daysAgo(first.date) / 7));
-  if (delta === 0) return `${last.weightKg} kg · steady over ${weeks} week${weeks > 1 ? 's' : ''}`;
-  const arrow = delta > 0 ? '▲' : '▼';
-  return `${last.weightKg} kg · ${arrow} ${Math.abs(delta)} kg over ${weeks} week${weeks > 1 ? 's' : ''}`;
+  const span = `over ${weeks} week${weeks > 1 ? 's' : ''}`;
+  if (delta === 0) return { now: `${last.weightKg} kg`, trend: `Steady ${span}` };
+  return { now: `${last.weightKg} kg`, trend: `${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)} kg ${span}` };
 }
 
 function measurementRowHtml(entriesDesc, field) {
   const withValue = entriesDesc.filter((e) => e[field.key] != null);
   if (withValue.length === 0) {
-    return `<div class="metric"><div class="ml">${field.label}</div><div class="mv">—</div></div>`;
+    return `<div class="metric"><div class="ml">${field.label}<small>${field.hint}</small></div><div class="mv">—</div></div>`;
   }
   const latest = withValue[0];
   const previous = withValue[1];
   let deltaText = '';
   if (previous) {
     const delta = Math.round((latest[field.key] - previous[field.key]) * 10) / 10;
-    if (delta !== 0) deltaText = ` (${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)})`;
+    if (delta !== 0) deltaText = ` <span class="${delta > 0 ? 'up' : 'down'}">${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)}</span>`;
   }
-  return `<div class="metric"><div class="ml">${field.label}</div><div class="mv">${latest[field.key]} cm${deltaText}</div></div>`;
+  return `<div class="metric"><div class="ml">${field.label}<small>${field.hint}</small></div><div class="mv">${latest[field.key]} cm${deltaText}</div></div>`;
 }
 
 async function renderList() {
@@ -88,39 +89,34 @@ async function renderList() {
   const cutoffStr = dateStringDaysAgo(RANGES[range]);
   const inRange = all.filter((e) => e.date >= cutoffStr);
   const weightEntriesAsc = inRange.filter((e) => e.weightKg != null).slice().reverse();
+  const weight = trendText(weightEntriesAsc);
 
   section().innerHTML = `
-    <div class="ex-head"><span class="n">Body</span></div>
-    <div class="chips" style="margin-bottom:14px">
-      ${Object.keys(RANGES).map((r) => `<span class="chip ${r === range ? 'on' : ''}" data-range="${r}">${r}</span>`).join('')}
+    <h1 class="h-title">Body</h1>
+    <div class="h-sub">Bodyweight and measurements, one entry per day.</div>
+    <div class="chips range-chips" role="group" aria-label="Time range">
+      ${Object.keys(RANGES).map((r) => `<button type="button" class="chip ${r === range ? 'on' : ''}" data-range="${r}">${r}</button>`).join('')}
     </div>
 
     <div class="card">
-      <div class="eyebrow" style="margin-bottom:8px">Bodyweight</div>
+      <span class="eyebrow">Bodyweight</span>
+      <div class="body-now">${weight.now}</div>
+      <div class="body-trend">${weight.trend}</div>
       ${sparklineSvg(weightEntriesAsc.map((e) => e.weightKg))}
-      <div style="font-size:13.5px;font-weight:600;color:var(--forest-deep);margin-top:6px">${trendText(weightEntriesAsc)}</div>
     </div>
 
     <div class="card">
-      <div class="eyebrow" style="margin-bottom:4px">Measurements</div>
+      <span class="eyebrow">Latest measurements</span>
       ${MEASURE_FIELDS.map((f) => measurementRowHtml(all, f)).join('')}
     </div>
 
-    <button class="btn" id="b-log" style="margin-top:14px">+ Log today's measurements</button>
+    <button type="button" class="btn body-log" id="b-log">${icon('plus')}Log today's measurements</button>
 
-    <div style="font-size:12px;color:var(--ink-sub);margin:20px 0 8px;font-weight:600">History · tap to edit</div>
+    <div class="section-label">History · tap to edit</div>
     ${all.length === 0
       ? '<div class="empty-state">No entries yet.</div>'
-      : `<div class="card" style="padding:6px 16px">${all.map((e) => historyRowHtml(e)).join('')}</div>`
+      : `<div class="card list-card">${all.map((e) => historyRowHtml(e)).join('')}</div>`
     }
-
-    <div style="font-size:12px;color:var(--ink-sub);margin:24px 0 8px;font-weight:600">Data</div>
-    <div class="card">
-      <button class="btn btn-soft" id="b-export">Export data (CSV)</button>
-      <div class="note" style="margin-bottom:12px">Downloads your full workout log and body measurements as two CSV files.</div>
-      <button class="btn btn-ghost" id="b-erase" style="border-color:var(--clay);color:var(--clay)">Erase all my data</button>
-      <div class="note">Permanently deletes everything in this app on this device. Export a backup first if you want to keep it.</div>
-    </div>
   `;
 
   section().querySelectorAll('[data-range]').forEach((chip) => {
@@ -130,39 +126,20 @@ async function renderList() {
   section().querySelectorAll('[data-edit-date]').forEach((row) => {
     row.addEventListener('click', () => openForm(row.dataset.editDate));
   });
-  document.getElementById('b-export').addEventListener('click', async () => {
-    try {
-      await exportAllDataAsCsv();
-    } catch {
-      alert("Couldn't export data. Nothing was changed.");
-    }
-  });
-  document.getElementById('b-erase').addEventListener('click', handleEraseAll);
 }
 
 function historyRowHtml(entry) {
   const parts = [];
   if (entry.weightKg != null) parts.push(`${entry.weightKg} kg`);
   for (const f of MEASURE_FIELDS) {
-    if (entry[f.key] != null) parts.push(`${f.label.split(' ')[0]} ${entry[f.key]}`);
+    if (entry[f.key] != null) parts.push(`${f.short} ${entry[f.key]}`);
   }
   return `
-    <div class="lrow" data-edit-date="${escapeHtml(entry.date)}" style="cursor:pointer">
-      <div class="tt"><div class="a">${escapeHtml(entry.date)}</div><div class="b">${escapeHtml(parts.join(' · ') || 'No values')}</div></div>
-      <span class="more">›</span>
-    </div>
+    <button type="button" class="lrow tap" data-edit-date="${escapeHtml(entry.date)}">
+      <span class="tt"><span class="a">${escapeHtml(humanDate(entry.date))}</span><span class="b">${escapeHtml(parts.join(' · ') || 'No values')}</span></span>
+      <span class="more">${icon('chevronRight')}</span>
+    </button>
   `;
-}
-
-async function handleEraseAll() {
-  const ok = confirm(
-    "This permanently erases ALL data in this app — every program, workout, exercise, logged set, and body measurement on this device. This cannot be undone.\n\nExport a CSV backup first if you want to keep a copy.\n\nContinue?"
-  );
-  if (!ok) return;
-  const typed = prompt('Type ERASE (all caps) to confirm permanent deletion of all data.');
-  if (typed !== 'ERASE') return;
-  await eraseAllData();
-  location.reload();
 }
 
 function openForm(date) {
@@ -176,24 +153,28 @@ async function renderForm() {
   const isToday = formDate === todayString();
 
   section().innerHTML = `
-    <button class="btn btn-ghost btn-small" id="bf-back" style="width:auto;margin-bottom:12px">‹ Back</button>
-    <div class="ex-head"><span class="n">${isToday ? "Today's measurements" : escapeHtml(formDate)}</span></div>
-    <div class="h-sub">${escapeHtml(formDate)} · leave any field blank to skip it</div>
+    <button type="button" class="back-btn" id="bf-back">${icon('chevronLeft')}Body</button>
+    <h1 class="h-title">${isToday ? "Today's measurements" : escapeHtml(humanDate(formDate))}</h1>
+    <div class="h-sub">Leave any field blank to skip it.</div>
 
-    <div class="field"><label class="fl">Bodyweight (kg)</label><input type="number" step="0.1" id="bf-weight" value="${existing?.weightKg ?? ''}"></div>
-    ${MEASURE_FIELDS.map((f) => `
-      <div class="field"><label class="fl">${f.label}</label><input type="number" step="0.1" id="bf-${f.key}" value="${existing?.[f.key] ?? ''}"></div>
-    `).join('')}
+    <div class="field"><label class="fl" for="bf-weight">Bodyweight (kg)</label><input type="text" inputmode="decimal" id="bf-weight" value="${existing?.weightKg ?? ''}"></div>
+    <div class="measure-grid">
+      ${MEASURE_FIELDS.map((f) => `
+        <div class="field"><label class="fl" for="bf-${f.key}">${f.label} (cm)</label><input type="text" inputmode="decimal" id="bf-${f.key}" value="${existing?.[f.key] ?? ''}" placeholder="${f.hint}"></div>
+      `).join('')}
+    </div>
 
-    ${existing ? `<div style="margin-bottom:2px"><span class="pill pill-line" id="bf-delete" style="cursor:pointer;color:var(--clay)">Delete this entry</span></div>` : ''}
-    <button class="btn" id="bf-save" style="margin-top:10px">Save</button>
+    <button type="button" class="btn" id="bf-save">Save</button>
+    ${existing ? '<button type="button" class="btn-text ex-delete" id="bf-delete">Delete this entry</button>' : ''}
   `;
 
   document.getElementById('bf-back').addEventListener('click', () => { view = 'list'; renderBodyScreen(); });
   document.getElementById('bf-save').addEventListener('click', async () => {
     const readNum = (id) => {
-      const raw = document.getElementById(id).value;
-      return raw === '' ? null : Number(raw);
+      const raw = document.getElementById(id).value.trim().replace(',', '.');
+      if (raw === '') return null;
+      const n = Number(raw);
+      return Number.isFinite(n) ? n : null;
     };
     await upsertBodyMetric({
       date: formDate,
@@ -210,11 +191,16 @@ async function renderForm() {
   const deleteBtn = document.getElementById('bf-delete');
   if (deleteBtn) {
     deleteBtn.addEventListener('click', async () => {
-      if (confirm("Delete this entry? This can't be undone.")) {
-        await deleteBodyMetric(existing.id);
-        view = 'list';
-        renderBodyScreen();
-      }
+      const ok = await confirmSheet({
+        title: 'Delete this entry?',
+        message: `Your measurements from ${humanDate(formDate)} will be removed for good. This can't be undone.`,
+        confirmLabel: 'Delete entry',
+        danger: true
+      });
+      if (!ok) return;
+      await deleteBodyMetric(existing.id);
+      view = 'list';
+      renderBodyScreen();
     });
   }
 }

@@ -1,8 +1,10 @@
-// Exercise library screen: list, filter/search, add/edit form, delete with usage guard.
+// Exercise library screen: list, filter/search, exercise detail (history),
+// add/edit form (delete lives here, with a usage guard).
 import { db, createExercise, updateExercise, deleteExercise, getExerciseUsage } from './db.js';
 import { listLadderPresets, saveLadderPreset } from './presets.js';
 import { renderExerciseHistoryScreen } from './exercise-history.js';
-import { MUSCLES, MODES, WEIGHT_INCREMENTS, escapeHtml, modeLabel } from './util.js';
+import { MUSCLES, MODES, WEIGHT_INCREMENTS, escapeHtml, modeLabel, plural } from './util.js';
+import { icon, modeIconHtml, confirmSheet } from './ui.js';
 
 const section = () => document.getElementById('screen-exercises');
 
@@ -13,8 +15,10 @@ let searchQuery = '';
 let editingId = null; // exercise id being edited, or null for "new"
 let formMode = MODES.WEIGHTED;
 let formRungs = [];
+let formName = '';
 let blockedMessage = null; // set when a delete is blocked; shown once, then cleared
 let historyExerciseId = null;
+let formReturnsTo = 'list'; // 'list' | 'history' — where Cancel/Save go back to
 
 export async function renderExercisesScreen() {
   if (view === 'form') {
@@ -24,7 +28,7 @@ export async function renderExercisesScreen() {
       view = 'list';
       historyExerciseId = null;
       renderList();
-    });
+    }, (id) => openForm(id, 'history'));
   } else {
     await renderList();
   }
@@ -41,22 +45,23 @@ async function renderList() {
   });
 
   section().innerHTML = `
-    <div class="ex-head"><span class="n">Exercises</span></div>
-    <div class="field" style="margin-top:10px">
-      <input type="text" id="ex-search" placeholder="Search library" value="${escapeHtml(searchQuery)}">
+    <h1 class="h-title">Exercises</h1>
+    <div class="h-sub">${plural(all.length, 'exercise')} in your library · tap one for its history</div>
+    <div class="field">
+      <input type="search" id="ex-search" placeholder="Search library" aria-label="Search library" value="${escapeHtml(searchQuery)}">
     </div>
-    <div class="chips" style="margin-bottom:12px">
-      <span class="chip ${filterMode === 'all' ? 'on' : ''}" data-filter="all">All</span>
-      <span class="chip ${filterMode === MODES.WEIGHTED ? 'on' : ''}" data-filter="${MODES.WEIGHTED}">Weighted</span>
-      <span class="chip ${filterMode === MODES.BODYWEIGHT_PROGRESSION ? 'on' : ''}" data-filter="${MODES.BODYWEIGHT_PROGRESSION}">Progression</span>
-      <span class="chip ${filterMode === MODES.SKILL_HOLD ? 'on' : ''}" data-filter="${MODES.SKILL_HOLD}">Skill</span>
+    <div class="chips filter-chips">
+      <button type="button" class="chip ${filterMode === 'all' ? 'on' : ''}" data-filter="all">All</button>
+      <button type="button" class="chip ${filterMode === MODES.WEIGHTED ? 'on' : ''}" data-filter="${MODES.WEIGHTED}">Weighted</button>
+      <button type="button" class="chip ${filterMode === MODES.BODYWEIGHT_PROGRESSION ? 'on' : ''}" data-filter="${MODES.BODYWEIGHT_PROGRESSION}">Ladder</button>
+      <button type="button" class="chip ${filterMode === MODES.SKILL_HOLD ? 'on' : ''}" data-filter="${MODES.SKILL_HOLD}">Skill-hold</button>
     </div>
     ${blockedMessage ? `<div class="warn-note">${escapeHtml(blockedMessage)}</div>` : ''}
     ${filtered.length === 0
-      ? '<div class="empty-state">No exercises yet. Add your first one below.</div>'
-      : `<div class="card" style="padding:6px 16px">${filtered.map(exerciseRowHtml).join('')}</div>`
+      ? '<div class="empty-state">No exercises match.</div>'
+      : `<div class="card list-card" id="ex-list">${filtered.map(exerciseRowHtml).join('')}</div>`
     }
-    <button class="btn" id="ex-new" style="margin-top:14px">+ New exercise</button>
+    <button type="button" class="btn ex-new" id="ex-new">${icon('plus')}New exercise</button>
   `;
 
   blockedMessage = null;
@@ -76,47 +81,46 @@ async function renderList() {
       renderList();
     });
   });
-  section().querySelectorAll('[data-edit-id]').forEach((row) => {
-    row.addEventListener('click', () => openForm(row.dataset.editId));
-  });
-  section().querySelectorAll('[data-delete-id]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      handleDelete(btn.dataset.deleteId);
-    });
-  });
-  section().querySelectorAll('[data-history-id]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      historyExerciseId = btn.dataset.historyId;
+  section().querySelectorAll('[data-history-id]').forEach((row) => {
+    row.addEventListener('click', () => {
+      historyExerciseId = row.dataset.historyId;
       view = 'history';
       renderExercisesScreen();
     });
   });
-  document.getElementById('ex-new').addEventListener('click', () => openForm(null));
+  document.getElementById('ex-new').addEventListener('click', () => openForm(null, 'list'));
 }
 
 function exerciseRowHtml(ex) {
-  const iconClass = ex.mode === MODES.BODYWEIGHT_PROGRESSION
-    ? 'mode-progression'
-    : ex.mode === MODES.SKILL_HOLD ? 'mode-skill' : '';
-  const iconLetter = ex.mode === MODES.WEIGHTED ? 'W' : ex.mode === MODES.BODYWEIGHT_PROGRESSION ? 'P' : 'S';
   const sub = ex.mode === MODES.WEIGHTED
     ? `Weighted · ${escapeHtml(ex.muscles?.[0] ?? '')}`
-    : `${modeLabel(ex.mode)} · ${(ex.rungs || []).join(' → ')}`;
+    : `${modeLabel(ex.mode)} · ${escapeHtml((ex.rungs || []).join(' → '))}`;
   return `
-    <div class="lrow" data-edit-id="${ex.id}" style="cursor:pointer">
-      <div class="ico ${iconClass}">${iconLetter}</div>
-      <div class="tt"><div class="a">${escapeHtml(ex.name)}</div><div class="b">${sub}</div></div>
-      <span class="pill pill-line" data-history-id="${ex.id}" style="cursor:pointer">History</span>
-      <button class="more" data-delete-id="${ex.id}" title="Delete">🗑</button>
-    </div>
+    <button type="button" class="lrow tap" data-history-id="${ex.id}">
+      ${modeIconHtml(ex.mode)}
+      <span class="tt"><span class="a">${escapeHtml(ex.name)}</span><span class="b">${sub}</span></span>
+      <span class="more">${icon('chevronRight')}</span>
+    </button>
   `;
 }
 
 async function handleDelete(id) {
+  const ex = await db.exercises.get(id);
+  const usage = await getExerciseUsage(id);
+  if (usage.usedInWorkouts.length === 0 && usage.setCount === 0) {
+    const ok = await confirmSheet({
+      title: `Delete ${ex.name}?`,
+      message: 'It has never been logged and isn\'t in any day, so nothing else is affected. This can\'t be undone.',
+      confirmLabel: 'Delete exercise',
+      danger: true
+    });
+    if (!ok) return;
+  }
   try {
     await deleteExercise(id);
+    view = 'list';
+    editingId = null;
+    historyExerciseId = null;
     renderList();
   } catch {
     const { usedInWorkouts, setCount } = await getExerciseUsage(id);
@@ -128,62 +132,83 @@ async function handleDelete(id) {
       parts.push(`has ${setCount} logged set${setCount > 1 ? 's' : ''}`);
     }
     blockedMessage = `Can't delete — this exercise is ${parts.join(' and ')}. Remove it from those first.`;
-    renderList();
+    renderForm();
   }
 }
 
 // ---------- Form view (add / edit) ----------
 
-async function openForm(id) {
+async function openForm(id, returnTo = 'list') {
   editingId = id;
+  formReturnsTo = returnTo;
   if (id) {
     const ex = await db.exercises.get(id);
     formMode = ex.mode;
     formRungs = ex.rungs ? [...ex.rungs] : [];
+    formName = ex.name;
   } else {
     formMode = MODES.WEIGHTED;
     formRungs = [];
+    formName = '';
   }
   view = 'form';
   renderForm();
 }
 
+function leaveForm() {
+  view = formReturnsTo === 'history' && editingId ? 'history' : 'list';
+  if (view === 'history') historyExerciseId = editingId;
+  editingId = null;
+  renderExercisesScreen();
+}
+
 async function renderForm() {
   const existing = editingId ? await db.exercises.get(editingId) : null;
   const presets = await listLadderPresets();
+  // Changing mode would leave past sets unreadable (a weighted set has no rung), so lock it once logged.
+  const setCount = existing ? (await getExerciseUsage(existing.id)).setCount : 0;
+  const modeLocked = setCount > 0;
+  const modeChip = (mode, label) => `<button type="button" class="chip ${formMode === mode ? 'on' : ''}" data-mode="${mode}" ${modeLocked && formMode !== mode ? 'disabled' : ''}>${label}</button>`;
 
   section().innerHTML = `
-    <div class="ex-head"><span class="n">${existing ? 'Edit exercise' : 'New exercise'}</span></div>
+    <button type="button" class="back-btn" id="f-back">${icon('chevronLeft')}${formReturnsTo === 'history' && existing ? escapeHtml(existing.name) : 'Exercises'}</button>
+    <h1 class="h-title">${existing ? 'Edit exercise' : 'New exercise'}</h1>
     <div class="field">
-      <label class="fl">Name</label>
-      <input type="text" id="f-name" value="${escapeHtml(existing?.name ?? '')}" placeholder="e.g. Weighted Pull-up">
+      <label class="fl" for="f-name">Name</label>
+      <input type="text" id="f-name" value="${escapeHtml(formName)}" placeholder="e.g. Weighted Pull-up">
     </div>
-    <div class="eyebrow" style="margin:10px 0 8px">Mode</div>
-    <div class="chips" style="margin-bottom:14px">
-      <span class="chip ${formMode === MODES.WEIGHTED ? 'on' : ''}" data-mode="${MODES.WEIGHTED}">Weighted</span>
-      <span class="chip ${formMode === MODES.BODYWEIGHT_PROGRESSION ? 'on' : ''}" data-mode="${MODES.BODYWEIGHT_PROGRESSION}">Progression</span>
-      <span class="chip ${formMode === MODES.SKILL_HOLD ? 'on' : ''}" data-mode="${MODES.SKILL_HOLD}">Skill-hold</span>
+    <div class="eyebrow ctl-label">Mode</div>
+    <div class="chips mode-chips">
+      ${modeChip(MODES.WEIGHTED, 'Weighted')}
+      ${modeChip(MODES.BODYWEIGHT_PROGRESSION, 'Bodyweight ladder')}
+      ${modeChip(MODES.SKILL_HOLD, 'Skill-hold')}
     </div>
+    ${modeLocked ? `<div class="note mode-lock-note">Mode is locked because this exercise has ${plural(setCount, 'logged set')}.</div>` : ''}
     <div class="field">
-      <label class="fl">Primary muscle</label>
+      <label class="fl" for="f-muscle">Primary muscle</label>
       <select id="f-muscle">
         ${MUSCLES.map((m) => `<option value="${m}" ${existing?.muscles?.[0] === m ? 'selected' : ''}>${m}</option>`).join('')}
       </select>
     </div>
     ${formMode === MODES.WEIGHTED ? weightedFieldsHtml(existing) : ladderFieldsHtml(presets)}
     ${existing ? '<div class="note">Editing this won\'t change any past logged sets.</div>' : ''}
+    ${blockedMessage ? `<div class="warn-note">${escapeHtml(blockedMessage)}</div>` : ''}
     <div class="btn-row">
-      <button class="btn btn-ghost" id="f-cancel">Cancel</button>
-      <button class="btn" id="f-save">Save exercise</button>
+      <button type="button" class="btn btn-ghost" id="f-cancel">Cancel</button>
+      <button type="button" class="btn" id="f-save">Save exercise</button>
     </div>
+    ${existing ? '<button type="button" class="btn-text ex-delete" id="f-delete">Delete exercise</button>' : ''}
   `;
+  blockedMessage = null;
 
-  document.getElementById('f-cancel').addEventListener('click', () => {
-    view = 'list';
-    renderList();
-  });
+  document.getElementById('f-name').addEventListener('input', (e) => { formName = e.target.value; });
+  document.getElementById('f-back').addEventListener('click', leaveForm);
+  document.getElementById('f-cancel').addEventListener('click', leaveForm);
+  const deleteBtn = document.getElementById('f-delete');
+  if (deleteBtn) deleteBtn.addEventListener('click', () => handleDelete(existing.id));
   section().querySelectorAll('[data-mode]').forEach((chip) => {
     chip.addEventListener('click', () => {
+      if (chip.disabled) return;
       formMode = chip.dataset.mode;
       renderForm();
     });
@@ -199,7 +224,7 @@ function weightedFieldsHtml(existing) {
   const inc = existing?.increment ?? WEIGHT_INCREMENTS[3];
   return `
     <div class="field">
-      <label class="fl">Weight increment</label>
+      <label class="fl" for="f-increment">Weight increment</label>
       <select id="f-increment">
         ${WEIGHT_INCREMENTS.map((v) => `<option value="${v}" ${v === inc ? 'selected' : ''}>${v} kg</option>`).join('')}
       </select>
@@ -212,7 +237,7 @@ function ladderFieldsHtml(presets) {
     <div class="field">
       <label class="fl">Rung ladder (easiest → hardest)</label>
       <div id="f-rung-list">${formRungs.map((r, i) => rungRowHtml(r, i)).join('')}</div>
-      <button type="button" class="btn btn-soft btn-small" id="f-add-rung" style="width:100%;margin-top:6px">+ Add rung</button>
+      <button type="button" class="btn btn-soft btn-small add-rung" id="f-add-rung">${icon('plus')}Add rung</button>
     </div>
     ${presets.length > 0 ? `
       <div class="field">
@@ -226,8 +251,8 @@ function ladderFieldsHtml(presets) {
     ${formRungs.length > 0 ? `
       <div class="field">
         <label class="fl">Save this ladder as a preset</label>
-        <div style="display:flex;gap:8px">
-          <input type="text" id="f-preset-name" placeholder="Preset name" style="flex:1">
+        <div class="inline-input">
+          <input type="text" id="f-preset-name" placeholder="Preset name">
           <button type="button" class="btn btn-soft btn-small" id="f-save-preset">Save</button>
         </div>
       </div>
@@ -237,9 +262,9 @@ function ladderFieldsHtml(presets) {
 
 function rungRowHtml(rung, index) {
   return `
-    <div class="field-row" style="margin-bottom:8px" data-rung-row="${index}">
-      <div class="field" style="margin-bottom:0"><input type="text" value="${escapeHtml(rung)}" data-rung-input="${index}" placeholder="Rung name"></div>
-      <button type="button" class="btn btn-ghost btn-small" data-remove-rung="${index}">✕</button>
+    <div class="inline-input rung-row" data-rung-row="${index}">
+      <input type="text" value="${escapeHtml(rung)}" data-rung-input="${index}" placeholder="Rung name" aria-label="Rung ${index + 1}">
+      <button type="button" class="icon-btn" data-remove-rung="${index}" aria-label="Remove rung">${icon('close')}</button>
     </div>
   `;
 }
@@ -301,6 +326,5 @@ async function handleSave(existing) {
   } else {
     await createExercise(data);
   }
-  view = 'list';
-  renderList();
+  leaveForm();
 }

@@ -1,7 +1,8 @@
 // Single Workout (day) editor — a sub-view nested inside the Program screen.
 // Rendered by programs.js when the owner taps a day; not a top-level tab.
 import { db, updateWorkout, deleteWorkout } from './db.js';
-import { MODES, escapeHtml, modeLabel } from './util.js';
+import { MODES, escapeHtml, modeLabel, formatKg, plural } from './util.js';
+import { icon, modeIconHtml, confirmSheet } from './ui.js';
 
 const section = () => document.getElementById('screen-program');
 
@@ -38,17 +39,17 @@ async function renderList(workout, onBack) {
   const exerciseById = Object.fromEntries(exercises.filter(Boolean).map((e) => [e.id, e]));
 
   section().innerHTML = `
-    <button class="btn-ghost btn btn-small" id="w-back" style="width:auto;margin-bottom:12px">‹ Back to Program</button>
+    <button type="button" class="back-btn" id="w-back">${icon('chevronLeft')}Program</button>
     <div class="field">
-      <label class="fl">Day name</label>
+      <label class="fl" for="w-name">Day name</label>
       <input type="text" id="w-name" value="${escapeHtml(workout.name)}">
     </div>
     ${workout.exercises.length === 0
       ? '<div class="empty-state">No exercises yet. Add the first one below.</div>'
-      : `<div class="card" style="padding:6px 16px">${workout.exercises.map((item, i) => itemRowHtml(item, i, exerciseById[item.exerciseId], workout.exercises.length)).join('')}</div>`
+      : `<div class="card list-card">${workout.exercises.map((item, i) => itemRowHtml(item, i, exerciseById[item.exerciseId], workout.exercises.length)).join('')}</div>`
     }
-    <button class="btn" id="w-add-ex" style="margin-top:14px">+ Add exercise</button>
-    <button class="btn btn-ghost" id="w-delete" style="margin-top:10px;border-color:var(--clay);color:var(--clay)">Delete this day</button>
+    <button type="button" class="btn w-add" id="w-add-ex">${icon('plus')}Add exercise</button>
+    <button type="button" class="btn-text ex-delete" id="w-delete">Delete this day</button>
   `;
 
   document.getElementById('w-back').addEventListener('click', () => { resetSubState(); onBack(); });
@@ -62,11 +63,16 @@ async function renderList(workout, onBack) {
     renderWorkoutEditor(workout.id, onBack);
   });
   document.getElementById('w-delete').addEventListener('click', async () => {
-    if (confirm(`Delete "${workout.name}"? This can't be undone.`)) {
-      await deleteWorkout(workout.id);
-      resetSubState();
-      onBack();
-    }
+    const ok = await confirmSheet({
+      title: `Delete ${workout.name}?`,
+      message: 'The day and its exercise list are removed from your program. Workouts you already logged on it stay in your history. This can\'t be undone.',
+      confirmLabel: 'Delete day',
+      danger: true
+    });
+    if (!ok) return;
+    await deleteWorkout(workout.id);
+    resetSubState();
+    onBack();
   });
   section().querySelectorAll('[data-edit-item]').forEach((row) => {
     row.addEventListener('click', () => {
@@ -108,18 +114,19 @@ async function moveItem(workout, index, delta, onBack) {
 function itemRowHtml(item, index, exercise, total) {
   if (!exercise) return '';
   const targetText = exercise.mode === MODES.WEIGHTED
-    ? `${item.sets} × ${item.reps} @ ${item.weight} kg`
+    ? `${item.sets} × ${item.reps} @ ${formatKg(item.weight)} kg`
     : exercise.mode === MODES.BODYWEIGHT_PROGRESSION
       ? `${item.sets} × ${item.targetReps} @ ${escapeHtml(item.targetRung)}`
       : `${item.sets} × ${item.targetDuration}s @ ${escapeHtml(item.targetRung)}`;
   return `
-    <div class="lrow" data-edit-item="${index}" style="cursor:pointer">
-      <div class="tt"><div class="a">${escapeHtml(exercise.name)}</div><div class="b">${targetText}</div></div>
-      <div style="display:flex;gap:2px;flex-shrink:0">
-        <button class="more" data-move-up="${index}" title="Move up" ${index === 0 ? 'disabled' : ''}>↑</button>
-        <button class="more" data-move-down="${index}" title="Move down" ${index === total - 1 ? 'disabled' : ''}>↓</button>
-        <button class="more" data-remove-item="${index}" title="Remove">✕</button>
-      </div>
+    <div class="lrow tap" data-edit-item="${index}" role="button" tabindex="0">
+      ${modeIconHtml(exercise.mode)}
+      <span class="tt"><span class="a">${escapeHtml(exercise.name)}</span><span class="b">${targetText}</span></span>
+      <span class="row-actions">
+        <button type="button" class="more" data-move-up="${index}" aria-label="Move up" ${index === 0 ? 'disabled' : ''}>↑</button>
+        <button type="button" class="more" data-move-down="${index}" aria-label="Move down" ${index === total - 1 ? 'disabled' : ''}>↓</button>
+        <button type="button" class="more" data-remove-item="${index}" aria-label="Remove from this day">${icon('close')}</button>
+      </span>
     </div>
   `;
 }
@@ -129,22 +136,28 @@ async function renderPicker(workout, onBack) {
   const filtered = all.filter((ex) => ex.name.toLowerCase().includes(search.toLowerCase()));
 
   section().innerHTML = `
-    <div class="ex-head"><span class="n">Add exercise</span></div>
-    <div class="field"><input type="text" id="p-search" placeholder="Search library" value="${escapeHtml(search)}"></div>
+    <button type="button" class="back-btn" id="p-cancel">${icon('chevronLeft')}${escapeHtml(workout.name)}</button>
+    <h1 class="h-title">Add exercise</h1>
+    <div class="field"><input type="search" id="p-search" placeholder="Search library" aria-label="Search library" value="${escapeHtml(search)}"></div>
     ${filtered.length === 0
       ? '<div class="empty-state">No exercises match. Add one in the Exercises tab first.</div>'
-      : `<div class="card" style="padding:6px 16px">${filtered.map((ex) => `
-          <div class="lrow" data-pick="${ex.id}" style="cursor:pointer">
-            <div class="tt"><div class="a">${escapeHtml(ex.name)}</div><div class="b">${modeLabel(ex.mode)}</div></div>
-          </div>
+      : `<div class="card list-card">${filtered.map((ex) => `
+          <button type="button" class="lrow tap" data-pick="${ex.id}">
+            ${modeIconHtml(ex.mode)}
+            <span class="tt"><span class="a">${escapeHtml(ex.name)}</span><span class="b">${modeLabel(ex.mode)}</span></span>
+          </button>
         `).join('')}</div>`
     }
-    <button class="btn btn-ghost" id="p-cancel" style="margin-top:14px">Cancel</button>
   `;
 
   document.getElementById('p-search').addEventListener('input', (e) => {
     search = e.target.value;
-    renderWorkoutEditor(workout.id, onBack);
+    const cursor = e.target.selectionStart;
+    renderWorkoutEditor(workout.id, onBack).then(() => {
+      const input = document.getElementById('p-search');
+      input.focus();
+      input.setSelectionRange(cursor, cursor);
+    });
   });
   document.getElementById('p-cancel').addEventListener('click', () => {
     subView = 'list';
@@ -169,33 +182,33 @@ async function renderTargetForm(workout, onBack) {
   const exercise = await db.exercises.get(pickedExerciseId);
 
   section().innerHTML = `
-    <div class="ex-head"><span class="n">${escapeHtml(exercise.name)}</span></div>
+    <h1 class="h-title">${escapeHtml(exercise.name)}</h1>
     <div class="h-sub">Set the target for this day.</div>
     <div class="field">
-      <label class="fl">Sets</label>
+      <label class="fl" for="t-sets">Sets</label>
       <input type="text" id="t-sets" inputmode="numeric" value="${targetDraft.sets}">
     </div>
     ${exercise.mode === MODES.WEIGHTED ? `
       <div class="field-row">
-        <div class="field"><label class="fl">Reps</label><input type="text" id="t-reps" inputmode="numeric" value="${targetDraft.reps}"></div>
-        <div class="field"><label class="fl">Weight (kg)</label><input type="text" id="t-weight" inputmode="decimal" value="${targetDraft.weight}"></div>
+        <div class="field"><label class="fl" for="t-reps">Reps</label><input type="text" id="t-reps" inputmode="numeric" value="${targetDraft.reps}"></div>
+        <div class="field"><label class="fl" for="t-weight">Weight (kg)</label><input type="text" id="t-weight" inputmode="decimal" value="${targetDraft.weight}"></div>
       </div>
     ` : exercise.mode === MODES.BODYWEIGHT_PROGRESSION ? `
       <div class="field">
-        <label class="fl">Target rung</label>
+        <label class="fl" for="t-rung">Target rung</label>
         <select id="t-rung">${exercise.rungs.map((r) => `<option value="${escapeHtml(r)}" ${r === targetDraft.targetRung ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}</select>
       </div>
-      <div class="field"><label class="fl">Reps</label><input type="text" id="t-reps" inputmode="numeric" value="${targetDraft.targetReps}"></div>
+      <div class="field"><label class="fl" for="t-reps">Reps</label><input type="text" id="t-reps" inputmode="numeric" value="${targetDraft.targetReps}"></div>
     ` : `
       <div class="field">
-        <label class="fl">Target rung</label>
+        <label class="fl" for="t-rung">Target rung</label>
         <select id="t-rung">${exercise.rungs.map((r) => `<option value="${escapeHtml(r)}" ${r === targetDraft.targetRung ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}</select>
       </div>
-      <div class="field"><label class="fl">Duration (seconds)</label><input type="text" id="t-duration" inputmode="numeric" value="${targetDraft.targetDuration}"></div>
+      <div class="field"><label class="fl" for="t-duration">Duration (seconds)</label><input type="text" id="t-duration" inputmode="numeric" value="${targetDraft.targetDuration}"></div>
     `}
     <div class="btn-row">
-      <button class="btn btn-ghost" id="t-cancel">Cancel</button>
-      <button class="btn" id="t-save">${editingItemIndex === null ? 'Add to day' : 'Save changes'}</button>
+      <button type="button" class="btn btn-ghost" id="t-cancel">Cancel</button>
+      <button type="button" class="btn" id="t-save">${editingItemIndex === null ? 'Add to day' : 'Save changes'}</button>
     </div>
   `;
 
