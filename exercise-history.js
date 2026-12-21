@@ -1,73 +1,131 @@
-// Exercise History: PR, past sets (editable — feeds the progression engine),
-// and the current progression nudge for each workout day this exercise appears on.
+// Exercise detail + history: progression state per workout day at the top,
+// best set, a trend of the best set per session, then past sessions grouped
+// (tap to expand, tap a set to edit — edits re-feed the progression engine).
 // Nested inside the Exercises tab, same pattern as workouts.js inside Program.
 import { db, updateSet, deleteSet } from './db.js';
 import { getProgressionState, applyProgression } from './progression.js';
-import { MODES, escapeHtml } from './util.js';
+import {
+  MODES, escapeHtml, modeLabel, humanDate, formatKg, formatSet, formatSetsSummary,
+  bestSet, compareSets, setScore, titleHtml, plural
+} from './util.js';
+import { icon, confirmSheet, modeIconHtml } from './ui.js';
 
 const section = () => document.getElementById('screen-exercises');
+const QUALITIES = ['Clean', 'Wobbly', 'Wall touch'];
 
 let view = 'list'; // 'list' | 'edit-set'
 let editingSetId = null;
+let openSessionId = null;
 
-export async function renderExerciseHistoryScreen(exerciseId, onBack) {
+export async function renderExerciseHistoryScreen(exerciseId, onBack, onEdit) {
   if (view === 'edit-set') {
-    await renderEditSet(exerciseId, onBack);
+    await renderEditSet(exerciseId, onBack, onEdit);
   } else {
-    await renderList(exerciseId, onBack);
+    await renderList(exerciseId, onBack, onEdit);
   }
 }
 
 function resetState() {
   view = 'list';
   editingSetId = null;
+  openSessionId = null;
 }
 
-async function renderList(exerciseId, onBack) {
+function sparklineSvg(values) {
+  if (values.length < 2) return '';
+  const w = 300, h = 48, pad = 5;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const stepX = (w - pad * 2) / (values.length - 1);
+  const pts = values.map((v, i) => [pad + i * stepX, pad + (h - pad * 2) * (1 - (v - min) / span)]);
+  const [ex, ey] = pts[pts.length - 1];
+  return `
+    <svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+      <polyline points="${pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}"/>
+      <circle class="spark-end" cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4"/>
+    </svg>`;
+}
+
+async function loadHistory(exerciseId) {
   const exercise = await db.exercises.get(exerciseId);
   const allSets = await db.sets.where('exerciseId').equals(exerciseId).toArray();
-  const sessionIds = [...new Set(allSets.map((s) => s.sessionId))];
-  const sessions = await db.sessions.bulkGet(sessionIds);
-  const sessionById = Object.fromEntries(sessions.filter(Boolean).map((s) => [s.id, s]));
-  const workoutIds = [...new Set(sessions.filter(Boolean).map((s) => s.workoutId))];
-  const workouts = await db.workouts.bulkGet(workoutIds);
-  const workoutById = Object.fromEntries(workouts.filter(Boolean).map((w) => [w.id, w]));
+  const sessions = (await db.sessions.bulkGet([...new Set(allSets.map((s) => s.sessionId))])).filter(Boolean);
+  const workoutIds = [...new Set(sessions.map((s) => s.workoutId))];
 
-  const nudges = [];
+  // Days this exercise is currently planned on also get a state line, even before any history.
+  const allWorkouts = await db.workouts.toArray();
+  for (const w of allWorkouts) {
+    if (w.exercises.some((it) => it.exerciseId === exerciseId) && !workoutIds.includes(w.id)) workoutIds.push(w.id);
+  }
+  const workoutById = Object.fromEntries(allWorkouts.map((w) => [w.id, w]));
+
+  const groups = sessions.map((session) => {
+    const sets = allSets.filter((s) => s.sessionId === session.id && (s.done || s.skipped)).sort((a, b) => a.order - b.order);
+    return { session, workout: workoutById[session.workoutId], sets, done: sets.filter((s) => s.done) };
+  }).filter((g) => g.sets.length > 0);
+
+  // Oldest first, to mark which sessions set a new best at the time.
+  groups.sort((a, b) => (a.session.date !== b.session.date ? (a.session.date < b.session.date ? -1 : 1) : a.session.modifiedAt - b.session.modifiedAt));
+  let runningBest = null;
+  for (const g of groups) {
+    g.best = bestSet(exercise, g.done);
+    g.isPR = !!(g.best && runningBest && compareSets(exercise, g.best, runningBest) > 0);
+    if (g.best && (!runningBest || compareSets(exercise, g.best, runningBest) > 0)) runningBest = g.best;
+  }
+  return { exercise, groups, workoutIds, workoutById, best: runningBest };
+}
+
+async function renderList(exerciseId, onBack, onEdit) {
+  const { exercise, groups, workoutIds, workoutById, best } = await loadHistory(exerciseId);
+  if (!exercise) { resetState(); onBack(); return; }
+
+  const states = [];
   for (const workoutId of workoutIds) {
     const workout = workoutById[workoutId];
     if (!workout) continue;
-    const state = await getProgressionState(exerciseId, workoutId);
-    if (state.state !== 'holding') nudges.push({ workout, state });
+    states.push({ workout, state: await getProgressionState(exerciseId, workoutId) });
   }
 
-  const loggedSets = allSets
-    .filter((s) => s.done || s.skipped)
-    .sort((a, b) => {
-      const sa = sessionById[a.sessionId];
-      const sb = sessionById[b.sessionId];
-      if (sa?.date !== sb?.date) return (sa?.date ?? '') < (sb?.date ?? '') ? 1 : -1;
-      return b.modifiedAt - a.modifiedAt;
-    });
-
-  const best = computeBestSet(allSets.filter((s) => s.done), exercise);
+  const trendGroups = groups.filter((g) => g.best);
+  const newestFirst = groups.slice().reverse();
 
   section().innerHTML = `
-    <button class="btn btn-ghost btn-small" id="eh-back" style="width:auto;margin-bottom:12px">‹ Back</button>
-    <div class="ex-head"><span class="n">${escapeHtml(exercise.name)}</span></div>
-    ${best ? `<div style="margin:6px 0 14px"><span class="pill pill-gold">Best · ${escapeHtml(best)}</span></div>` : ''}
-    ${nudges.length > 0 ? `
-      <div style="font-size:12px;color:var(--ink-sub);margin:10px 0 8px;font-weight:600">Progression notes</div>
-      ${nudges.map(({ workout, state }) => nudgeHtml(workout, state)).join('')}
+    <button type="button" class="back-btn" id="eh-back">${icon('chevronLeft')}Exercises</button>
+    <div class="ex-title-row">
+      ${modeIconHtml(exercise.mode)}
+      <div>
+        <h1 class="h-title">${titleHtml(exercise.name)}</h1>
+        <div class="h-sub ex-title-sub">${modeLabel(exercise.mode)}${exercise.mode === MODES.WEIGHTED ? ` · +${formatKg(exercise.increment || 2.5)} kg steps` : ` · ${(exercise.rungs || []).map(escapeHtml).join(' → ')}`}</div>
+      </div>
+    </div>
+
+    ${states.length > 0 ? `
+      <div class="card state-card">
+        <span class="eyebrow">Progression</span>
+        ${states.map(({ workout, state }) => nudgeHtml(workout, state, exercise)).join('')}
+      </div>
     ` : ''}
-    <div style="font-size:12px;color:var(--ink-sub);margin:16px 0 8px;font-weight:600">Past sets · tap to edit</div>
-    ${loggedSets.length === 0
+
+    ${best ? `<div class="hist-pills"><span class="pill pill-gold">Best · ${escapeHtml(formatSet(exercise, best))}</span><span class="pill pill-line">${plural(groups.length, 'session')}</span></div>` : ''}
+
+    ${trendGroups.length >= 2 ? `
+      <div class="card trend-card">
+        ${sparklineSvg(trendGroups.map((g) => setScore(exercise, g.best)))}
+        <div class="trend-caption"><span>Best set per session</span><span>${escapeHtml(humanDate(trendGroups[0].session.date))} → ${escapeHtml(humanDate(trendGroups[trendGroups.length - 1].session.date))}</span></div>
+      </div>
+    ` : ''}
+
+    <div class="section-label">Past sessions · tap to see and edit sets</div>
+    ${newestFirst.length === 0
       ? '<div class="empty-state">No sets logged yet.</div>'
-      : `<div class="card" style="padding:6px 16px">${loggedSets.map((s) => pastSetRowHtml(s, sessionById[s.sessionId], workoutById[sessionById[s.sessionId]?.workoutId], exercise)).join('')}</div>`
-    }
+      : `<div class="card list-card">${newestFirst.map((g) => sessionGroupHtml(g, exercise)).join('')}</div>`}
+
+    <button type="button" class="btn btn-ghost ex-edit-btn" id="eh-edit">Edit exercise</button>
   `;
 
   document.getElementById('eh-back').addEventListener('click', () => { resetState(); onBack(); });
+  document.getElementById('eh-edit').addEventListener('click', () => { resetState(); onEdit(exerciseId); });
   section().querySelectorAll('[data-apply-workout]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const workoutId = btn.dataset.applyWorkout;
@@ -75,154 +133,155 @@ async function renderList(exerciseId, onBack) {
       if (state.state === 'ready' && state.suggestion?.to != null) {
         await applyProgression(exerciseId, workoutId, state.suggestion);
       }
-      renderExerciseHistoryScreen(exerciseId, onBack);
+      renderExerciseHistoryScreen(exerciseId, onBack, onEdit);
+    });
+  });
+  section().querySelectorAll('[data-toggle-session]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      openSessionId = openSessionId === btn.dataset.toggleSession ? null : btn.dataset.toggleSession;
+      renderExerciseHistoryScreen(exerciseId, onBack, onEdit);
     });
   });
   section().querySelectorAll('[data-edit-set]').forEach((row) => {
     row.addEventListener('click', () => {
       editingSetId = row.dataset.editSet;
       view = 'edit-set';
-      renderExerciseHistoryScreen(exerciseId, onBack);
+      renderExerciseHistoryScreen(exerciseId, onBack, onEdit);
     });
   });
 }
 
-function nudgeHtml(workout, state) {
+function levelText(exercise, level) {
+  return exercise.mode === MODES.WEIGHTED ? `${formatKg(level)} kg` : escapeHtml(level ?? '');
+}
+
+function nudgeHtml(workout, state, exercise) {
+  const day = escapeHtml(workout.name);
   if (state.state === 'ready') {
     const moveLabel = state.suggestion.kind === 'weight'
-      ? `Move to ${state.suggestion.to} kg`
+      ? `Move to ${formatKg(state.suggestion.to)} kg`
       : state.suggestion.to ? `Move to ${escapeHtml(state.suggestion.to)}` : null;
     return `
-      <div class="card">
-        <div class="nudge ready"><div><b>Ready to progress</b> — ${escapeHtml(workout.name)}: ${escapeHtml(state.justification)}</div></div>
-        ${moveLabel ? `<button class="btn btn-small" data-apply-workout="${workout.id}" style="margin-top:10px;width:auto">${moveLabel}</button>` : ''}
-      </div>
+      <div class="nudge ready">${icon('arrowUp')}<div><b>Ready to progress · ${day}.</b> ${escapeHtml(state.justification)}</div></div>
+      ${moveLabel ? `<button type="button" class="btn btn-small" data-apply-workout="${workout.id}">${moveLabel}</button>` : ''}
     `;
   }
   if (state.state === 'plateau') {
-    return `<div class="card"><div class="nudge plateau"><div><b>Plateau</b> — ${escapeHtml(workout.name)}: ${escapeHtml(state.justification)}</div></div></div>`;
+    return `<div class="nudge plateau">${icon('minus')}<div><b>Plateau · ${day}.</b> ${escapeHtml(state.justification)}</div></div>`;
   }
   if (state.state === 'regression') {
-    return `<div class="card"><div class="nudge plateau"><div><b>Performance dipped</b> — ${escapeHtml(workout.name)}: ${escapeHtml(state.justification)}</div></div></div>`;
+    return `<div class="nudge regression">${icon('chevronDown')}<div><b>Performance dipped · ${day}.</b> ${escapeHtml(state.justification)}</div></div>`;
   }
-  return '';
+  const progress = state.level != null && state.needed
+    ? `${state.cleanStreak ?? 0} of ${state.needed} clean sessions at ${levelText(exercise, state.level)}`
+    : 'No completed sessions yet';
+  return `<div class="nudge holding">${icon('ladder')}<div><b>Building · ${day}.</b> ${progress}.</div></div>`;
 }
 
-function computeBestSet(doneSets, exercise) {
-  if (doneSets.length === 0) return null;
-  if (exercise.mode === MODES.WEIGHTED) {
-    const best = doneSets.reduce((a, b) => ((a.weight || 0) * (a.reps || 0) >= (b.weight || 0) * (b.reps || 0) ? a : b));
-    return `${best.weight} kg × ${best.reps}`;
-  }
-  const rungIndex = (r) => (exercise.rungs || []).indexOf(r);
-  if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
-    const best = doneSets.reduce((a, b) => {
-      const ra = rungIndex(a.rung), rb = rungIndex(b.rung);
-      if (ra !== rb) return ra > rb ? a : b;
-      return (a.reps || 0) >= (b.reps || 0) ? a : b;
-    });
-    return `${best.rung} × ${best.reps}`;
-  }
-  const best = doneSets.reduce((a, b) => {
-    const ra = rungIndex(a.rung), rb = rungIndex(b.rung);
-    if (ra !== rb) return ra > rb ? a : b;
-    return (a.duration || 0) >= (b.duration || 0) ? a : b;
-  });
-  return `${best.rung} · ${best.duration}s`;
-}
-
-function pastSetRowHtml(set, session, workout, exercise) {
-  const dateLabel = session?.date ?? '';
-  const dayLabel = workout?.name ?? '';
-  let valueText;
-  if (set.skipped) {
-    valueText = 'Skipped';
-  } else if (exercise.mode === MODES.WEIGHTED) {
-    valueText = `${set.weight} kg × ${set.reps}`;
-  } else if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
-    valueText = `${set.rung} × ${set.reps} reps`;
-  } else {
-    valueText = `${set.rung} · ${set.duration}s${set.quality ? ` · ${set.quality}` : ''}`;
-  }
+function sessionGroupHtml(g, exercise) {
+  const skipped = g.sets.filter((s) => s.skipped).length;
+  const summary = g.done.length > 0 ? formatSetsSummary(exercise, g.done) : 'All sets skipped';
+  const open = openSessionId === g.session.id;
   return `
-    <div class="lrow" data-edit-set="${set.id}" style="cursor:pointer">
-      <div class="tt"><div class="a">${escapeHtml(dateLabel)}${dayLabel ? ` · ${escapeHtml(dayLabel)}` : ''}</div><div class="b">${escapeHtml(valueText)}</div></div>
-      <span class="more">›</span>
+    <div class="hist-group ${open ? 'open' : ''}">
+      <button type="button" class="hist-session" data-toggle-session="${g.session.id}" aria-expanded="${open}">
+        <span class="hist-top">
+          <span class="hist-date">${escapeHtml(humanDate(g.session.date))}${g.workout ? ` · ${escapeHtml(g.workout.name)}` : ''}</span>
+          ${g.isPR ? '<span class="pill pill-gold">PR</span>' : ''}
+          <span class="hist-chev">${icon('chevronRight')}</span>
+        </span>
+        <span class="hist-val">${escapeHtml(summary)}${skipped ? ` <span class="unit">· ${skipped} skipped</span>` : ''}</span>
+      </button>
+      ${open ? `
+        <div class="hist-sets">
+          ${g.sets.map((s, i) => `
+            <button type="button" class="hist-set ${s.skipped ? 'skipped' : ''}" data-edit-set="${s.id}">
+              <span class="sn">${i + 1}</span>
+              <span class="hs-val">${s.skipped ? 'Skipped' : escapeHtml(formatSet(exercise, s))}${s.comment ? ` · “${escapeHtml(s.comment)}”` : ''}</span>
+              <span class="hs-edit">Edit</span>
+            </button>
+          `).join('')}
+        </div>
+      ` : ''}
     </div>
   `;
 }
 
-async function renderEditSet(exerciseId, onBack) {
+async function renderEditSet(exerciseId, onBack, onEdit) {
   const set = await db.sets.get(editingSetId);
   const exercise = await db.exercises.get(exerciseId);
   const session = set ? await db.sessions.get(set.sessionId) : null;
+  const rerender = () => renderExerciseHistoryScreen(exerciseId, onBack, onEdit);
 
-  if (!set) { resetState(); await renderList(exerciseId, onBack); return; }
+  if (!set) { view = 'list'; editingSetId = null; await renderList(exerciseId, onBack, onEdit); return; }
+
+  const rungSelect = () => `
+    <div class="field">
+      <label class="fl" for="es-rung">Rung</label>
+      <select id="es-rung">${exercise.rungs.map((r) => `<option value="${escapeHtml(r)}" ${r === set.rung ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}</select>
+    </div>`;
 
   section().innerHTML = `
-    <button class="btn btn-ghost btn-small" id="es-back" style="width:auto;margin-bottom:12px">‹ Back</button>
-    <div class="ex-head"><span class="n">Edit set</span></div>
-    <div class="h-sub">${escapeHtml(session?.date ?? '')}</div>
+    <button type="button" class="back-btn" id="es-back">${icon('chevronLeft')}${escapeHtml(exercise.name)}</button>
+    <h1 class="h-title">Edit set</h1>
+    <div class="h-sub">${escapeHtml(humanDate(session?.date))}</div>
     ${exercise.mode === MODES.WEIGHTED ? `
       <div class="field-row">
-        <div class="field"><label class="fl">Weight (kg)</label><input type="number" id="es-weight" step="0.5" value="${set.weight ?? 0}"></div>
-        <div class="field"><label class="fl">Reps</label><input type="number" id="es-reps" value="${set.reps ?? 0}"></div>
+        <div class="field"><label class="fl" for="es-weight">Weight (kg)</label><input type="text" inputmode="decimal" id="es-weight" value="${set.weight ?? 0}"></div>
+        <div class="field"><label class="fl" for="es-reps">Reps</label><input type="text" inputmode="numeric" id="es-reps" value="${set.reps ?? 0}"></div>
       </div>
     ` : exercise.mode === MODES.BODYWEIGHT_PROGRESSION ? `
-      <div class="field">
-        <label class="fl">Rung</label>
-        <select id="es-rung">${exercise.rungs.map((r) => `<option value="${escapeHtml(r)}" ${r === set.rung ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}</select>
-      </div>
-      <div class="field"><label class="fl">Reps</label><input type="number" id="es-reps" value="${set.reps ?? 0}"></div>
+      ${rungSelect()}
+      <div class="field"><label class="fl" for="es-reps">Reps</label><input type="text" inputmode="numeric" id="es-reps" value="${set.reps ?? 0}"></div>
     ` : `
+      ${rungSelect()}
+      <div class="field"><label class="fl" for="es-duration">Duration (seconds)</label><input type="text" inputmode="numeric" id="es-duration" value="${set.duration ?? 0}"></div>
       <div class="field">
-        <label class="fl">Rung</label>
-        <select id="es-rung">${exercise.rungs.map((r) => `<option value="${escapeHtml(r)}" ${r === set.rung ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}</select>
-      </div>
-      <div class="field"><label class="fl">Duration (seconds)</label><input type="number" id="es-duration" value="${set.duration ?? 0}"></div>
-      <div class="field">
-        <label class="fl">Quality</label>
-        <select id="es-quality">${['Clean', 'Wobbly', 'Wall touch'].map((q) => `<option ${q === (set.quality || 'Clean') ? 'selected' : ''}>${q}</option>`).join('')}</select>
+        <label class="fl" for="es-quality">Quality</label>
+        <select id="es-quality">${QUALITIES.map((q) => `<option ${q === (set.quality || 'Clean') ? 'selected' : ''}>${q}</option>`).join('')}</select>
       </div>
     `}
-    <div class="field"><label class="fl">Note</label><input type="text" id="es-note" value="${escapeHtml(set.comment || '')}"></div>
-    <div style="display:flex;gap:8px;margin-bottom:2px">
-      <span class="pill pill-line" id="es-toggle-skip" style="cursor:pointer">${set.skipped ? 'Mark not skipped' : 'Mark skipped'}</span>
-      <span class="pill pill-line" id="es-delete" style="cursor:pointer;color:var(--clay)">Delete set</span>
+    <div class="field"><label class="fl" for="es-note">Note</label><input type="text" id="es-note" value="${escapeHtml(set.comment || '')}"></div>
+    <div class="card-actions">
+      <button type="button" class="pill pill-line pill-btn" id="es-toggle-skip">${set.skipped ? 'Mark not skipped' : 'Mark skipped'}</button>
+      <button type="button" class="pill pill-line pill-btn danger" id="es-delete">Delete set</button>
     </div>
-    <div class="warn-note">Editing this may change the progression nudge for this exercise.</div>
-    <button class="btn" id="es-save" style="margin-top:6px">Save changes</button>
+    <div class="warn-note">Editing this may change the progression note for this exercise.</div>
+    <button type="button" class="btn" id="es-save">Save changes</button>
   `;
 
-  document.getElementById('es-back').addEventListener('click', () => { resetState(); renderExerciseHistoryScreen(exerciseId, onBack); });
+  document.getElementById('es-back').addEventListener('click', () => { view = 'list'; editingSetId = null; rerender(); });
   document.getElementById('es-toggle-skip').addEventListener('click', async () => {
     await updateSet(set.id, { skipped: !set.skipped });
-    resetState();
-    renderExerciseHistoryScreen(exerciseId, onBack);
+    view = 'list';
+    rerender();
   });
   document.getElementById('es-delete').addEventListener('click', async () => {
-    if (confirm("Delete this set? This can't be undone.")) {
-      await deleteSet(set.id);
-      resetState();
-      renderExerciseHistoryScreen(exerciseId, onBack);
-    }
+    const ok = await confirmSheet({
+      title: 'Delete this set?',
+      message: `${formatSet(exercise, set)} from ${humanDate(session?.date)} will be removed for good. This can't be undone.`,
+      confirmLabel: 'Delete set',
+      danger: true
+    });
+    if (!ok) return;
+    await deleteSet(set.id);
+    view = 'list';
+    rerender();
   });
   document.getElementById('es-save').addEventListener('click', async () => {
+    const num = (id) => Number(String(document.getElementById(id).value).replace(',', '.')) || 0;
     const comment = document.getElementById('es-note').value.trim();
-    let fields = {};
+    let fields;
     if (exercise.mode === MODES.WEIGHTED) {
-      fields = { weight: Number(document.getElementById('es-weight').value) || 0, reps: Number(document.getElementById('es-reps').value) || 0 };
+      fields = { weight: num('es-weight'), reps: num('es-reps') };
     } else if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
-      fields = { rung: document.getElementById('es-rung').value, reps: Number(document.getElementById('es-reps').value) || 0 };
+      fields = { rung: document.getElementById('es-rung').value, reps: num('es-reps') };
     } else {
-      fields = {
-        rung: document.getElementById('es-rung').value,
-        duration: Number(document.getElementById('es-duration').value) || 0,
-        quality: document.getElementById('es-quality').value
-      };
+      fields = { rung: document.getElementById('es-rung').value, duration: num('es-duration'), quality: document.getElementById('es-quality').value };
     }
     await updateSet(set.id, { comment, done: true, skipped: false, ...fields });
-    resetState();
-    renderExerciseHistoryScreen(exerciseId, onBack);
+    view = 'list';
+    editingSetId = null;
+    rerender();
   });
 }
