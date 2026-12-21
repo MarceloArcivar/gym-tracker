@@ -974,6 +974,7 @@ async function completeHold(actualSeconds) {
     try { preState = await getProgressionState(exerciseId, workoutId); } catch (err) { console.error('Progression check failed:', err); }
 
     await updateSet(setId, { done: true, duration: actualSeconds, rung, quality: 'Clean' });
+    if (rung) await carryForward(setId, { rung });
 
     let postState = { state: 'holding' };
     try { postState = await getProgressionState(exerciseId, workoutId); } catch (err) { console.error('Progression check failed:', err); }
@@ -1064,6 +1065,18 @@ async function advanceIfChunkResolved() {
   return true;
 }
 
+// After a set is logged, the later unlogged sets of the same exercise block
+// pick up what was just used, so a change (e.g. 30 → 32.5 kg) sticks. Kept to
+// one block so an exercise listed twice in a day keeps each block's own values.
+async function carryForward(loggedSetId, fields) {
+  const { chunks } = await loadState();
+  const chunk = chunks?.find((c) => c.some((s) => s.id === loggedSetId));
+  if (!chunk) return;
+  const logged = chunk.find((s) => s.id === loggedSetId);
+  const later = chunk.filter((s) => s.exerciseId === logged.exerciseId && s.order > logged.order && isUnresolved(s));
+  for (const s of later) await updateSet(s.id, fields);
+}
+
 async function handleLogSet(set, exercise, workoutId) {
   try {
     primeSound();
@@ -1078,6 +1091,7 @@ async function handleLogSet(set, exercise, workoutId) {
     try { preState = await getProgressionState(exercise.id, workoutId); } catch (err) { console.error('Progression check failed:', err); }
 
     await updateSet(set.id, { done: true, ...fields });
+    await carryForward(set.id, fields);
     justLoggedSetId = set.id;
     startRest();
 
