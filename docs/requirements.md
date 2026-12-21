@@ -45,7 +45,7 @@ IndexedDB via Dexie; every record has a UUID and `modifiedAt`. No server, no acc
 Bodyweight + 5 measurements (arms/chest/waist/belly/legs), one entry per calendar date, trend sparkline, editable history.
 
 ### Weekly streak / consistency widget 🎯
-Home screen shows sessions done this week vs. the program's weekly goal.
+Home screen shows sessions done this week vs. the program's weekly goal. A session counts (here and as "Last workout") once it has **≥ 3 logged sets**, or all its sets if it planned fewer. Progression and history still use every logged set.
 
 ### Mid-session exercise substitution 🎯
 Swap an exercise for another from the library, this-session-only; already-logged sets keep their original exercise; the template is untouched. Swapped-in sets count toward the new exercise's progression per `progression-engine.md` §5.

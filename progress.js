@@ -1,9 +1,11 @@
 // Weekly consistency + "last workout" figures for Today. Computed from the
-// log every time — nothing stored. A day counts as trained when any session
-// on it has at least one logged set. Weeks run Monday → Sunday.
+// log every time — nothing stored. A session counts once it has at least
+// MIN_SETS logged sets (or all of them, if it planned fewer), so a stray tap or
+// two doesn't count as a workout. Weeks run Monday → Sunday.
 import { db } from './db.js';
 import { MODES, todayString, parseDate, dateString } from './util.js';
 
+const MIN_SETS = 3;
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 function mondayOf(date) {
@@ -23,7 +25,12 @@ async function loggedSessions() {
   const setsBySession = {};
   for (const s of doneSets) (setsBySession[s.sessionId] ??= []).push(s);
   const sessions = (await db.sessions.bulkGet(Object.keys(setsBySession))).filter(Boolean);
-  return sessions.map((session) => ({ session, sets: setsBySession[session.id] }));
+  return sessions
+    .filter((session) => {
+      const planned = (session.targetsSnapshot || []).reduce((n, it) => n + (it.sets || 0), 0);
+      return setsBySession[session.id].length >= Math.min(MIN_SETS, planned || MIN_SETS);
+    })
+    .map((session) => ({ session, sets: setsBySession[session.id] }));
 }
 
 export async function getWeekProgress(goal) {

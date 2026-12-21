@@ -81,6 +81,16 @@ export function formatKg(n) {
   return `${Math.round((Number(n) || 0) * 100) / 100}`;
 }
 
+// A program item's target as plain text, e.g. "3 × 8 @ 30 kg", "3 × 8 @ Standard",
+// "3 × 30s @ Full". Not escaped — callers escape for HTML.
+export function targetText(item, mode) {
+  if (mode === MODES.WEIGHTED) {
+    return item.weight > 0 ? `${item.sets} × ${item.reps} @ ${formatKg(item.weight)} kg` : `${item.sets} × ${item.reps}`;
+  }
+  if (mode === MODES.SKILL_HOLD) return `${item.sets} × ${item.targetDuration}s @ ${item.targetRung}`;
+  return `${item.sets} × ${item.targetReps} @ ${item.targetRung}`;
+}
+
 function rungPos(exercise, rung) {
   return (exercise.rungs || []).indexOf(rung);
 }

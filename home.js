@@ -1,9 +1,9 @@
 // Today screen: hero card for the suggested workout day (or "Resume"), the
 // weekly streak strip, the last workout, and the program's other days.
-import { getActiveProgram, getWorkoutsForProgram, getLastSessionForWorkout, getInProgressSession } from './db.js';
+import { db, getActiveProgram, getWorkoutsForProgram, getLastSessionForWorkout, getInProgressSession } from './db.js';
 import { getWeekProgress, getLastWorkout } from './progress.js';
-import { escapeHtml, todayString, humanDate, parseDate, plural } from './util.js';
-import { icon } from './ui.js';
+import { escapeHtml, todayString, humanDate, parseDate, plural, targetText } from './util.js';
+import { icon, openSheet, modeIconHtml } from './ui.js';
 
 const section = () => document.getElementById('screen-today');
 
@@ -63,6 +63,34 @@ function lastWorkoutHtml(last) {
       <div class="last-meta">${parts.join(' · ')}</div>
     </div>
   `;
+}
+
+// A look at another day before committing to it — nothing is created until Start.
+async function openDayPreview(workout, lastDate, onStart) {
+  const exercises = await db.exercises.bulkGet(workout.exercises.map((it) => it.exerciseId));
+  const rows = workout.exercises.map((item, i) => {
+    const ex = exercises[i];
+    if (!ex) return '';
+    return `
+      <div class="lrow">
+        ${modeIconHtml(ex.mode)}
+        <span class="tt"><span class="a">${escapeHtml(ex.name)}</span><span class="b">${escapeHtml(targetText(item, ex.mode))}</span></span>
+      </div>`;
+  }).join('');
+  const sheet = openSheet({
+    title: workout.name,
+    bodyHtml: `
+      <p class="sheet-note">${plural(workout.exercises.length, 'exercise')} · ${lastDoneText(lastDate)}</p>
+      <div class="sheet-list">${rows || '<div class="empty-state">No exercises in this day yet.</div>'}</div>
+      <button type="button" class="btn" id="dp-start" ${rows ? '' : 'disabled'}>Start workout</button>
+      <button type="button" class="btn btn-soft" id="dp-cancel">Cancel</button>
+    `
+  });
+  sheet.body.querySelector('#dp-cancel').addEventListener('click', () => sheet.close());
+  sheet.body.querySelector('#dp-start').addEventListener('click', async () => {
+    await sheet.close({ instant: true });
+    onStart(workout.id);
+  });
 }
 
 // The callbacks are supplied by router.js — home.js never navigates itself.
@@ -141,6 +169,9 @@ export async function renderTodayScreen({ onStartWorkout, onQuickTimer, onSettin
   document.getElementById('h-start').addEventListener('click', () => onStartWorkout(heroEntry.workout.id));
   wireCommon();
   section().querySelectorAll('[data-pick-workout]').forEach((row) => {
-    row.addEventListener('click', () => onStartWorkout(row.dataset.pickWorkout));
+    row.addEventListener('click', () => {
+      const entry = rest.find((w) => w.workout.id === row.dataset.pickWorkout);
+      openDayPreview(entry.workout, entry.lastDate, onStartWorkout);
+    });
   });
 }

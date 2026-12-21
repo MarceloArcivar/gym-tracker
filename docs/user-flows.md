@@ -8,12 +8,13 @@ Plain-language, step-by-step. These describe the app **to be built**. Where a fl
 
 1. Open the app → lands on **Today**.
 2. Today shows the active Program's name, a hero card for the suggested Workout (whichever day was done longest ago, or never), and a weekly streak strip.
-3. Tap **"Start workout"** on the hero card, or pick a different day from "Or pick another."
+3. Tap **"Start workout"** on the hero card, or pick a different day from "Or pick another day" — that opens a preview sheet (each exercise with its target, e.g. "3 × 8 @ 30 kg") with **Start workout** / Cancel; nothing is created until Start.
 4. The app creates a Session, snapshots that Workout's current targets into it, and generates one Set row per planned set — **pre-filled** from the same set number the last time that exercise was logged (by session date), never below the day's current target weight/rung; the workout's target if never logged.
    - If this day already has an open session (unfinished and touched in the last 12 hours) it is resumed instead. An unfinished session older than that counts as finished, and a fresh session dated today is created.
 5. Screen switches to the live logging view, exercise 1 of N.
+   - Logging a set copies its values to the later unlogged sets of that same exercise block: weight + reps (weighted), rung + reps (ladder), rung only (hold — seconds stay at target). Corrections to a logged set don't carry forward.
 
-*No confirmation step — one tap starts the session.*
+*The hero card's button starts in one tap; other days go through the preview.*
 
 ---
 
