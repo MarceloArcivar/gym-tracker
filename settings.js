@@ -3,15 +3,19 @@
 import { eraseAllData } from './db.js';
 import { exportAllDataAsCsv } from './export.js';
 import { icon, confirmSheet, modeIconHtml } from './ui.js';
-import { checkLibrary } from './library-check.js';
+import { checkLibrary, downloadFullBackup, convertLibrary } from './library-check.js';
 import { escapeHtml, plural, modeLabel } from './util.js';
 
 const section = () => document.getElementById('screen-settings');
 
 let view = 'main';
+let backupFile = null;
+let convertResult = null;
 
 export function renderSettingsScreen(onBack) {
   view = 'main';
+  backupFile = null;
+  convertResult = null;
   render(onBack);
 }
 
@@ -94,10 +98,24 @@ async function renderCheck(onBack) {
   section().innerHTML = `
     <button type="button" class="back-btn" id="ck-back">${icon('chevronLeft')}Settings</button>
     <h1 class="h-title">Library check</h1>
-    <div class="h-sub">${plural(r.total, 'exercise')} on this device. This is a preview only — nothing has been changed.</div>
+    <div class="h-sub">${plural(r.total, 'exercise')} on this device.${convertResult ? '' : ' This is a preview only — nothing has been changed.'}</div>
+
+    ${convertResult ? `<div class="check-done">${icon('check')}<div>Converted ${plural(convertResult.exercises, 'exercise')} and labelled ${plural(convertResult.sets, 'past set')}. Backup: ${escapeHtml(backupFile || '')}</div></div>` : ''}
 
     <div class="section-label">Would be converted · ${r.toConvert.length}</div>
+
     ${r.toConvert.length ? `<div class="card check-list">${convertRows}</div>` : '<div class="card"><div class="note">None — nothing in your library needs converting.</div></div>'}
+
+    ${r.toConvert.length ? `
+      <div class="section-label">Convert</div>
+      <div class="card">
+        <button type="button" class="btn btn-soft" id="ck-backup">${backupFile ? 'Download backup again' : '1. Download a backup'}</button>
+        <div class="note">${backupFile
+          ? `${icon('check')} Saved as <b>${escapeHtml(backupFile)}</b>. Check it's in your Files / Downloads before converting.`
+          : 'Saves everything on this device as one file. If anything looks wrong after converting, it can be used to put everything back exactly.'}</div>
+        <button type="button" class="btn check-convert" id="ck-convert" ${backupFile ? '' : 'disabled'}>2. Convert ${plural(r.toConvert.length, 'exercise')}</button>
+        <div class="note">Nothing is deleted. Old weights and reps stay saved alongside the new variation.</div>
+      </div>` : ''}
 
     ${r.maybe.length ? `
       <div class="section-label">Maybe bodyweight too · ${r.maybe.length}</div>
@@ -112,4 +130,33 @@ async function renderCheck(onBack) {
       <div class="card"><div class="note">${r.missing.map(escapeHtml).join(', ')}</div></div>` : ''}
   `;
   document.getElementById('ck-back').addEventListener('click', back);
+
+  document.getElementById('ck-backup')?.addEventListener('click', async () => {
+    try {
+      backupFile = await downloadFullBackup();
+    } catch {
+      alert("Couldn't create the backup. Nothing was changed.");
+      return;
+    }
+    renderCheck(onBack);
+  });
+
+  document.getElementById('ck-convert')?.addEventListener('click', async () => {
+    if (!backupFile) return;
+    const setTotal = r.toConvert.reduce((n, c) => n + c.loggedCount, 0);
+    const ok = await confirmSheet({
+      title: `Convert ${plural(r.toConvert.length, 'exercise')}?`,
+      message: `${r.toConvert.map((c) => c.ex.name.trim()).join(', ')} become bodyweight ladders. Their targets switch to a variation, and ${plural(setTotal, 'logged set')} get labelled with one. Nothing is deleted.`,
+      confirmLabel: 'Convert',
+      cancelLabel: 'Not now'
+    });
+    if (!ok) return;
+    try {
+      convertResult = await convertLibrary();
+    } catch {
+      alert("Couldn't convert. Nothing was changed.");
+      return;
+    }
+    renderCheck(onBack);
+  });
 }

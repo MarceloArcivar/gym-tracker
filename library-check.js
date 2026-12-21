@@ -1,7 +1,7 @@
 // Read-only check of the user's library against the proposed calisthenics conversion.
 // Nothing in this file writes to the database.
 import { db } from './db.js';
-import { MODES } from './util.js';
+import { MODES, todayString } from './util.js';
 
 const PUSH_UP_RUNGS = ['Incline', 'Knee', 'Standard', 'Diamond', 'Archer', 'Pseudo-planche'];
 
@@ -56,4 +56,63 @@ export async function checkLibrary() {
   const found = new Set(exercises.map((e) => key(e.name)));
   const missing = CONVERSION_PLAN.filter((p) => !found.has(key(p.name))).map((p) => p.name);
   return { toConvert, alreadyDone, maybe, missing, total: exercises.length };
+}
+
+export async function downloadFullBackup() {
+  const tables = ['programs', 'workouts', 'exercises', 'ladderPresets', 'sessions', 'sets', 'bodyMetrics'];
+  const data = {};
+  for (const t of tables) data[t] = await db[t].toArray();
+  const stamp = todayString();
+  const filename = `gym-tracker-backup-${stamp}.json`;
+  const blob = new Blob([JSON.stringify({ app: 'gym-tracker', schema: 1, savedAt: Date.now(), data })], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return filename;
+}
+
+// Adds ladder information alongside what's there; never removes a field, so the
+// old weighted values (reps, weight) survive and the change stays reversible.
+export async function convertLibrary() {
+  const t = Date.now();
+  return db.transaction('rw', db.exercises, db.workouts, db.sessions, db.sets, async () => {
+    const { toConvert } = await checkLibrary();
+    const byId = new Map(toConvert.map((c) => [c.ex.id, c.plan]));
+    if (byId.size === 0) return { exercises: 0, sets: 0 };
+
+    const addLadderTarget = (item) => {
+      const p = byId.get(item.exerciseId);
+      if (!p || item.targetRung) return item;
+      return { ...item, targetRung: p.targetRung, targetReps: item.targetReps ?? item.reps ?? 5 };
+    };
+
+    for (const [id, p] of byId) {
+      await db.exercises.update(id, { mode: MODES.BODYWEIGHT_PROGRESSION, rungs: [...p.rungs], modifiedAt: t });
+    }
+    for (const w of await db.workouts.toArray()) {
+      if (!(w.exercises || []).some((i) => byId.has(i.exerciseId))) continue;
+      await db.workouts.update(w.id, { exercises: w.exercises.map(addLadderTarget), modifiedAt: t });
+    }
+    for (const s of await db.sessions.toArray()) {
+      if (!(s.targetsSnapshot || []).some((i) => byId.has(i.exerciseId))) continue;
+      await db.sessions.update(s.id, { targetsSnapshot: s.targetsSnapshot.map(addLadderTarget) });
+    }
+    let setCount = 0;
+    for (const [id, p] of byId) {
+      const sets = await db.sets.where('exerciseId').equals(id).toArray();
+      for (const s of sets) {
+        if (s.rung) continue;
+        // modifiedAt left alone: it drives the 12 h "session still open" rule and
+        // same-day ordering, and bumping it would revive old unfinished workouts.
+        await db.sets.update(s.id, { rung: p.targetRung });
+        if (s.done) setCount++;
+      }
+    }
+    return { exercises: byId.size, sets: setCount };
+  });
 }
