@@ -5,6 +5,7 @@
 // the skill-hold flow in session.js, deliberately kept separate since one
 // writes training data and the other never does.
 import { escapeHtml } from './util.js';
+import { icon, replayAnimation } from './ui.js';
 import { primeSound, tickHoldEnding, tickRestEnding, soundToggleHtml, wireSoundToggle } from './sound.js';
 
 const section = () => document.getElementById('screen-session');
@@ -25,12 +26,13 @@ export function renderQuickTimerScreen(onExit) {
   document.querySelectorAll('.screen').forEach((el) => { el.hidden = true; });
   document.getElementById('screen-session').hidden = false;
   document.getElementById('tab-bar').hidden = true;
+  document.getElementById('screen-session').classList.remove('flush');
   qt = null;
   renderSetup(onExit);
 }
 
 function closeButtonHtml() {
-  return '<button class="btn-ghost btn btn-small" id="qt-close" style="width:auto;margin-bottom:10px">‹ Close timer</button>';
+  return `<button type="button" class="back-btn" id="qt-close">${icon('chevronLeft')}Close timer</button>`;
 }
 
 function wireClose(onExit) {
@@ -51,32 +53,17 @@ function renderSetup(onExit) {
     ${closeButtonHtml()}
     <div class="ex-head"><span class="n">Quick timer</span></div>
     <div class="h-sub">Not tied to any exercise — just a sets / hold / rest countdown.</div>
-    <div class="field" style="margin-top:14px">
-      <label class="fl">What are you timing? (optional)</label>
+    <div class="field">
+      <label class="fl" for="qt-label">What are you timing? (optional)</label>
       <input type="text" id="qt-label" value="${escapeHtml(qtDraft.label)}" placeholder="e.g. Ice bath, Breathing, Abs">
     </div>
-    <div class="card">
-      <div class="eyebrow" style="margin-bottom:9px">Sets</div>
-      <div class="stepper" style="margin-bottom:16px">
-        <button type="button" id="qt-sets-minus">−</button>
-        <span class="num" id="qt-sets-display">${qtDraft.sets}</span>
-        <button type="button" id="qt-sets-plus">+</button>
-      </div>
-      <div class="eyebrow" style="margin-bottom:9px">Hold time</div>
-      <div class="stepper" style="margin-bottom:16px">
-        <button type="button" id="qt-hold-minus">−</button>
-        <span class="num" id="qt-hold-display">${qtDraft.holdSeconds}s</span>
-        <button type="button" id="qt-hold-plus">+</button>
-      </div>
-      <div class="eyebrow" style="margin-bottom:9px">Rest between sets</div>
-      <div class="stepper">
-        <button type="button" id="qt-rest-minus">−</button>
-        <span class="num" id="qt-rest-display">${qtDraft.restSeconds}s</span>
-        <button type="button" id="qt-rest-plus">+</button>
-      </div>
-      <div style="margin-top:16px">${soundToggleHtml('qt-sound-toggle')}</div>
+    <div class="card log-panel">
+      ${stepperRow('sets', 'Sets', qtDraft.sets)}
+      ${stepperRow('hold', 'Hold time', `${qtDraft.holdSeconds}s`)}
+      ${stepperRow('rest', 'Rest between', `${qtDraft.restSeconds}s`)}
+      <div class="log-panel-sound">${soundToggleHtml('qt-sound-toggle')}</div>
     </div>
-    <button class="btn" id="qt-start" style="margin-top:14px">Start</button>
+    <button type="button" class="btn btn-log qt-start" id="qt-start">Start</button>
   `;
 
   wireClose(onExit);
@@ -122,6 +109,19 @@ function renderSetup(onExit) {
   });
 }
 
+function stepperRow(key, label, value) {
+  return `
+    <div class="stepper-row">
+      <span class="stepper-label">${label}</span>
+      <div class="stepper big">
+        <button type="button" id="qt-${key}-minus" aria-label="Less">${icon('minus')}</button>
+        <span class="num" id="qt-${key}-display">${value}</span>
+        <button type="button" id="qt-${key}-plus" aria-label="More">${icon('plus')}</button>
+      </div>
+    </div>
+  `;
+}
+
 function labelSubline() {
   return qt.label ? escapeHtml(qt.label) : 'Quick timer';
 }
@@ -132,9 +132,9 @@ function renderCountdown(onExit) {
     ${closeButtonHtml()}
     <div class="ex-head"><span class="n">${labelSubline()}</span></div>
     <div class="h-sub">Set ${qt.setIndex + 1} of ${qt.totalSets}</div>
-    <div style="text-align:center;margin-top:56px">
-      <div style="font-family:'Fraunces',serif;font-size:96px;font-weight:700;color:var(--forest-deep)" id="qt-countdown-num">${qt.countdownValue}</div>
-      <div class="sm" style="color:var(--ink-sub);margin-top:6px">get ready…</div>
+    <div class="hold-countdown">
+      <div class="hold-countdown-num" id="qt-countdown-num">${qt.countdownValue}</div>
+      <div class="hold-caption">get ready…</div>
     </div>
   `;
   wireClose(onExit);
@@ -150,7 +150,7 @@ function renderCountdown(onExit) {
       return;
     }
     const el = document.getElementById('qt-countdown-num');
-    if (el) el.textContent = qt.countdownValue;
+    if (el) { el.textContent = qt.countdownValue; replayAnimation(el, 'tick-down'); }
   }, 1000);
 }
 
@@ -161,14 +161,14 @@ function renderHolding(onExit) {
     ${closeButtonHtml()}
     <div class="ex-head"><span class="n">${labelSubline()}</span></div>
     <div class="h-sub">Set ${qt.setIndex + 1} of ${qt.totalSets} · Go</div>
-    <div class="dial" style="margin:24px auto">
-      <svg width="150" height="150" viewBox="0 0 150 150">
-        <circle cx="75" cy="75" r="66" stroke="#DDD8C7" stroke-width="7" fill="none"/>
-        <circle id="qt-ring" cx="75" cy="75" r="66" stroke="#2E4034" stroke-width="7" fill="none" stroke-dasharray="${DIAL_CIRCUMFERENCE}" stroke-dashoffset="${DIAL_CIRCUMFERENCE}" stroke-linecap="round"/>
+    <div class="dial">
+      <svg width="190" height="190" viewBox="0 0 150 150">
+        <circle cx="75" cy="75" r="66" class="dial-track" stroke-width="7" fill="none"/>
+        <circle id="qt-ring" cx="75" cy="75" r="66" class="dial-arc" stroke-width="7" fill="none" stroke-dasharray="${DIAL_CIRCUMFERENCE}" stroke-dashoffset="${DIAL_CIRCUMFERENCE}" stroke-linecap="round"/>
       </svg>
       <div class="t"><span class="big" id="qt-hold-num">${remaining}s</span><span class="sm">running…</span></div>
     </div>
-    <button class="btn btn-soft" id="qt-stop-early">Stop early</button>
+    <button type="button" class="btn btn-ghost btn-clay" id="qt-stop-early">Stop early</button>
   `;
   wireClose(onExit);
   document.getElementById('qt-stop-early').addEventListener('click', () => {
@@ -214,18 +214,16 @@ function renderResting(onExit) {
     ${closeButtonHtml()}
     <div class="ex-head"><span class="n">${labelSubline()}</span></div>
     <div class="h-sub">Set ${qt.setIndex + 1} of ${qt.totalSets} done</div>
-    <div class="rest" style="position:static;margin-top:14px">
-      <div class="rest-top">
-        <span class="rest-label">Rest</span>
-        <button type="button" id="qt-rest-skip">Skip ›</button>
+    <div class="restbar enter qt-rest" id="qt-rest">
+      <div class="restbar-row">
+        <div class="restbar-time"><span class="restbar-label">Rest</span><span class="restbar-num" id="qt-rest-time">${mm}:${ss}</span></div>
+        <button type="button" class="restbar-btn" id="qt-rest-minus" aria-label="15 seconds less">−15</button>
+        <button type="button" class="restbar-btn" id="qt-rest-plus" aria-label="15 seconds more">+15</button>
+        <button type="button" class="restbar-btn restbar-skip" id="qt-rest-skip">Skip</button>
       </div>
-      <div class="rest-main">
-        <button type="button" class="rest-step" id="qt-rest-minus" title="15s less">−</button>
-        <span class="rest-time" id="qt-rest-time">${mm}:${ss}</span>
-        <button type="button" class="rest-step" id="qt-rest-plus" title="15s more">+</button>
-      </div>
+      <div class="restbar-track"><div class="restbar-drain" id="qt-rest-drain"></div></div>
     </div>
-    ${isLast ? '' : `<div class="h-sub" style="margin-top:14px;opacity:.65">Next: Set ${qt.setIndex + 2} of ${qt.totalSets}</div>`}
+    ${isLast ? '' : `<div class="sess-upnext qt-next">Next: set ${qt.setIndex + 2} of ${qt.totalSets}</div>`}
   `;
   wireClose(onExit);
 
@@ -235,7 +233,12 @@ function renderResting(onExit) {
     const s = String(rem % 60).padStart(2, '0');
     const el = document.getElementById('qt-rest-time');
     if (el) el.textContent = `${m}:${s}`;
+    const drain = document.getElementById('qt-rest-drain');
+    if (drain) drain.style.transform = `scaleX(${Math.max(0, Math.min(1, (qt.phaseEndsAt - Date.now()) / (qt.restSeconds * 1000)))})`;
+    const bar = document.getElementById('qt-rest');
+    if (bar) bar.classList.toggle('urgent', rem > 0 && rem <= 3);
   };
+  updateDisplay();
 
   document.getElementById('qt-rest-skip').addEventListener('click', () => advanceAfterRest(onExit));
   document.getElementById('qt-rest-minus').addEventListener('click', () => {
@@ -256,11 +259,12 @@ function renderResting(onExit) {
     }
     if (rem <= 0) {
       stopQtInterval();
+      if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
       advanceAfterRest(onExit);
       return;
     }
     updateDisplay();
-  }, 1000);
+  }, 250);
 }
 
 function advanceAfterRest(onExit) {
@@ -278,11 +282,11 @@ function renderDone(onExit) {
   stopQtInterval();
   section().innerHTML = `
     <div class="complete-wrap">
-      <div style="font-family:'Fraunces',serif;font-size:52px;margin-bottom:6px">✓</div>
-      <div class="h-title" style="font-size:26px">${labelSubline()} done</div>
+      <div class="complete-mark" aria-hidden="true">${icon('check')}</div>
+      <h1 class="complete-title">${labelSubline()} done</h1>
       <div class="h-sub">${qt.totalSets} sets complete</div>
-      <button class="btn" id="qt-again" style="margin-top:16px">Do another round</button>
-      <button class="btn btn-ghost" id="qt-done" style="margin-top:10px">Back to Today</button>
+      <button type="button" class="btn" id="qt-again">Do another round</button>
+      <button type="button" class="btn btn-ghost" id="qt-done">Back to Today</button>
     </div>
   `;
   document.getElementById('qt-again').addEventListener('click', () => {

@@ -1,51 +1,71 @@
-// Live logging session: one exercise at a time, all three mode shapes,
-// pre-fill / never-blank, mark done/skip, auto-advance, rest timer,
-// skill-hold stopwatch, per-set note, mid-session swap.
-import { db, getLastLoggedSet, createSession, getSetsForSession, createSets, updateSet } from './db.js';
+// Live logging session. Layout: a quiet header (⋯ menu + "Exercise i of N"
+// jump list), a scrolling middle (name, last time, sets, controls), and a
+// footer pinned to the thumb zone (rest bar + Log). Every change is written
+// to Dexie immediately; the screen re-reads after each write.
+import {
+  db, createSession, getSetsForSession, createSets, updateSet,
+  isSessionOpen, finishSession, getPreviousExerciseSets, lastActivityAt
+} from './db.js';
 import { getProgressionState, applyProgression } from './progression.js';
-import { MODES, escapeHtml, modeLabel, newId, now, todayString } from './util.js';
-import { primeSound, tickHoldEnding, tickRestEnding, soundToggleHtml, wireSoundToggle } from './sound.js';
+import {
+  MODES, escapeHtml, modeLabel, newId, now, todayString, humanDate,
+  formatKg, formatSetsSummary, formatSet, compareSets, bestSet, titleHtml
+} from './util.js';
+import { primeSound, tickHoldEnding, tickRestEnding, chimeLevelUp, soundToggleHtml, wireSoundToggle } from './sound.js';
+import { icon, openSheet, confirmSheet, closeActiveSheet, modeIconHtml, wait, replayAnimation, countUp, prefersReducedMotion } from './ui.js';
 
 const section = () => document.getElementById('screen-session');
 
-const DEFAULT_REST_MS = 120000; // 2 minutes
+const DEFAULT_REST_MS = 120000;
 const REST_STEP_MS = 15000;
+const DIAL_CIRCUMFERENCE = 414;
+const QUALITIES = ['Clean', 'Wobbly', 'Wall touch'];
 
-// ---- module-scoped ephemeral UI state (not persisted; a reload resets it) ----
+// ---- module-scoped UI state (not persisted; a reload resets it) ----
+let ctx = null;                 // { sessionId, onExit } for the session on screen
+let viewIndex = null;           // which exercise (chunk) is shown; null = first unfinished
+let lastViewIndex = null;
+let slideDir = null;            // 'fwd' | 'back' — direction of the next exercise transition
+let justLoggedSetId = null;     // drives the check "pop" on the row just logged
 let restEndsAt = null;
+let restTotalMs = DEFAULT_REST_MS;
+let restDurationMs = DEFAULT_REST_MS;
+let restEntering = false;
 let restInterval = null;
-let restDurationMs = DEFAULT_REST_MS; // adjustable in-session via the pill's +/- controls
-let lastActiveIndex = null; // used to clear rest when the exercise changes
-let stopwatchRunning = false;
-let stopwatchStartedAt = null;
-let stopwatchInterval = null;
-let swapSearch = '';
 let beforeUnloadHandler = null;
-
-// ---- skill-hold auto-cycle state (setup -> countdown -> holding -> resting -> repeat) ----
 let holdFlow = null;
 let holdFlowInterval = null;
 let holdSetupDraft = null;
 
-// ========== Data helpers ==========
+const isUnresolved = (s) => !s.done && !s.skipped;
 
-// "Never a blank set": pre-fill from the most recent time this exact exercise
-// was logged anywhere; fall back to the workout's target if it never has been.
-async function prefillFields(exercise, fallbackTarget) {
-  const last = await getLastLoggedSet(exercise.id);
-  if (last) {
-    if (exercise.mode === MODES.WEIGHTED) return { weight: last.weight, reps: last.reps };
-    if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) return { rung: last.rung, reps: last.reps };
-    return { rung: last.rung, duration: last.duration, quality: last.quality || 'Clean' };
+// ========== Session creation ==========
+
+function rungIndex(exercise, rung) {
+  return (exercise.rungs || []).indexOf(rung);
+}
+
+// Pre-fill a set from the same set number last time this exercise was done
+// (falling back to its last set), never below the day's current target —
+// so an accepted level-up shows up as the new starting value.
+function prefillForSlot(exercise, item, slot, previous) {
+  const prevSets = previous?.sets || [];
+  const last = prevSets[slot] ?? prevSets[prevSets.length - 1] ?? null;
+
+  if (exercise.mode === MODES.WEIGHTED) {
+    let weight = last?.weight ?? item?.weight ?? 0;
+    if (item && item.weight > weight) weight = item.weight;
+    return { weight, reps: last?.reps ?? item?.reps ?? 8 };
   }
-  if (fallbackTarget) {
-    if (exercise.mode === MODES.WEIGHTED) return { weight: fallbackTarget.weight, reps: fallbackTarget.reps };
-    if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) return { rung: fallbackTarget.targetRung, reps: fallbackTarget.targetReps };
-    return { rung: fallbackTarget.targetRung, duration: fallbackTarget.targetDuration, quality: 'Clean' };
+
+  let rung = last?.rung ?? item?.targetRung ?? exercise.rungs[0];
+  if (rungIndex(exercise, rung) === -1) rung = item?.targetRung ?? exercise.rungs[0];
+  if (item?.targetRung && rungIndex(exercise, item.targetRung) > rungIndex(exercise, rung)) rung = item.targetRung;
+
+  if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
+    return { rung, reps: last?.reps ?? item?.targetReps ?? 5 };
   }
-  if (exercise.mode === MODES.WEIGHTED) return { weight: 0, reps: 8 };
-  if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) return { rung: exercise.rungs[0], reps: 5 };
-  return { rung: exercise.rungs[0], duration: 20, quality: 'Clean' };
+  return { rung, duration: last?.duration ?? item?.targetDuration ?? 20, quality: 'Clean' };
 }
 
 async function createSessionAndSets(workoutId) {
@@ -59,12 +79,12 @@ async function createSessionAndSets(workoutId) {
   let order = 0;
   for (const item of targetsSnapshot) {
     const exercise = await db.exercises.get(item.exerciseId);
-    const fields = await prefillFields(exercise, item);
+    const previous = await getPreviousExerciseSets(exercise.id);
     for (let i = 0; i < item.sets; i++) {
       setsToCreate.push({
         id: newId(), sessionId: session.id, exerciseId: item.exerciseId, order: order++,
         done: false, skipped: false, comment: '', modifiedAt: now(),
-        ...fields
+        ...prefillForSlot(exercise, item, i, previous)
       });
     }
   }
@@ -72,14 +92,14 @@ async function createSessionAndSets(workoutId) {
   return session;
 }
 
-// Resumes an in-progress session for this workout if one exists (so closing
-// mid-session and coming back never creates a duplicate); otherwise starts fresh.
+// Resumes this day's session only if it's still open (unfinished and touched
+// in the last 12 h); otherwise starts a fresh one dated today.
 export async function getOrCreateSessionForWorkout(workoutId) {
   const sessions = await db.sessions.where('workoutId').equals(workoutId).toArray();
   sessions.sort((a, b) => b.modifiedAt - a.modifiedAt);
   for (const s of sessions) {
     const sets = await getSetsForSession(s.id);
-    if (sets.some((x) => !x.done && !x.skipped)) return s;
+    if (isSessionOpen(s, sets)) return s;
   }
   return createSessionAndSets(workoutId);
 }
@@ -95,35 +115,55 @@ function buildChunks(items, sets) {
   });
 }
 
-function rungIndex(exercise, rungName) {
-  return (exercise.rungs || []).indexOf(rungName);
+async function loadState() {
+  const session = await db.sessions.get(ctx.sessionId);
+  if (!session) return { session: null };
+  const sets = await getSetsForSession(ctx.sessionId);
+  const items = session.targetsSnapshot;
+  return { session, sets, items, chunks: buildChunks(items, sets) };
+}
+
+// The exercise a chunk is currently about: its next unlogged set's exercise
+// (so a swap shows the swapped-in name), else its last set's.
+function chunkExerciseId(chunk) {
+  return (chunk.find(isUnresolved) ?? chunk[chunk.length - 1]).exerciseId;
+}
+
+function nextOpenChunk(chunks, from) {
+  for (let k = 1; k < chunks.length; k++) {
+    const j = (from + k) % chunks.length;
+    if (chunks[j].some(isUnresolved)) return j;
+  }
+  return -1;
 }
 
 function hitsTarget(set, item, exercise) {
-  if (exercise.mode === MODES.WEIGHTED) {
-    return set.weight >= item.weight && set.reps >= item.reps;
-  }
+  if (exercise.mode === MODES.WEIGHTED) return set.weight >= item.weight && set.reps >= item.reps;
   if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
     return rungIndex(exercise, set.rung) >= rungIndex(exercise, item.targetRung) && set.reps >= item.targetReps;
   }
   return rungIndex(exercise, set.rung) >= rungIndex(exercise, item.targetRung) && set.duration >= item.targetDuration;
 }
 
-// ========== Rendering ==========
+// ========== Entering / leaving ==========
 
 export async function renderSessionScreen(sessionId, onExit) {
-  document.querySelectorAll('.screen').forEach((el) => {
-    el.hidden = el.id !== 'screen-session';
-  });
+  document.querySelectorAll('.screen').forEach((el) => { el.hidden = el.id !== 'screen-session'; });
   document.getElementById('tab-bar').hidden = true;
-  lastActiveIndex = null;
+  section().classList.add('flush');
+  ctx = { sessionId, onExit };
+  viewIndex = null;
+  lastViewIndex = null;
+  slideDir = null;
+  holdFlow = null;
+  holdSetupDraft = null;
 
   // Every set write already saves immediately, so nothing is ever lost —
   // this is just a native "are you sure" if the tab is closed mid-workout.
   beforeUnloadHandler = (e) => { e.preventDefault(); e.returnValue = ''; };
   window.addEventListener('beforeunload', beforeUnloadHandler);
 
-  await renderCurrent(sessionId, onExit);
+  await renderCurrent();
 }
 
 function leaveSessionScreen() {
@@ -132,337 +172,726 @@ function leaveSessionScreen() {
     beforeUnloadHandler = null;
   }
   stopIntervalHandles();
+  closeActiveSheet();
   restEndsAt = null;
   holdFlow = null;
   holdSetupDraft = null;
 }
 
+function exitSession(opts = {}) {
+  leaveSessionScreen();
+  section().classList.remove('flush');
+  ctx.onExit(opts);
+}
+
 function stopIntervalHandles() {
   if (restInterval) { clearInterval(restInterval); restInterval = null; }
-  if (stopwatchInterval) { clearInterval(stopwatchInterval); stopwatchInterval = null; }
   if (holdFlowInterval) { clearInterval(holdFlowInterval); holdFlowInterval = null; }
 }
 
-function resetStopwatchState() {
-  stopwatchRunning = false;
-  stopwatchStartedAt = null;
-  if (stopwatchInterval) { clearInterval(stopwatchInterval); stopwatchInterval = null; }
+// ========== Frame: header + body + pinned footer ==========
+
+function frameHtml({ index, total, bodyHtml, footHtml = '', showRest = true }) {
+  return `
+    <div class="sess">
+      <header class="sess-head">
+        <button type="button" class="icon-btn" id="s-menu" aria-label="Workout options">${icon('more')}</button>
+        <button type="button" class="sess-counter" id="s-jump" aria-label="Show all exercises">Exercise ${index + 1} of ${total}${icon('chevronDown')}</button>
+        <span class="icon-btn-spacer" aria-hidden="true"></span>
+      </header>
+      <div class="sess-body ${slideDir ? `slide-in-${slideDir}` : ''}" id="s-body">${bodyHtml}</div>
+      <footer class="sess-foot">${showRest ? restBarHtml() : ''}${footHtml}</footer>
+    </div>
+  `;
 }
 
-async function renderCurrent(sessionId, onExit) {
+function wireFrame() {
+  slideDir = null;
+  document.getElementById('s-menu').addEventListener('click', openWorkoutMenu);
+  document.getElementById('s-jump').addEventListener('click', openExerciseList);
+  wireMainRestBar();
+}
+
+async function goToExercise(index) {
+  if (index === viewIndex) return;
+  const dir = index > viewIndex ? 'fwd' : 'back';
+  await slideOut(dir);
+  viewIndex = index;
+  slideDir = dir;
+  holdFlow = null;
+  await renderCurrent();
+}
+
+async function slideOut(dir) {
+  const body = document.getElementById('s-body');
+  if (!body || prefersReducedMotion()) return;
+  body.classList.add(`slide-out-${dir}`);
+  await wait(140);
+}
+
+function openWorkoutMenu() {
+  const sheet = openSheet({
+    title: 'Workout',
+    bodyHtml: `
+      <button type="button" class="btn" id="wm-finish">${icon('check')}Finish workout</button>
+      <button type="button" class="btn btn-soft" id="wm-leave">Leave and resume later</button>
+      <p class="sheet-note">Everything you've logged is already saved. An unfinished workout closes itself after 12 hours without activity.</p>
+    `
+  });
+  sheet.body.querySelector('#wm-finish').addEventListener('click', async () => {
+    await sheet.close();
+    handleFinish();
+  });
+  sheet.body.querySelector('#wm-leave').addEventListener('click', async () => {
+    await sheet.close();
+    exitSession();
+  });
+}
+
+async function handleFinish() {
+  const sets = await getSetsForSession(ctx.sessionId);
+  const left = sets.filter(isUnresolved).length;
+  if (left > 0) {
+    const ok = await confirmSheet({
+      title: 'Finish workout?',
+      message: `${left} set${left === 1 ? '' : 's'} not logged yet will be marked as skipped. Everything you logged stays as it is.`,
+      confirmLabel: 'Finish workout'
+    });
+    if (!ok) return;
+    await finishSession(ctx.sessionId);
+  }
   stopIntervalHandles();
-  const session = await db.sessions.get(sessionId);
-  if (!session) { onExit(); return; }
+  restEndsAt = null;
+  holdFlow = null;
+  if (!sets.some((s) => s.done)) { exitSession(); return; }
+  await renderCurrent();
+}
 
-  const sets = await getSetsForSession(sessionId);
-  const items = session.targetsSnapshot;
-  const chunks = buildChunks(items, sets);
-  const activeIndex = chunks.findIndex((chunk) => chunk.some((s) => !s.done && !s.skipped));
+async function openExerciseList() {
+  const { session, chunks } = await loadState();
+  if (!session) return;
+  const names = {};
+  for (const chunk of chunks) {
+    const id = chunkExerciseId(chunk);
+    if (!names[id]) names[id] = (await db.exercises.get(id))?.name ?? 'Exercise';
+  }
 
-  // Rest is tied to the exercise you just finished a set of — moving on to
-  // a different exercise clears it rather than letting it bleed across.
-  if (lastActiveIndex !== null && activeIndex !== lastActiveIndex) {
-    restEndsAt = null;
+  const rows = chunks.map((chunk, i) => {
+    const doneCount = chunk.filter((s) => s.done).length;
+    const resolved = chunk.every((s) => !isUnresolved(s));
+    const started = chunk.some((s) => !isUnresolved(s));
+    const status = resolved ? 'done' : started ? 'progress' : 'todo';
+    const statusText = resolved ? `Done · ${doneCount} of ${chunk.length} sets` : started ? `In progress · ${doneCount} of ${chunk.length}` : `${chunk.length} sets`;
+    return `
+      <button type="button" class="xl-row ${i === viewIndex ? 'on' : ''}" data-jump="${i}">
+        <span class="xl-status ${status}">${status === 'done' ? icon('check') : i + 1}</span>
+        <span class="xl-text"><span class="xl-name">${escapeHtml(names[chunkExerciseId(chunk)])}</span><span class="xl-sub">${statusText}</span></span>
+        ${i === viewIndex ? '<span class="xl-here">Now</span>' : ''}
+      </button>
+    `;
+  }).join('');
+
+  const sheet = openSheet({ title: 'Exercises', bodyHtml: `<div class="xl">${rows}</div>` });
+  sheet.body.querySelector('.xl').addEventListener('click', async (e) => {
+    const row = e.target.closest('[data-jump]');
+    if (!row) return;
+    await sheet.close();
+    goToExercise(Number(row.dataset.jump));
+  });
+}
+
+// ========== Rendering ==========
+
+async function renderCurrent() {
+  stopIntervalHandles();
+  const { session, sets, items, chunks } = await loadState();
+  if (!session) { exitSession(); return; }
+
+  const firstOpen = chunks.findIndex((chunk) => chunk.some(isUnresolved));
+  if (firstOpen === -1) {
+    await renderCompletion(session, sets, items);
+    return;
+  }
+  if (viewIndex === null || viewIndex >= chunks.length) viewIndex = firstOpen;
+  if (lastViewIndex !== null && viewIndex !== lastViewIndex) {
     holdFlow = null;
     holdSetupDraft = null;
   }
-  lastActiveIndex = activeIndex;
+  lastViewIndex = viewIndex;
 
-  if (activeIndex === -1) {
-    await renderCompletion(session, sets, items, onExit);
-  } else {
-    await renderExercise(session, chunks, activeIndex, sessionId, onExit);
-  }
+  await renderExercise(session, chunks, viewIndex);
 }
 
-async function renderExercise(session, chunks, activeIndex, sessionId, onExit) {
-  const chunk = chunks[activeIndex];
-  const currentSet = chunk.find((s) => !s.done && !s.skipped);
-  const currentExercise = await db.exercises.get(currentSet.exerciseId);
-  const targetItem = session.targetsSnapshot[activeIndex];
+async function lastTimeHtml(exercise) {
+  const previous = await getPreviousExerciseSets(exercise.id, ctx.sessionId);
+  if (!previous) return '<div class="sess-last">First time logging this one</div>';
+  return `<div class="sess-last"><span class="sess-last-label">Last time · ${escapeHtml(humanDate(previous.session.date))}</span> ${escapeHtml(formatSetsSummary(exercise, previous.sets))}</div>`;
+}
 
-  if (currentExercise.mode === MODES.SKILL_HOLD) {
-    renderHoldFlow(chunk, chunks.length, activeIndex, currentSet, currentExercise, targetItem, session.workoutId, sessionId, onExit);
+async function headerInfoHtml(exercise, item, chunks, index) {
+  const planned = item.exerciseId === exercise.id;
+  let targetLine = targetSublineText(item, exercise);
+  if (!planned) {
+    const plannedExercise = await db.exercises.get(item.exerciseId);
+    targetLine = `Swapped in for ${escapeHtml(plannedExercise?.name ?? 'the planned exercise')} · this session only`;
+  }
+  const nextIdx = nextOpenChunk(chunks, index);
+  let upNext = '';
+  if (nextIdx !== -1 && nextIdx > index) {
+    const nextExercise = await db.exercises.get(chunkExerciseId(chunks[nextIdx]));
+    upNext = `<div class="sess-upnext">Up next · ${escapeHtml(nextExercise?.name ?? '')}</div>`;
+  }
+  return `
+    <h1 class="sess-title">${titleHtml(exercise.name)}</h1>
+    ${await lastTimeHtml(exercise)}
+    <div class="sess-target">${targetLine}</div>
+    ${upNext}
+  `;
+}
+
+async function renderExercise(session, chunks, index) {
+  const chunk = chunks[index];
+  const item = session.targetsSnapshot[index];
+  const currentSet = chunk.find(isUnresolved) ?? null;
+  const exercise = await db.exercises.get(chunkExerciseId(chunk));
+
+  if (currentSet && exercise.mode === MODES.SKILL_HOLD) {
+    await renderHoldFlow(chunk, chunks, index, currentSet, exercise, item, session.workoutId);
     return;
   }
 
-  resetStopwatchState();
-  const exerciseCache = {};
+  const exerciseCache = { [exercise.id]: exercise };
   const rowsHtml = [];
   for (let i = 0; i < chunk.length; i++) {
     const s = chunk[i];
     if (!exerciseCache[s.exerciseId]) exerciseCache[s.exerciseId] = await db.exercises.get(s.exerciseId);
-    const otherExerciseName = s.exerciseId !== currentSet.exerciseId ? exerciseCache[s.exerciseId].name : null;
-    rowsHtml.push(setRowHtml(s, s.id === currentSet.id, exerciseCache[s.exerciseId], i + 1, otherExerciseName));
+    const other = s.exerciseId !== exercise.id ? exerciseCache[s.exerciseId].name : null;
+    rowsHtml.push(setRowHtml(s, currentSet && s.id === currentSet.id, exerciseCache[s.exerciseId], i + 1, other));
   }
+  justLoggedSetId = null;
 
-  const nextItem = session.targetsSnapshot[activeIndex + 1];
-  let upNextHtml = '';
-  if (nextItem) {
-    const nextExercise = await db.exercises.get(nextItem.exerciseId);
-    upNextHtml = `<div class="h-sub" style="opacity:.65">Up next: ${escapeHtml(nextExercise.name)}</div>`;
-  }
-
-  section().innerHTML = `
-    <button class="btn-ghost btn btn-small" id="s-end-early" style="width:auto;margin-bottom:10px">‹ End workout early</button>
-    ${restPillHtml()}
-    <div class="ex-head"><span class="n">${escapeHtml(currentExercise.name)}</span><span class="c">Exercise ${activeIndex + 1}/${chunks.length}</span></div>
-    <div class="h-sub">${targetSublineText(targetItem, currentExercise)}</div>
-    ${upNextHtml}
-    ${rowsHtml.join('')}
-    ${modePanelHtml(currentExercise, currentSet, targetItem)}
-    <div class="field" style="margin-top:6px">
-      <label class="fl">Note (optional)</label>
-      <input type="text" id="s-note" value="${escapeHtml(currentSet.comment || '')}" placeholder="Add a note for this set">
-    </div>
-    <button class="btn" id="s-log" style="margin-top:6px">Log set ✓</button>
-    <div class="btn-row">
-      <button class="btn btn-soft" id="s-skip">Skip set</button>
-      <button class="btn btn-soft" id="s-swap">Swap exercise</button>
-    </div>
+  const nextIdx = nextOpenChunk(chunks, index);
+  const bodyHtml = `
+    ${await headerInfoHtml(exercise, item, chunks, index)}
+    <div class="set-list">${rowsHtml.join('')}</div>
+    ${currentSet ? controlsHtml(exercise, currentSet) : '<div class="sess-alldone">All sets logged. Tap a set to correct it.</div>'}
+    ${currentSet ? `
+      ${noteButtonHtml(currentSet)}
+      <div class="sess-secondary">
+        <button type="button" class="btn-text" id="s-skip">Skip set</button>
+        <button type="button" class="btn-text" id="s-swap">Swap exercise</button>
+      </div>
+    ` : ''}
   `;
+  const footHtml = currentSet
+    ? `<button type="button" class="btn btn-log" id="s-log">Log set${icon('check')}</button>`
+    : nextIdx !== -1 ? `<button type="button" class="btn btn-log" id="s-next">Next exercise${icon('chevronRight')}</button>` : '';
 
-  document.getElementById('s-end-early').addEventListener('click', () => {
-    if (confirm("End this workout now? Everything you've logged so far is saved — you can resume this session later from Today.")) {
-      leaveSessionScreen();
-      onExit();
-    }
-  });
-  wireRestPill(sessionId, onExit);
-  wireModePanel(currentExercise);
+  section().innerHTML = frameHtml({ index, total: chunks.length, bodyHtml, footHtml });
+  wireFrame();
+
   section().querySelectorAll('[data-unskip]').forEach((row) => {
-    row.addEventListener('click', () => handleUnskip(sessionId, row.dataset.unskip, onExit));
+    row.addEventListener('click', () => handleUnskip(row.dataset.unskip));
   });
-  document.getElementById('s-log').addEventListener('click', () => handleLogSet(sessionId, currentSet, currentExercise, session.workoutId, onExit));
-  document.getElementById('s-skip').addEventListener('click', () => handleSkipSet(sessionId, currentSet, onExit));
-  document.getElementById('s-swap').addEventListener('click', () => renderSwap(sessionId, activeIndex, onExit));
+  section().querySelectorAll('[data-edit-set]').forEach((row) => {
+    row.addEventListener('click', () => openEditSetSheet(row.dataset.editSet));
+  });
+
+  if (currentSet) {
+    wireControls(exercise, currentSet);
+    wireNoteButton(currentSet);
+    document.getElementById('s-log').addEventListener('click', () => handleLogSet(currentSet, exercise, session.workoutId));
+    document.getElementById('s-skip').addEventListener('click', () => handleSkipSet(currentSet));
+    document.getElementById('s-swap').addEventListener('click', () => openSwapSheet(index));
+  } else if (nextIdx !== -1) {
+    document.getElementById('s-next').addEventListener('click', () => goToExercise(nextIdx));
+  }
 }
 
 function targetSublineText(item, exercise) {
-  if (exercise.mode === MODES.WEIGHTED) return `Target ${item.sets} × ${item.reps} @ ${item.weight} kg`;
+  if (exercise.mode === MODES.WEIGHTED) return `Target ${item.sets} × ${item.reps} @ ${formatKg(item.weight)} kg`;
   if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) return `Target ${item.sets} × ${item.targetReps} @ ${escapeHtml(item.targetRung)}`;
   return `Target ${item.sets} × ${item.targetDuration}s @ ${escapeHtml(item.targetRung)}`;
+}
+
+function setValueHtml(set, exercise, isCurrent) {
+  const id = (name) => (isCurrent ? ` id="s-row-${name}"` : '');
+  if (exercise.mode === MODES.WEIGHTED) {
+    return `<span class="val"${id('weight')}>${formatKg(set.weight)}</span><span class="unit">kg</span><span class="sep">×</span><span class="val"${id('reps')}>${set.reps}</span><span class="unit">reps</span>`;
+  }
+  if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
+    return `<span class="val"${id('rung')}>${escapeHtml(set.rung || '')}</span><span class="sep">×</span><span class="val"${id('reps')}>${set.reps}</span><span class="unit">reps</span>`;
+  }
+  return `<span class="val">${escapeHtml(set.rung || '')}</span><span class="sep">·</span><span class="val">${set.duration || 0}s</span>${set.quality && set.quality !== 'Clean' ? `<span class="unit">${escapeHtml(set.quality)}</span>` : ''}`;
 }
 
 function setRowHtml(set, isCurrent, exercise, num, otherExerciseName) {
   if (set.skipped) {
     return `
-      <div class="setrow" style="cursor:pointer;font-style:italic;color:var(--ink-sub)" data-unskip="${set.id}">
-        <div class="sn">–</div>
-        <span class="val" style="color:var(--ink-sub);font-weight:500">Skipped · tap to undo</span>
+      <button type="button" class="setrow skipped" data-unskip="${set.id}">
+        <span class="sn">–</span>
+        <span class="val">Skipped</span><span class="grow"></span><span class="setrow-hint">Tap to undo</span>
+      </button>
+    `;
+  }
+  const other = otherExerciseName ? `<span class="unit setrow-other">${escapeHtml(otherExerciseName)} ·</span>` : '';
+  if (set.done) {
+    const pop = set.id === justLoggedSetId ? ' pop' : '';
+    return `
+      <button type="button" class="setrow done${pop}" data-edit-set="${set.id}" aria-label="Set ${num} logged — tap to correct">
+        <span class="sn">${icon('check')}</span>
+        ${other}${setValueHtml(set, exercise, false)}
         <span class="grow"></span>
-      </div>
+        ${set.comment ? `<span class="setrow-note" title="${escapeHtml(set.comment)}">${icon('note')}</span>` : ''}
+      </button>
     `;
   }
-
-  let valueHtml;
-  if (isCurrent && exercise.mode === MODES.WEIGHTED) {
-    valueHtml = `
-      <input type="text" id="s-weight" inputmode="decimal" value="${set.weight}" style="width:60px;background:var(--surface-sub);border:none;border-radius:8px;padding:6px 8px;font:600 15px 'Inter';color:var(--ink)">
-      <span class="unit">kg</span><span class="val">·</span>
-      <input type="text" id="s-reps" inputmode="numeric" value="${set.reps}" style="width:48px;background:var(--surface-sub);border:none;border-radius:8px;padding:6px 8px;font:600 15px 'Inter';color:var(--ink)">
-      <span class="unit">reps</span>
-    `;
-  } else if (exercise.mode === MODES.WEIGHTED) {
-    valueHtml = `<span class="val">${set.weight}</span><span class="unit">kg</span><span class="val">·</span><span class="val">${set.reps}</span><span class="unit">reps</span>`;
-  } else if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
-    const rungId = isCurrent ? ' id="s-row-rung"' : '';
-    const repsId = isCurrent ? ' id="s-row-reps"' : '';
-    valueHtml = `<span class="val"${rungId}>${escapeHtml(set.rung || '')}</span><span class="val">·</span><span class="val"${repsId}>${set.reps}</span><span class="unit">reps</span>`;
-  } else {
-    const rungId = isCurrent ? ' id="s-row-rung"' : '';
-    const durationId = isCurrent ? ' id="s-row-duration"' : '';
-    valueHtml = `<span class="val"${rungId}>${escapeHtml(set.rung || '')}</span><span class="val">·</span><span class="val"${durationId}>${set.duration || 0}s</span>`;
-  }
-
   return `
-    <div class="setrow ${set.done ? 'done' : isCurrent ? 'cur' : 'upcoming'}">
-      <div class="sn">${set.done ? '✓' : num}</div>
-      ${otherExerciseName ? `<span class="unit" style="font-style:italic">${escapeHtml(otherExerciseName)} ·</span>` : ''}
-      ${valueHtml}
+    <div class="setrow ${isCurrent ? 'cur' : 'upcoming'}">
+      <span class="sn">${num}</span>
+      ${other}${setValueHtml(set, exercise, isCurrent)}
       <span class="grow"></span>
-      <div class="check"></div>
     </div>
   `;
 }
 
-function modePanelHtml(exercise, set, item) {
-  if (exercise.mode === MODES.WEIGHTED) return '';
+// ---------- controls for the current set ----------
 
-  // SKILL_HOLD never reaches here — it's routed to the auto-cycling hold flow instead.
+function stepperHtml({ key, label, value, unit = '', inputmode = 'numeric' }) {
   return `
-    <div class="card" style="margin-top:6px">
-      <div class="eyebrow" style="margin-bottom:9px">Rung</div>
-      <div class="chips" id="s-rung-chips" style="margin-bottom:16px">
-        ${exercise.rungs.map((r) => `<span class="chip ${r === set.rung ? 'on' : ''}" data-rung="${escapeHtml(r)}">${escapeHtml(r)}</span>`).join('')}
+    <div class="stepper-row">
+      <span class="stepper-label">${label}${unit ? ` <span class="stepper-unit">${unit}</span>` : ''}</span>
+      <div class="stepper big">
+        <button type="button" id="s-${key}-minus" aria-label="Less ${label.toLowerCase()}">${icon('minus')}</button>
+        <input type="text" class="num" id="s-${key}" inputmode="${inputmode}" value="${value}" aria-label="${label}">
+        <button type="button" id="s-${key}-plus" aria-label="More ${label.toLowerCase()}">${icon('plus')}</button>
       </div>
-      <div class="eyebrow" style="margin-bottom:9px">Reps</div>
-      <div class="stepper">
-        <button type="button" id="s-reps-minus">−</button>
-        <span class="num" id="s-reps-display">${set.reps}</span>
-        <button type="button" id="s-reps-plus">+</button>
-      </div>
-      <input type="hidden" id="s-rung-value" value="${escapeHtml(set.rung || '')}">
-      <input type="hidden" id="s-reps-value" value="${set.reps}">
     </div>
   `;
 }
 
-function wireChipGroup(containerId, dataAttr, hiddenInputId, mirrorRowId) {
-  const container = document.getElementById(containerId);
-  if (!container) return;
-  container.querySelectorAll('.chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      container.querySelectorAll('.chip').forEach((c) => c.classList.remove('on'));
-      chip.classList.add('on');
-      const value = chip.getAttribute(dataAttr);
-      document.getElementById(hiddenInputId).value = value;
-      const rowEl = mirrorRowId && document.getElementById(mirrorRowId);
-      if (rowEl) rowEl.textContent = value;
+function rungChipsHtml(exercise, selected, id = 's-rung-chips') {
+  return `
+    <div class="eyebrow ctl-label">Rung</div>
+    <div class="chips" id="${id}">
+      ${exercise.rungs.map((r) => `<button type="button" class="chip ${r === selected ? 'on' : ''}" data-rung="${escapeHtml(r)}">${escapeHtml(r)}</button>`).join('')}
+    </div>
+  `;
+}
+
+function controlsHtml(exercise, set) {
+  if (exercise.mode === MODES.WEIGHTED) {
+    return `
+      <div class="card log-panel">
+        ${stepperHtml({ key: 'weight', label: 'Weight', unit: 'kg', value: formatKg(set.weight), inputmode: 'decimal' })}
+        ${stepperHtml({ key: 'reps', label: 'Reps', value: set.reps })}
+      </div>
+    `;
+  }
+  return `
+    <div class="card log-panel">
+      ${rungChipsHtml(exercise, set.rung)}
+      ${stepperHtml({ key: 'reps', label: 'Reps', value: set.reps })}
+    </div>
+  `;
+}
+
+function readNumber(id, fallback) {
+  const el = document.getElementById(id);
+  if (!el) return fallback;
+  const n = Number(String(el.value).replace(',', '.'));
+  return Number.isFinite(n) ? n : fallback;
+}
+
+// Wires a −/+ stepper around an editable number. Each change is written
+// straight to the set so nothing lives only on screen.
+function wireStepper(key, { step, min, onChange }) {
+  const input = document.getElementById(`s-${key}`);
+  const apply = (value, dir) => {
+    const v = Math.max(min, Math.round(value * 100) / 100);
+    input.value = formatKg(v);
+    if (dir) replayAnimation(input, dir > 0 ? 'tick-up' : 'tick-down');
+    onChange(v);
+  };
+  document.getElementById(`s-${key}-minus`).addEventListener('click', () => apply(readNumber(`s-${key}`, min) - step, -1));
+  document.getElementById(`s-${key}-plus`).addEventListener('click', () => apply(readNumber(`s-${key}`, min) + step, 1));
+  input.addEventListener('focus', () => input.select());
+  input.addEventListener('change', () => apply(readNumber(`s-${key}`, min), 0));
+}
+
+function mirror(id, text) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
+}
+
+function wireControls(exercise, set) {
+  if (exercise.mode === MODES.WEIGHTED) {
+    wireStepper('weight', {
+      step: exercise.increment || 2.5, min: 0,
+      onChange: (v) => { mirror('s-row-weight', formatKg(v)); updateSet(set.id, { weight: v }); }
+    });
+  } else {
+    const chips = document.getElementById('s-rung-chips');
+    chips.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-rung]');
+      if (!chip) return;
+      chips.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === chip));
+      mirror('s-row-rung', chip.dataset.rung);
+      updateSet(set.id, { rung: chip.dataset.rung });
+    });
+  }
+  wireStepper('reps', {
+    step: 1, min: 0,
+    onChange: (v) => { mirror('s-row-reps', v); updateSet(set.id, { reps: v }); }
+  });
+}
+
+// ---------- note ----------
+
+function noteButtonHtml(set) {
+  return set.comment
+    ? `<button type="button" class="note-chip" id="s-note">${icon('note')}<span>${escapeHtml(set.comment)}</span></button>`
+    : `<button type="button" class="btn-text note-add" id="s-note">${icon('note')}Add note</button>`;
+}
+
+function wireNoteButton(set) {
+  document.getElementById('s-note').addEventListener('click', () => {
+    const sheet = openSheet({
+      title: 'Note for this set',
+      bodyHtml: `
+        <div class="field"><textarea id="ns-text" rows="3" placeholder="e.g. felt easy, left shoulder tight">${escapeHtml(set.comment || '')}</textarea></div>
+        <button type="button" class="btn" id="ns-save">Save note</button>
+      `
+    });
+    const text = sheet.body.querySelector('#ns-text');
+    setTimeout(() => text.focus(), 320);
+    sheet.body.querySelector('#ns-save').addEventListener('click', async () => {
+      await updateSet(set.id, { comment: text.value.trim() });
+      await sheet.close();
+      renderCurrent();
     });
   });
 }
 
-function wireModePanel(exercise) {
-  if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
-    wireChipGroup('s-rung-chips', 'data-rung', 's-rung-value', 's-row-rung');
-    document.getElementById('s-reps-minus').addEventListener('click', () => stepReps(-1));
-    document.getElementById('s-reps-plus').addEventListener('click', () => stepReps(1));
+// ---------- edit a logged set (tap a done row) ----------
+
+async function openEditSetSheet(setId) {
+  const set = await db.sets.get(setId);
+  if (!set) return;
+  const exercise = await db.exercises.get(set.exerciseId);
+  let draft = { weight: set.weight, reps: set.reps, rung: set.rung, duration: set.duration, quality: set.quality || 'Clean' };
+
+  const field = (key, label, value, unit) => `
+    <div class="stepper-row">
+      <span class="stepper-label">${label}${unit ? ` <span class="stepper-unit">${unit}</span>` : ''}</span>
+      <div class="stepper big">
+        <button type="button" data-step="${key}" data-dir="-1" aria-label="Less">${icon('minus')}</button>
+        <input type="text" class="num" data-field="${key}" inputmode="${key === 'weight' ? 'decimal' : 'numeric'}" value="${value}" aria-label="${label}">
+        <button type="button" data-step="${key}" data-dir="1" aria-label="More">${icon('plus')}</button>
+      </div>
+    </div>`;
+
+  let fieldsHtml;
+  if (exercise.mode === MODES.WEIGHTED) {
+    fieldsHtml = field('weight', 'Weight', formatKg(draft.weight), 'kg') + field('reps', 'Reps', draft.reps);
+  } else if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
+    fieldsHtml = rungChipsHtml(exercise, draft.rung, 'es-rungs') + field('reps', 'Reps', draft.reps);
+  } else {
+    fieldsHtml = rungChipsHtml(exercise, draft.rung, 'es-rungs') + field('duration', 'Hold', draft.duration, 's') + `
+      <div class="eyebrow ctl-label">Quality</div>
+      <div class="chips" id="es-quality">${QUALITIES.map((q) => `<button type="button" class="chip ${q === draft.quality ? 'on' : ''}" data-quality="${q}">${q}</button>`).join('')}</div>`;
   }
+
+  const sheet = openSheet({
+    title: `Correct set · ${exercise.name}`,
+    bodyHtml: `
+      ${fieldsHtml}
+      <button type="button" class="btn" id="es-save">Save</button>
+      <button type="button" class="btn btn-soft" id="es-unlog">Mark as not done</button>
+    `
+  });
+  const steps = { weight: exercise.increment || 2.5, reps: 1, duration: 5 };
+  sheet.body.addEventListener('click', (e) => {
+    const stepBtn = e.target.closest('[data-step]');
+    if (stepBtn) {
+      const key = stepBtn.dataset.step;
+      const input = sheet.body.querySelector(`[data-field="${key}"]`);
+      const v = Math.max(0, (Number(input.value) || 0) + steps[key] * Number(stepBtn.dataset.dir));
+      input.value = formatKg(v);
+      replayAnimation(input, Number(stepBtn.dataset.dir) > 0 ? 'tick-up' : 'tick-down');
+      return;
+    }
+    const rungChip = e.target.closest('[data-rung]');
+    if (rungChip) {
+      draft.rung = rungChip.dataset.rung;
+      sheet.body.querySelectorAll('[data-rung]').forEach((c) => c.classList.toggle('on', c === rungChip));
+      return;
+    }
+    const qChip = e.target.closest('[data-quality]');
+    if (qChip) {
+      draft.quality = qChip.dataset.quality;
+      sheet.body.querySelectorAll('[data-quality]').forEach((c) => c.classList.toggle('on', c === qChip));
+    }
+  });
+  sheet.body.querySelector('#es-save').addEventListener('click', async () => {
+    const changes = {};
+    sheet.body.querySelectorAll('[data-field]').forEach((input) => {
+      const n = Number(String(input.value).replace(',', '.'));
+      if (Number.isFinite(n)) changes[input.dataset.field] = n;
+    });
+    if (exercise.mode !== MODES.WEIGHTED) changes.rung = draft.rung;
+    if (exercise.mode === MODES.SKILL_HOLD) changes.quality = draft.quality;
+    await updateSet(set.id, changes);
+    await sheet.close();
+    renderCurrent();
+  });
+  sheet.body.querySelector('#es-unlog').addEventListener('click', async () => {
+    await updateSet(set.id, { done: false });
+    await sheet.close();
+    renderCurrent();
+  });
 }
 
-function stepReps(delta) {
-  const hidden = document.getElementById('s-reps-value');
-  const next = Math.max(1, Number(hidden.value) + delta);
-  hidden.value = next;
-  document.getElementById('s-reps-display').textContent = next;
-  const rowEl = document.getElementById('s-row-reps');
-  if (rowEl) rowEl.textContent = next;
+// ========== Rest bar (pinned above Log; never moves other controls) ==========
+
+function formatClock(sec) {
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 }
 
-const DIAL_CIRCUMFERENCE = 414;
+function restBarMarkup(prefix, sec, entering) {
+  return `
+    <div class="restbar${entering ? ' enter' : ''}" id="${prefix}-rest" role="timer" aria-live="off">
+      <div class="restbar-row">
+        <div class="restbar-time"><span class="restbar-label">Rest</span><span class="restbar-num" id="${prefix}-rest-time">${formatClock(sec)}</span></div>
+        <button type="button" class="restbar-btn" id="${prefix}-rest-minus" aria-label="15 seconds less">−15</button>
+        <button type="button" class="restbar-btn" id="${prefix}-rest-plus" aria-label="15 seconds more">+15</button>
+        <button type="button" class="restbar-btn restbar-skip" id="${prefix}-rest-skip">Skip</button>
+      </div>
+      <div class="restbar-track"><div class="restbar-drain" id="${prefix}-rest-drain"></div></div>
+    </div>
+  `;
+}
+
+function restBarHtml() {
+  if (!restEndsAt || restEndsAt <= Date.now()) { restEndsAt = null; return ''; }
+  const html = restBarMarkup('s', Math.ceil((restEndsAt - Date.now()) / 1000), restEntering);
+  restEntering = false;
+  return html;
+}
+
+async function slideAway(el) {
+  if (!el) return;
+  el.classList.add('leave');
+  await wait(220);
+  el.remove();
+}
+
+// t: { getEndsAt, setEndsAt, getTotal, setTotal, onEnd, onSkip }
+function runRestBar(prefix, t) {
+  const el = document.getElementById(`${prefix}-rest`);
+  if (!el) return null;
+  const timeEl = document.getElementById(`${prefix}-rest-time`);
+  const drain = document.getElementById(`${prefix}-rest-drain`);
+  const remaining = () => Math.max(0, Math.ceil((t.getEndsAt() - Date.now()) / 1000));
+  const update = () => {
+    const rem = remaining();
+    timeEl.textContent = formatClock(rem);
+    drain.style.transform = `scaleX(${Math.max(0, Math.min(1, (t.getEndsAt() - Date.now()) / t.getTotal()))})`;
+    el.classList.toggle('urgent', rem > 0 && rem <= 3);
+  };
+  update();
+
+  document.getElementById(`${prefix}-rest-minus`).addEventListener('click', () => {
+    t.setEndsAt(Math.max(Date.now() + 1000, t.getEndsAt() - REST_STEP_MS));
+    t.setTotal(Math.max(REST_STEP_MS, t.getTotal() - REST_STEP_MS));
+    update();
+  });
+  document.getElementById(`${prefix}-rest-plus`).addEventListener('click', () => {
+    t.setEndsAt(t.getEndsAt() + REST_STEP_MS);
+    t.setTotal(t.getTotal() + REST_STEP_MS);
+    update();
+  });
+
+  let handle = null;
+  let lastTicked = null;
+  const finish = async (skipped) => {
+    clearInterval(handle);
+    if (!skipped && navigator.vibrate) navigator.vibrate([120, 60, 120]);
+    await slideAway(el);
+    (skipped ? t.onSkip : t.onEnd)();
+  };
+  document.getElementById(`${prefix}-rest-skip`).addEventListener('click', () => finish(true));
+
+  handle = setInterval(() => {
+    const rem = remaining();
+    if (rem > 0 && rem <= 3 && rem !== lastTicked) {
+      lastTicked = rem;
+      tickRestEnding();
+    }
+    if (rem <= 0) { finish(false); return; }
+    update();
+  }, 250);
+  return handle;
+}
+
+function wireMainRestBar() {
+  restInterval = runRestBar('s', {
+    getEndsAt: () => restEndsAt,
+    setEndsAt: (v) => { restEndsAt = v; },
+    getTotal: () => restTotalMs,
+    setTotal: (v) => { restTotalMs = v; restDurationMs = v; },
+    onEnd: () => { restEndsAt = null; restInterval = null; },
+    onSkip: () => { restEndsAt = null; restInterval = null; }
+  });
+}
+
+function startRest() {
+  restEndsAt = Date.now() + restDurationMs;
+  restTotalMs = restDurationMs;
+  restEntering = true;
+}
 
 // ========== Skill-hold auto-cycle (setup -> countdown -> holding -> resting -> repeat) ==========
 //
-// One confirmation up front (sets / hold time / rest time), then it runs
-// hands-free: a 5s lead-in, hold counts down to 0 and auto-logs, rest starts
-// immediately with quality chips available (not blocking), and the next
-// hold starts the instant rest ends — no taps required in between.
+// One confirmation up front (hold time / rest time), then it runs hands-free:
+// a 5s lead-in, the hold counts down and auto-logs, rest starts immediately
+// with quality chips available, and the next hold starts when rest ends.
 
-function endEarlyButtonHtml() {
-  return '<button class="btn-ghost btn btn-small" id="s-end-early" style="width:auto;margin-bottom:10px">‹ End workout early</button>';
+function holdFrame(bodyHtml, footHtml, showRest = false) {
+  section().innerHTML = frameHtml({ index: holdFlow ? holdFlow.chunkIndex : viewIndex, total: holdFlow ? holdFlow.total : 0, bodyHtml, footHtml, showRest });
+  wireFrame();
 }
 
-function wireEndEarly(onExit) {
-  document.getElementById('s-end-early').addEventListener('click', () => {
-    if (confirm("End this workout now? Everything you've logged so far is saved — you can resume this session later from Today.")) {
-      leaveSessionScreen();
-      onExit();
-    }
-  });
+function holdTitleHtml() {
+  return `
+    <h1 class="sess-title">${titleHtml(holdFlow.exerciseName)}</h1>
+    <div class="sess-target">Set ${holdFlow.setNumbers[holdFlow.setIndex]} of ${holdFlow.chunkSize}</div>
+  `;
 }
 
-function renderHoldFlow(chunk, totalExercises, activeIndex, currentSet, exercise, targetItem, workoutId, sessionId, onExit) {
+async function renderHoldFlow(chunk, chunks, index, currentSet, exercise, item, workoutId) {
   stopIntervalHandles();
-  if (!holdFlow || holdFlow.exerciseId !== exercise.id) {
+  if (!holdFlow || holdFlow.exerciseId !== exercise.id || holdFlow.chunkIndex !== index) {
     holdFlow = null;
-    renderHoldSetup(chunk, totalExercises, activeIndex, currentSet, exercise, targetItem, workoutId, sessionId, onExit);
+    await renderHoldSetup(chunk, chunks, index, currentSet, exercise, item, workoutId);
     return;
   }
-  if (holdFlow.phase === 'countdown') renderHoldCountdown(sessionId, onExit);
-  else if (holdFlow.phase === 'holding') renderHoldHolding(sessionId, onExit);
-  else renderHoldRestPhase(sessionId, onExit);
+  if (holdFlow.phase === 'countdown') renderHoldCountdown();
+  else if (holdFlow.phase === 'holding') renderHoldHolding();
+  else renderHoldRestPhase();
 }
 
-function renderHoldSetup(chunk, totalExercises, activeIndex, currentSet, exercise, targetItem, workoutId, sessionId, onExit) {
+function holdStepperHtml(key, label, value) {
+  return `
+    <div class="stepper-row">
+      <span class="stepper-label">${label}</span>
+      <div class="stepper big">
+        <button type="button" id="hf-${key}-minus" aria-label="Less">${icon('minus')}</button>
+        <span class="num" id="hf-${key}-display">${value}s</span>
+        <button type="button" id="hf-${key}-plus" aria-label="More">${icon('plus')}</button>
+      </div>
+    </div>
+  `;
+}
+
+async function renderHoldSetup(chunk, chunks, index, currentSet, exercise, item, workoutId) {
   if (!holdSetupDraft || holdSetupDraft.exerciseId !== exercise.id) {
+    const planned = item.exerciseId === exercise.id;
     holdSetupDraft = {
       exerciseId: exercise.id,
-      holdSeconds: targetItem.targetDuration,
+      holdSeconds: currentSet.duration || (planned ? item.targetDuration : 20) || 20,
       restSeconds: Math.round(restDurationMs / 1000)
     };
   }
-  const remainingCount = chunk.filter((s) => !s.done && !s.skipped).length;
+  const exerciseCache = { [exercise.id]: exercise };
+  const rows = [];
+  for (let i = 0; i < chunk.length; i++) {
+    const s = chunk[i];
+    if (!exerciseCache[s.exerciseId]) exerciseCache[s.exerciseId] = await db.exercises.get(s.exerciseId);
+    const other = s.exerciseId !== exercise.id ? exerciseCache[s.exerciseId].name : null;
+    rows.push(setRowHtml(s, s.id === currentSet.id, exerciseCache[s.exerciseId], i + 1, other));
+  }
+  justLoggedSetId = null;
 
-  section().innerHTML = `
-    ${endEarlyButtonHtml()}
-    <div class="ex-head"><span class="n">${escapeHtml(exercise.name)}</span><span class="c">Exercise ${activeIndex + 1}/${totalExercises}</span></div>
-    <div class="h-sub">${targetSublineText(targetItem, exercise)}</div>
-    <div class="card" style="margin-top:14px">
-      <div class="eyebrow" style="margin-bottom:9px">Sets remaining</div>
-      <div style="font-family:'Fraunces',serif;font-size:26px;font-weight:600;color:var(--forest-deep);margin-bottom:16px">${remainingCount}</div>
-      <div class="eyebrow" style="margin-bottom:9px">Hold time</div>
-      <div class="stepper" style="margin-bottom:16px">
-        <button type="button" id="hf-hold-minus">−</button>
-        <span class="num" id="hf-hold-display">${holdSetupDraft.holdSeconds}s</span>
-        <button type="button" id="hf-hold-plus">+</button>
-      </div>
-      <div class="eyebrow" style="margin-bottom:9px">Rest between sets</div>
-      <div class="stepper">
-        <button type="button" id="hf-rest-minus">−</button>
-        <span class="num" id="hf-rest-display">${holdSetupDraft.restSeconds}s</span>
-        <button type="button" id="hf-rest-plus">+</button>
-      </div>
-      <div style="margin-top:16px">${soundToggleHtml('hf-sound-toggle')}</div>
+  const bodyHtml = `
+    ${await headerInfoHtml(exercise, item, chunks, index)}
+    <div class="set-list">${rows.join('')}</div>
+    <div class="card log-panel">
+      ${exercise.rungs.length > 1 ? rungChipsHtml(exercise, currentSet.rung, 'hf-rungs') : ''}
+      ${holdStepperHtml('hold', 'Hold time', holdSetupDraft.holdSeconds)}
+      ${holdStepperHtml('rest', 'Rest between', holdSetupDraft.restSeconds)}
+      <div class="log-panel-sound">${soundToggleHtml('hf-sound-toggle')}</div>
     </div>
-    <button class="btn" id="hf-start" style="margin-top:14px">Start</button>
-    <button class="btn btn-soft" id="hf-swap" style="margin-top:8px">Swap exercise</button>
+    <div class="sess-secondary">
+      <button type="button" class="btn-text" id="hf-skip">Skip set</button>
+      <button type="button" class="btn-text" id="hf-swap">Swap exercise</button>
+    </div>
   `;
-
-  wireEndEarly(onExit);
+  section().innerHTML = frameHtml({ index, total: chunks.length, bodyHtml, footHtml: `<button type="button" class="btn btn-log" id="hf-start">Start holds</button>` });
+  wireFrame();
   wireSoundToggle('hf-sound-toggle');
-  document.getElementById('hf-hold-minus').addEventListener('click', () => {
-    holdSetupDraft.holdSeconds = Math.max(5, holdSetupDraft.holdSeconds - 5);
-    document.getElementById('hf-hold-display').textContent = `${holdSetupDraft.holdSeconds}s`;
-  });
-  document.getElementById('hf-hold-plus').addEventListener('click', () => {
-    holdSetupDraft.holdSeconds += 5;
-    document.getElementById('hf-hold-display').textContent = `${holdSetupDraft.holdSeconds}s`;
-  });
-  document.getElementById('hf-rest-minus').addEventListener('click', () => {
-    holdSetupDraft.restSeconds = Math.max(15, holdSetupDraft.restSeconds - 15);
-    document.getElementById('hf-rest-display').textContent = `${holdSetupDraft.restSeconds}s`;
-  });
-  document.getElementById('hf-rest-plus').addEventListener('click', () => {
-    holdSetupDraft.restSeconds += 15;
-    document.getElementById('hf-rest-display').textContent = `${holdSetupDraft.restSeconds}s`;
-  });
-  document.getElementById('hf-swap').addEventListener('click', () => renderSwap(sessionId, activeIndex, onExit));
+  section().querySelectorAll('[data-unskip]').forEach((row) => row.addEventListener('click', () => handleUnskip(row.dataset.unskip)));
+  section().querySelectorAll('[data-edit-set]').forEach((row) => row.addEventListener('click', () => openEditSetSheet(row.dataset.editSet)));
+
+  let rung = currentSet.rung;
+  const rungChips = document.getElementById('hf-rungs');
+  if (rungChips) {
+    rungChips.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-rung]');
+      if (!chip) return;
+      rung = chip.dataset.rung;
+      rungChips.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === chip));
+      updateSet(currentSet.id, { rung });
+    });
+  }
+  const bump = (key, delta, min) => {
+    holdSetupDraft[key] = Math.max(min, holdSetupDraft[key] + delta);
+    const el = document.getElementById(`hf-${key === 'holdSeconds' ? 'hold' : 'rest'}-display`);
+    el.textContent = `${holdSetupDraft[key]}s`;
+    replayAnimation(el, delta > 0 ? 'tick-up' : 'tick-down');
+  };
+  document.getElementById('hf-hold-minus').addEventListener('click', () => bump('holdSeconds', -5, 5));
+  document.getElementById('hf-hold-plus').addEventListener('click', () => bump('holdSeconds', 5, 5));
+  document.getElementById('hf-rest-minus').addEventListener('click', () => bump('restSeconds', -15, 15));
+  document.getElementById('hf-rest-plus').addEventListener('click', () => bump('restSeconds', 15, 15));
+  document.getElementById('hf-swap').addEventListener('click', () => openSwapSheet(index));
+  document.getElementById('hf-skip').addEventListener('click', () => handleSkipSet(currentSet));
   document.getElementById('hf-start').addEventListener('click', () => {
     primeSound();
-    const setIds = chunk.filter((s) => !s.skipped).map((s) => s.id);
-    const startIndex = setIds.indexOf(currentSet.id);
-    restDurationMs = holdSetupDraft.restSeconds * 1000; // keep the shared default in step with what was just confirmed
+    const open = chunk.filter(isUnresolved);
+    restDurationMs = holdSetupDraft.restSeconds * 1000;
+    restEndsAt = null;
     holdFlow = {
       exerciseId: exercise.id,
       exerciseName: exercise.name,
-      exerciseIndexLabel: `${activeIndex + 1}/${totalExercises}`,
-      setIds,
-      rung: currentSet.rung,
+      chunkIndex: index,
+      total: chunks.length,
+      chunkSize: chunk.length,
+      setIds: open.map((s) => s.id),
+      setNumbers: open.map((s) => chunk.indexOf(s) + 1),
+      rung,
       holdSeconds: holdSetupDraft.holdSeconds,
       restSeconds: holdSetupDraft.restSeconds,
       phase: 'countdown',
-      setIndex: startIndex,
+      setIndex: 0,
       countdownValue: 5,
       workoutId
     };
     holdSetupDraft = null;
-    renderHoldCountdown(sessionId, onExit);
+    renderHoldCountdown();
   });
 }
 
-function renderHoldCountdown(sessionId, onExit) {
+function renderHoldCountdown() {
   stopIntervalHandles();
-  section().innerHTML = `
-    ${endEarlyButtonHtml()}
-    <div class="ex-head"><span class="n">${escapeHtml(holdFlow.exerciseName)}</span><span class="c">Exercise ${holdFlow.exerciseIndexLabel}</span></div>
-    <div class="h-sub">Set ${holdFlow.setIndex + 1} of ${holdFlow.setIds.length}</div>
-    <div style="text-align:center;margin-top:56px">
-      <div style="font-family:'Fraunces',serif;font-size:96px;font-weight:700;color:var(--forest-deep)" id="hf-countdown-num">${holdFlow.countdownValue}</div>
-      <div class="sm" style="color:var(--ink-sub);margin-top:6px">get ready…</div>
+  holdFrame(`
+    ${holdTitleHtml()}
+    <div class="hold-countdown">
+      <div class="hold-countdown-num" id="hf-countdown-num">${holdFlow.countdownValue}</div>
+      <div class="hold-caption">get ready…</div>
     </div>
-  `;
-  wireEndEarly(onExit);
+  `, `<button type="button" class="btn btn-soft btn-log" id="hf-skip-set">Skip this set</button>`);
+  document.getElementById('hf-skip-set').addEventListener('click', skipCurrentHoldSet);
 
   holdFlowInterval = setInterval(() => {
     holdFlow.countdownValue -= 1;
@@ -471,39 +900,49 @@ function renderHoldCountdown(sessionId, onExit) {
       holdFlowInterval = null;
       holdFlow.phase = 'holding';
       holdFlow.phaseEndsAt = Date.now() + holdFlow.holdSeconds * 1000;
-      renderHoldHolding(sessionId, onExit);
+      renderHoldHolding();
       return;
     }
     const el = document.getElementById('hf-countdown-num');
-    if (el) el.textContent = holdFlow.countdownValue;
+    if (el) { el.textContent = holdFlow.countdownValue; replayAnimation(el, 'tick-down'); }
   }, 1000);
 }
 
-function renderHoldHolding(sessionId, onExit) {
+async function skipCurrentHoldSet() {
+  stopIntervalHandles();
+  await updateSet(holdFlow.setIds[holdFlow.setIndex], { skipped: true });
+  if (holdFlow.setIndex + 1 < holdFlow.setIds.length) {
+    holdFlow.setIndex += 1;
+    holdFlow.phase = 'countdown';
+    holdFlow.countdownValue = 5;
+    renderHoldCountdown();
+  } else {
+    holdFlow = null;
+    await advanceIfChunkResolved();
+    await renderCurrent();
+  }
+}
+
+function renderHoldHolding() {
   stopIntervalHandles();
   const remaining = Math.max(0, Math.ceil((holdFlow.phaseEndsAt - Date.now()) / 1000));
-  section().innerHTML = `
-    ${endEarlyButtonHtml()}
-    <div class="ex-head"><span class="n">${escapeHtml(holdFlow.exerciseName)}</span><span class="c">Exercise ${holdFlow.exerciseIndexLabel}</span></div>
-    <div class="h-sub">Set ${holdFlow.setIndex + 1} of ${holdFlow.setIds.length} · Hold</div>
-    <div class="dial" style="margin:24px auto">
-      <svg width="150" height="150" viewBox="0 0 150 150">
-        <circle cx="75" cy="75" r="66" stroke="#DDD8C7" stroke-width="7" fill="none"/>
-        <circle id="hf-ring" cx="75" cy="75" r="66" stroke="#2E4034" stroke-width="7" fill="none" stroke-dasharray="${DIAL_CIRCUMFERENCE}" stroke-dashoffset="${DIAL_CIRCUMFERENCE}" stroke-linecap="round"/>
+  holdFrame(`
+    ${holdTitleHtml()}
+    <div class="dial">
+      <svg width="190" height="190" viewBox="0 0 150 150">
+        <circle cx="75" cy="75" r="66" class="dial-track" stroke-width="7" fill="none"/>
+        <circle id="hf-ring" cx="75" cy="75" r="66" class="dial-arc" stroke-width="7" fill="none" stroke-dasharray="${DIAL_CIRCUMFERENCE}" stroke-dashoffset="${DIAL_CIRCUMFERENCE}" stroke-linecap="round"/>
       </svg>
-      <div class="t"><span class="big" id="hf-hold-num">${remaining}s</span><span class="sm">holding…</span></div>
+      <div class="t"><span class="big" id="hf-hold-num">${remaining}s</span><span class="sm">${escapeHtml(holdFlow.rung || '')} · holding</span></div>
     </div>
-    <button class="btn btn-soft" id="hf-stop-early">Stop early</button>
-  `;
-  wireEndEarly(onExit);
+  `, `<button type="button" class="btn btn-ghost btn-clay btn-log" id="hf-stop-early">Stop hold</button>`);
   document.getElementById('hf-stop-early').addEventListener('click', () => {
     stopIntervalHandles();
     const rem = Math.max(0, Math.ceil((holdFlow.phaseEndsAt - Date.now()) / 1000));
-    const elapsed = Math.max(1, holdFlow.holdSeconds - rem);
-    completeHold(sessionId, onExit, elapsed);
+    completeHold(Math.max(1, holdFlow.holdSeconds - rem));
   });
 
-  let lastTickedSecond = null;
+  let lastTicked = null;
   holdFlowInterval = setInterval(() => {
     const rem = Math.max(0, Math.ceil((holdFlow.phaseEndsAt - Date.now()) / 1000));
     const numEl = document.getElementById('hf-hold-num');
@@ -513,30 +952,28 @@ function renderHoldHolding(sessionId, onExit) {
       const progress = Math.min(1, (holdFlow.holdSeconds - rem) / holdFlow.holdSeconds);
       ring.style.strokeDashoffset = DIAL_CIRCUMFERENCE * (1 - progress);
     }
-    if (rem > 0 && rem <= 3 && rem !== lastTickedSecond) {
-      lastTickedSecond = rem;
+    if (rem > 0 && rem <= 3 && rem !== lastTicked) {
+      lastTicked = rem;
       tickHoldEnding();
     }
     if (rem <= 0) {
       clearInterval(holdFlowInterval);
       holdFlowInterval = null;
-      completeHold(sessionId, onExit, holdFlow.holdSeconds);
+      completeHold(holdFlow.holdSeconds);
     }
   }, 200);
 }
 
-// Writes the set the instant a hold ends (target or "Stop early"), then
+// Writes the set the instant a hold ends (target or "Stop hold"), then
 // moves straight into resting — no manual "Log set" tap in this flow.
-async function completeHold(sessionId, onExit, actualSeconds) {
+async function completeHold(actualSeconds) {
   const setId = holdFlow.setIds[holdFlow.setIndex];
-  const exerciseId = holdFlow.exerciseId;
-  const workoutId = holdFlow.workoutId;
-  const rung = holdFlow.rung;
+  const { exerciseId, workoutId, rung } = holdFlow;
   try {
     let preState = { state: 'holding' };
     try { preState = await getProgressionState(exerciseId, workoutId); } catch (err) { console.error('Progression check failed:', err); }
 
-    await updateSet(setId, { done: true, duration: actualSeconds, rung, quality: 'Clean', comment: '' });
+    await updateSet(setId, { done: true, duration: actualSeconds, rung, quality: 'Clean' });
 
     let postState = { state: 'holding' };
     try { postState = await getProgressionState(exerciseId, workoutId); } catch (err) { console.error('Progression check failed:', err); }
@@ -544,7 +981,8 @@ async function completeHold(sessionId, onExit, actualSeconds) {
     if (preState.state !== 'ready' && postState.state === 'ready') {
       const exercise = await db.exercises.get(exerciseId);
       holdFlow = null;
-      renderLevelUp(sessionId, exercise, workoutId, postState, onExit);
+      await advanceIfChunkResolved();
+      renderLevelUp(exercise, workoutId, postState);
       return;
     }
 
@@ -552,362 +990,358 @@ async function completeHold(sessionId, onExit, actualSeconds) {
     holdFlow.lastLoggedSetId = setId;
     holdFlow.lastLoggedDuration = actualSeconds;
     holdFlow.lastLoggedQuality = 'Clean';
-    holdFlow.phaseEndsAt = Date.now() + holdFlow.restSeconds * 1000;
-    renderHoldRestPhase(sessionId, onExit);
+    holdFlow.restTotalMs = holdFlow.restSeconds * 1000;
+    holdFlow.phaseEndsAt = Date.now() + holdFlow.restTotalMs;
+    holdFlow.restEntering = true;
+    renderHoldRestPhase();
   } catch (err) {
     console.error('Failed to log that hold:', err);
     alert(`Couldn't log that hold — ${err.message}. Please tell Claude this exact message.`);
   }
 }
 
-function renderHoldRestPhase(sessionId, onExit) {
+function renderHoldRestPhase() {
   stopIntervalHandles();
-  const remaining = Math.max(0, Math.round((holdFlow.phaseEndsAt - Date.now()) / 1000));
-  const mm = Math.floor(remaining / 60);
-  const ss = String(remaining % 60).padStart(2, '0');
   const isLast = holdFlow.setIndex + 1 >= holdFlow.setIds.length;
-
-  section().innerHTML = `
-    ${endEarlyButtonHtml()}
-    <div class="ex-head"><span class="n">${escapeHtml(holdFlow.exerciseName)}</span><span class="c">Exercise ${holdFlow.exerciseIndexLabel}</span></div>
-    <div class="h-sub">Set ${holdFlow.setIndex + 1} of ${holdFlow.setIds.length} logged · ${holdFlow.lastLoggedDuration}s</div>
-    <div class="rest" style="position:static;margin-top:14px">
-      <div class="rest-top">
-        <span class="rest-label">Rest</span>
-        <button type="button" id="hf-rest-skip">Skip ›</button>
-      </div>
-      <div class="rest-main">
-        <button type="button" class="rest-step" id="hf-rest-minus" title="15s less">−</button>
-        <span class="rest-time" id="hf-rest-time">${mm}:${ss}</span>
-        <button type="button" class="rest-step" id="hf-rest-plus" title="15s more">+</button>
-      </div>
-    </div>
-    <div class="card" style="margin-top:14px">
-      <div class="eyebrow" style="margin-bottom:9px">How did that hold feel?</div>
+  const remaining = Math.max(0, Math.ceil((holdFlow.phaseEndsAt - Date.now()) / 1000));
+  holdFrame(`
+    <h1 class="sess-title">${titleHtml(holdFlow.exerciseName)}</h1>
+    <div class="sess-target">Set ${holdFlow.setNumbers[holdFlow.setIndex]} of ${holdFlow.chunkSize} logged · ${holdFlow.lastLoggedDuration}s</div>
+    <div class="card log-panel">
+      <div class="eyebrow ctl-label">How did that hold feel?</div>
       <div class="chips" id="hf-quality-chips">
-        ${['Clean', 'Wobbly', 'Wall touch'].map((q) => `<span class="chip ${q === holdFlow.lastLoggedQuality ? 'on' : ''}" data-quality="${q}">${q}</span>`).join('')}
+        ${QUALITIES.map((q) => `<button type="button" class="chip ${q === holdFlow.lastLoggedQuality ? 'on' : ''}" data-quality="${q}">${q}</button>`).join('')}
       </div>
     </div>
-    ${isLast ? '' : `<div class="h-sub" style="margin-top:14px;opacity:.65">Next: Set ${holdFlow.setIndex + 2} of ${holdFlow.setIds.length}</div>`}
-  `;
+    <div class="sess-upnext">${isLast ? 'Last set of this exercise' : `Next · set ${holdFlow.setNumbers[holdFlow.setIndex + 1]} of ${holdFlow.chunkSize} starts when rest ends`}</div>
+  `, restBarMarkup('hf', remaining, holdFlow.restEntering));
+  holdFlow.restEntering = false;
 
-  wireEndEarly(onExit);
-  document.querySelectorAll('#hf-quality-chips .chip').forEach((chip) => {
-    chip.addEventListener('click', async () => {
-      document.querySelectorAll('#hf-quality-chips .chip').forEach((c) => c.classList.remove('on'));
-      chip.classList.add('on');
-      const quality = chip.getAttribute('data-quality');
-      holdFlow.lastLoggedQuality = quality;
-      try { await updateSet(holdFlow.lastLoggedSetId, { quality }); } catch (err) { console.error('Failed to update quality:', err); }
-    });
+  document.getElementById('hf-quality-chips').addEventListener('click', async (e) => {
+    const chip = e.target.closest('[data-quality]');
+    if (!chip) return;
+    document.querySelectorAll('#hf-quality-chips .chip').forEach((c) => c.classList.toggle('on', c === chip));
+    holdFlow.lastLoggedQuality = chip.dataset.quality;
+    try { await updateSet(holdFlow.lastLoggedSetId, { quality: chip.dataset.quality }); } catch (err) { console.error('Failed to update quality:', err); }
   });
 
-  const updateDisplay = () => {
-    const rem = Math.max(0, Math.round((holdFlow.phaseEndsAt - Date.now()) / 1000));
-    const m = Math.floor(rem / 60);
-    const s = String(rem % 60).padStart(2, '0');
-    const el = document.getElementById('hf-rest-time');
-    if (el) el.textContent = `${m}:${s}`;
-  };
-
-  document.getElementById('hf-rest-skip').addEventListener('click', () => advanceAfterRest(sessionId, onExit));
-  document.getElementById('hf-rest-minus').addEventListener('click', () => {
-    holdFlow.phaseEndsAt = Math.max(Date.now(), holdFlow.phaseEndsAt - REST_STEP_MS);
-    holdFlow.restSeconds = Math.max(15, holdFlow.restSeconds - 15);
-    updateDisplay();
+  holdFlowInterval = runRestBar('hf', {
+    getEndsAt: () => holdFlow.phaseEndsAt,
+    setEndsAt: (v) => { holdFlow.phaseEndsAt = v; },
+    getTotal: () => holdFlow.restTotalMs,
+    setTotal: (v) => { holdFlow.restTotalMs = v; holdFlow.restSeconds = Math.round(v / 1000); },
+    onEnd: advanceAfterHoldRest,
+    onSkip: advanceAfterHoldRest
   });
-  document.getElementById('hf-rest-plus').addEventListener('click', () => {
-    holdFlow.phaseEndsAt += REST_STEP_MS;
-    holdFlow.restSeconds += 15;
-    updateDisplay();
-  });
-
-  let lastTickedSecond = null;
-  holdFlowInterval = setInterval(() => {
-    const rem = Math.max(0, Math.round((holdFlow.phaseEndsAt - Date.now()) / 1000));
-    if (rem > 0 && rem <= 3 && rem !== lastTickedSecond) {
-      lastTickedSecond = rem;
-      tickRestEnding();
-    }
-    if (rem <= 0) {
-      clearInterval(holdFlowInterval);
-      holdFlowInterval = null;
-      advanceAfterRest(sessionId, onExit);
-      return;
-    }
-    updateDisplay();
-  }, 1000);
 }
 
-async function advanceAfterRest(sessionId, onExit) {
+async function advanceAfterHoldRest() {
   stopIntervalHandles();
+  if (!holdFlow) return;
   if (holdFlow.setIndex + 1 < holdFlow.setIds.length) {
     holdFlow.setIndex += 1;
     holdFlow.phase = 'holding';
     holdFlow.phaseEndsAt = Date.now() + holdFlow.holdSeconds * 1000;
-    renderHoldHolding(sessionId, onExit);
+    renderHoldHolding();
   } else {
     holdFlow = null;
-    await renderCurrent(sessionId, onExit);
+    await advanceIfChunkResolved();
+    await renderCurrent();
   }
-}
-
-function restPillHtml() {
-  if (!restEndsAt) return '';
-  const remaining = Math.max(0, Math.round((restEndsAt - Date.now()) / 1000));
-  if (remaining <= 0) { restEndsAt = null; return ''; }
-  const mm = Math.floor(remaining / 60);
-  const ss = String(remaining % 60).padStart(2, '0');
-  return `
-    <div class="rest" id="s-rest-pill">
-      <div class="rest-top">
-        <span class="rest-label">Rest</span>
-        <button type="button" id="s-rest-skip">Skip ›</button>
-      </div>
-      <div class="rest-main">
-        <button type="button" class="rest-step" id="s-rest-minus" title="15s less">−</button>
-        <span class="rest-time" id="s-rest-time">${mm}:${ss}</span>
-        <button type="button" class="rest-step" id="s-rest-plus" title="15s more">+</button>
-      </div>
-    </div>
-  `;
-}
-
-function wireRestPill(sessionId, onExit) {
-  const pill = document.getElementById('s-rest-pill');
-  if (!pill) return;
-
-  const updateDisplay = () => {
-    const remaining = Math.max(0, Math.round((restEndsAt - Date.now()) / 1000));
-    const mm = Math.floor(remaining / 60);
-    const ss = String(remaining % 60).padStart(2, '0');
-    const el = document.getElementById('s-rest-time');
-    if (el) el.textContent = `${mm}:${ss}`;
-  };
-
-  document.getElementById('s-rest-skip').addEventListener('click', () => {
-    restEndsAt = null;
-    stopIntervalHandles();
-    renderCurrent(sessionId, onExit);
-  });
-  document.getElementById('s-rest-minus').addEventListener('click', () => {
-    restEndsAt = Math.max(Date.now(), restEndsAt - REST_STEP_MS);
-    restDurationMs = Math.max(REST_STEP_MS, restDurationMs - REST_STEP_MS);
-    updateDisplay();
-  });
-  document.getElementById('s-rest-plus').addEventListener('click', () => {
-    restEndsAt += REST_STEP_MS;
-    restDurationMs += REST_STEP_MS;
-    updateDisplay();
-  });
-
-  let lastTickedSecond = null;
-  restInterval = setInterval(() => {
-    if (!restEndsAt) return;
-    const remaining = Math.max(0, Math.round((restEndsAt - Date.now()) / 1000));
-    if (remaining > 0 && remaining <= 3 && remaining !== lastTickedSecond) {
-      lastTickedSecond = remaining;
-      tickRestEnding();
-    }
-    if (remaining <= 0) {
-      restEndsAt = null;
-      clearInterval(restInterval);
-      renderCurrent(sessionId, onExit);
-      return;
-    }
-    updateDisplay();
-  }, 1000);
 }
 
 // ========== Actions ==========
 
-async function handleLogSet(sessionId, set, exercise, workoutId, onExit) {
+// After the shown exercise has no sets left, move on to the next unfinished one.
+async function advanceIfChunkResolved() {
+  const { chunks } = await loadState();
+  if (!chunks || chunks[viewIndex]?.some(isUnresolved)) return false;
+  const next = nextOpenChunk(chunks, viewIndex);
+  if (next === -1) return false;
+  await slideOut('fwd');
+  viewIndex = next;
+  slideDir = 'fwd';
+  return true;
+}
+
+async function handleLogSet(set, exercise, workoutId) {
   try {
     primeSound();
-    const comment = document.getElementById('s-note').value.trim();
-    let fields = {};
-    if (exercise.mode === MODES.WEIGHTED) {
-      fields = {
-        weight: Number(document.getElementById('s-weight').value) || 0,
-        reps: Number(document.getElementById('s-reps').value) || 0
-      };
-    } else {
-      fields = {
-        rung: document.getElementById('s-rung-value').value,
-        reps: Number(document.getElementById('s-reps-value').value) || 0
-      };
-    }
+    const fields = { reps: readNumber('s-reps', set.reps) };
+    if (exercise.mode === MODES.WEIGHTED) fields.weight = readNumber('s-weight', set.weight);
+    else fields.rung = section().querySelector('#s-rung-chips .chip.on')?.dataset.rung ?? set.rung;
 
     // Check the progression state before and after this write — if it just
     // crossed into "ready," this is the exact moment to celebrate (fires once).
-    // Wrapped defensively: a problem here must never block the actual set
-    // from being logged, since that's the one thing this screen can't fail at.
+    // Wrapped defensively: a problem here must never block the set from being logged.
     let preState = { state: 'holding' };
     try { preState = await getProgressionState(exercise.id, workoutId); } catch (err) { console.error('Progression check failed:', err); }
 
-    await updateSet(set.id, { done: true, comment, ...fields });
-    resetStopwatchState();
-    restEndsAt = Date.now() + restDurationMs;
+    await updateSet(set.id, { done: true, ...fields });
+    justLoggedSetId = set.id;
+    startRest();
 
     let postState = { state: 'holding' };
     try { postState = await getProgressionState(exercise.id, workoutId); } catch (err) { console.error('Progression check failed:', err); }
 
+    const { chunks } = await loadState();
+    const chunkDone = !chunks[viewIndex].some(isUnresolved);
+    if (chunkDone) {
+      // Let the check pop land on this exercise before sliding to the next.
+      await renderCurrent();
+      await wait(380);
+      await advanceIfChunkResolved();
+    }
+
     if (preState.state !== 'ready' && postState.state === 'ready') {
-      renderLevelUp(sessionId, exercise, workoutId, postState, onExit);
+      renderLevelUp(exercise, workoutId, postState);
       return;
     }
-    await renderCurrent(sessionId, onExit);
+    await renderCurrent();
   } catch (err) {
     console.error('Failed to log set:', err);
     alert(`Couldn't log that set — ${err.message}. Please tell Claude this exact message.`);
   }
 }
 
-function renderLevelUp(sessionId, exercise, workoutId, state, onExit) {
-  stopIntervalHandles();
-  const { suggestion } = state;
-  const isWeight = suggestion.kind === 'weight';
-  const headline = isWeight ? 'Time to add<br>weight' : "You've earned<br>the next rung";
-  const fromLabel = isWeight ? `${suggestion.from} kg` : escapeHtml(suggestion.from);
-  const toLabel = suggestion.to == null ? null : (isWeight ? `${suggestion.to} kg` : escapeHtml(suggestion.to));
-
-  section().innerHTML = `
-    <div class="takeover">
-      <div class="ring"><svg viewBox="0 0 24 24"><path d="M12 3v13M6 9l6-6 6 6M5 21h14"/></svg></div>
-      <div class="eyebrow">Ready to progress</div>
-      <h2>${headline}</h2>
-      <p>${escapeHtml(state.justification)}</p>
-      ${toLabel ? `<div class="rung-move"><span class="fr">${fromLabel}</span><span>→</span><span class="to">${toLabel}</span></div>` : `<div class="rung-move"><span class="fr">${fromLabel}</span></div>`}
-      ${toLabel ? `<button class="btn" id="lu-apply">${isWeight ? `Bump to ${toLabel}` : `Move up to ${toLabel}`}</button>` : ''}
-      <div class="later" id="lu-later">${toLabel ? `Stay at ${fromLabel} for now` : 'Continue'}</div>
-    </div>
-  `;
-
-  const applyBtn = document.getElementById('lu-apply');
-  if (applyBtn) {
-    applyBtn.addEventListener('click', async () => {
-      await applyProgression(exercise.id, workoutId, suggestion);
-      renderCurrent(sessionId, onExit);
-    });
-  }
-  document.getElementById('lu-later').addEventListener('click', () => renderCurrent(sessionId, onExit));
-}
-
-async function handleSkipSet(sessionId, set, onExit) {
+async function handleSkipSet(set) {
   try {
     await updateSet(set.id, { skipped: true });
-    resetStopwatchState();
-    await renderCurrent(sessionId, onExit);
+    await advanceIfChunkResolved();
+    await renderCurrent();
   } catch (err) {
     console.error('Failed to skip set:', err);
     alert(`Couldn't skip that set — ${err.message}. Please tell Claude this exact message.`);
   }
 }
 
-async function handleUnskip(sessionId, setId, onExit) {
+async function handleUnskip(setId) {
   await updateSet(setId, { skipped: false });
-  await renderCurrent(sessionId, onExit);
+  await renderCurrent();
 }
 
-async function renderSwap(sessionId, activeIndex, onExit) {
-  stopIntervalHandles();
+// ========== Swap sheet ==========
+
+async function openSwapSheet(index) {
   const all = await db.exercises.orderBy('name').toArray();
-  const filtered = all.filter((ex) => ex.name.toLowerCase().includes(swapSearch.toLowerCase()));
-
-  section().innerHTML = `
-    <div class="ex-head"><span class="n">Swap for…</span></div>
-    <div class="h-sub">Replaces the not-yet-logged sets this session only. Your template stays put.</div>
-    <div class="field"><input type="text" id="sw-search" placeholder="Search exercises" value="${escapeHtml(swapSearch)}"></div>
-    ${filtered.length === 0
+  const sheet = openSheet({
+    title: 'Swap for…',
+    bodyHtml: `
+      <p class="sheet-note">Replaces the not-yet-logged sets this session only. Your program stays as it is.</p>
+      <div class="field"><input type="text" id="sw-search" placeholder="Search exercises" autocomplete="off"></div>
+      <div class="sheet-list" id="sw-list"></div>
+    `
+  });
+  const list = sheet.body.querySelector('#sw-list');
+  const renderList = (q) => {
+    const filtered = all.filter((ex) => ex.name.toLowerCase().includes(q.toLowerCase()));
+    list.innerHTML = filtered.length === 0
       ? '<div class="empty-state">No matches.</div>'
-      : `<div class="card" style="padding:6px 16px">${filtered.map((ex) => `
-          <div class="lrow" data-swap-pick="${ex.id}" style="cursor:pointer">
-            <div class="tt"><div class="a">${escapeHtml(ex.name)}</div><div class="b">${modeLabel(ex.mode)}</div></div>
-          </div>
-        `).join('')}</div>`
-    }
-    <button class="btn btn-ghost" id="sw-cancel" style="margin-top:14px">Cancel</button>
-  `;
-
-  document.getElementById('sw-search').addEventListener('input', (e) => {
-    swapSearch = e.target.value;
-    renderSwap(sessionId, activeIndex, onExit);
-  });
-  document.getElementById('sw-cancel').addEventListener('click', () => {
-    swapSearch = '';
-    renderCurrent(sessionId, onExit);
-  });
-  section().querySelectorAll('[data-swap-pick]').forEach((row) => {
-    row.addEventListener('click', () => performSwap(sessionId, activeIndex, row.dataset.swapPick, onExit));
+      : filtered.map((ex) => `
+          <button type="button" class="lrow tap" data-swap-pick="${ex.id}">
+            ${modeIconHtml(ex.mode)}
+            <span class="tt"><span class="a">${escapeHtml(ex.name)}</span><span class="b">${modeLabel(ex.mode)}</span></span>
+          </button>
+        `).join('');
+  };
+  renderList('');
+  sheet.body.querySelector('#sw-search').addEventListener('input', (e) => renderList(e.target.value));
+  list.addEventListener('click', async (e) => {
+    const row = e.target.closest('[data-swap-pick]');
+    if (!row) return;
+    await sheet.close();
+    performSwap(index, row.dataset.swapPick);
   });
 }
 
-async function performSwap(sessionId, activeIndex, newExerciseId, onExit) {
+async function performSwap(index, newExerciseId) {
   try {
-    swapSearch = '';
-    const session = await db.sessions.get(sessionId);
-    const sets = await getSetsForSession(sessionId);
-    const chunks = buildChunks(session.targetsSnapshot, sets);
-    const chunk = chunks[activeIndex];
+    const { session, sets } = await loadState();
+    const chunk = buildChunks(session.targetsSnapshot, sets)[index];
     const newExercise = await db.exercises.get(newExerciseId);
-    const fields = await prefillFields(newExercise, null);
-
+    const previous = await getPreviousExerciseSets(newExerciseId, ctx.sessionId);
+    let slot = 0;
     for (const set of chunk) {
-      if (!set.done && !set.skipped) {
-        await updateSet(set.id, {
-          exerciseId: newExerciseId,
-          weight: null, reps: null, rung: null, duration: null, quality: null,
-          ...fields
-        });
-      }
+      if (!isUnresolved(set)) continue;
+      await updateSet(set.id, {
+        exerciseId: newExerciseId,
+        weight: null, reps: null, rung: null, duration: null, quality: null,
+        ...prefillForSlot(newExercise, null, slot++, previous)
+      });
     }
-    await renderCurrent(sessionId, onExit);
+    holdFlow = null;
+    holdSetupDraft = null;
+    await renderCurrent();
   } catch (err) {
     console.error('Failed to swap exercise:', err);
     alert(`Couldn't swap that exercise — ${err.message}. Please tell Claude this exact message.`);
   }
 }
 
-// ========== Completion ==========
+// ========== Level-up takeover (the one loud moment) ==========
 
-async function renderCompletion(session, sets, items, onExit) {
-  leaveSessionScreen(); // nothing left to lose once every set is resolved
+function particlesHtml() {
+  const colors = ['var(--gold)', '#EFF2EA', '#A9BBA8'];
+  let html = '';
+  for (let i = 0; i < 10; i++) {
+    const angle = (i / 10) * Math.PI * 2 + 0.3;
+    const dist = 70 + (i % 3) * 18;
+    html += `<span class="lu-particle" style="--dx:${Math.round(Math.cos(angle) * dist)}px;--dy:${Math.round(Math.sin(angle) * dist)}px;--c:${colors[i % 3]};--d:${(i % 4) * 40}ms"></span>`;
+  }
+  return html;
+}
+
+function renderLevelUp(exercise, workoutId, state) {
+  stopIntervalHandles();
+  closeActiveSheet();
+  const { suggestion } = state;
+  const isWeight = suggestion.kind === 'weight';
+  const headline = isWeight ? 'Time to add<br>weight' : "You've earned<br>the next rung";
+  const fromLabel = isWeight ? `${formatKg(suggestion.from)} kg` : escapeHtml(suggestion.from);
+  const toLabel = suggestion.to == null ? null : (isWeight ? `${formatKg(suggestion.to)} kg` : escapeHtml(suggestion.to));
+
+  section().innerHTML = `
+    <div class="takeover">
+      <div class="lu-burst" aria-hidden="true">${particlesHtml()}</div>
+      <div class="ring">
+        <svg class="ring-draw" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/></svg>
+        ${icon('arrowUp', 'ring-arrow')}
+      </div>
+      <div class="eyebrow">Ready to progress · ${escapeHtml(exercise.name)}</div>
+      <h2>${headline}</h2>
+      <p>${escapeHtml(state.justification)}</p>
+      <div class="rung-move">
+        <span class="fr">${fromLabel}</span>
+        ${toLabel ? `<span class="arrow">→</span><span class="to">${toLabel}</span>` : ''}
+      </div>
+      ${toLabel ? `<button type="button" class="btn" id="lu-apply">${isWeight ? `Bump to ${toLabel}` : `Move up to ${toLabel}`}</button>` : ''}
+      <button type="button" class="later" id="lu-later">${toLabel ? `Stay at ${fromLabel} for now` : 'Continue'}</button>
+    </div>
+  `;
+  chimeLevelUp();
+
+  const applyBtn = document.getElementById('lu-apply');
+  if (applyBtn) {
+    applyBtn.addEventListener('click', async () => {
+      await applyProgression(exercise.id, workoutId, suggestion);
+      renderCurrent();
+    });
+  }
+  document.getElementById('lu-later').addEventListener('click', () => renderCurrent());
+}
+
+// ========== Completion summary ==========
+
+// The most recent earlier session of the same day with something logged.
+async function previousSessionOfDay(session) {
+  const sessions = (await db.sessions.where('workoutId').equals(session.workoutId).toArray())
+    .filter((s) => s.id !== session.id && s.date <= session.date);
+  const withSets = [];
+  for (const s of sessions) {
+    const sets = (await getSetsForSession(s.id)).filter((x) => x.done);
+    if (sets.length > 0) withSets.push({ session: s, sets });
+  }
+  withSets.sort((a, b) => (a.session.date !== b.session.date
+    ? (a.session.date < b.session.date ? 1 : -1)
+    : lastActivityAt(b.session, b.sets) - lastActivityAt(a.session, a.sets)));
+  return withSets.find((x) => x.session.date < session.date || lastActivityAt(x.session, x.sets) < session.modifiedAt) ?? null;
+}
+
+function weightedVolume(sets, exerciseById) {
+  return sets.reduce((sum, s) => (exerciseById[s.exerciseId]?.mode === MODES.WEIGHTED ? sum + (s.weight || 0) * (s.reps || 0) : sum), 0);
+}
+
+async function renderCompletion(session, sets, items) {
+  leaveSessionScreen();
   const workout = await db.workouts.get(session.workoutId);
-  const chunks = buildChunks(items, sets);
+  const doneSets = sets.filter((s) => s.done);
+  if (doneSets.length === 0) { exitSession(); return; }
 
-  const exerciseCache = {};
-  let volume = 0;
+  const exerciseIds = [...new Set(doneSets.map((s) => s.exerciseId))];
+  const exerciseList = (await db.exercises.bulkGet(exerciseIds)).filter(Boolean);
+  const exerciseById = Object.fromEntries(exerciseList.map((e) => [e.id, e]));
+
+  const chunks = buildChunks(items, sets);
   let atTarget = 0;
   let comparable = 0;
+  chunks.forEach((chunk, i) => {
+    for (const set of chunk) {
+      if (!set.done || set.exerciseId !== items[i].exerciseId) continue;
+      comparable++;
+      if (hitsTarget(set, items[i], exerciseById[set.exerciseId])) atTarget++;
+    }
+  });
 
-  for (let i = 0; i < chunks.length; i++) {
-    const item = items[i];
-    for (const set of chunks[i]) {
-      if (!set.done) continue;
-      if (!exerciseCache[set.exerciseId]) exerciseCache[set.exerciseId] = await db.exercises.get(set.exerciseId);
-      const exercise = exerciseCache[set.exerciseId];
-      if (exercise.mode === MODES.WEIGHTED) volume += (set.weight || 0) * (set.reps || 0);
-      if (set.exerciseId === item.exerciseId) {
-        comparable++;
-        if (hitsTarget(set, item, exercise)) atTarget++;
-      }
+  const volume = weightedVolume(doneSets, exerciseById);
+  const prev = await previousSessionOfDay(session);
+  let volumeDelta = null;
+  const improved = [];
+  if (prev) {
+    const prevExerciseIds = [...new Set(prev.sets.map((s) => s.exerciseId))];
+    for (const id of prevExerciseIds) {
+      if (!exerciseById[id]) exerciseById[id] = await db.exercises.get(id);
+    }
+    const prevVolume = weightedVolume(prev.sets, exerciseById);
+    if (prevVolume > 0 || volume > 0) volumeDelta = volume - prevVolume;
+    for (const ex of exerciseList) {
+      const thisTime = bestSet(ex, doneSets.filter((s) => s.exerciseId === ex.id));
+      const lastTime = bestSet(ex, prev.sets.filter((s) => s.exerciseId === ex.id));
+      if (thisTime && lastTime && compareSets(ex, thisTime, lastTime) > 0) improved.push(ex.name);
     }
   }
 
-  const doneCount = sets.filter((s) => s.done).length;
+  // Personal records: this session's best set beats every earlier logged set.
+  const prs = [];
+  for (const ex of exerciseList) {
+    const earlier = (await db.sets.where('exerciseId').equals(ex.id).toArray())
+      .filter((s) => s.done && s.sessionId !== session.id);
+    if (earlier.length === 0) continue;
+    const thisTime = bestSet(ex, doneSets.filter((s) => s.exerciseId === ex.id));
+    const allTime = bestSet(ex, earlier);
+    if (thisTime && compareSets(ex, thisTime, allTime) > 0) prs.push({ name: ex.name, text: formatSet(ex, thisTime) });
+  }
 
+  const times = doneSets.map((s) => s.modifiedAt).filter(Boolean);
+  const minutes = times.length > 1 ? Math.round((Math.max(...times) - Math.min(...times)) / 60000) : 0;
+  const durationText = minutes >= 1 && minutes < 300 ? ` · ${minutes} min` : '';
+
+  const deltaHtml = volumeDelta == null || volumeDelta === 0
+    ? ''
+    : `<span class="delta ${volumeDelta > 0 ? 'up' : 'down'}">${volumeDelta > 0 ? '▲' : '▼'} ${Math.abs(Math.round(volumeDelta)).toLocaleString()} kg vs last time</span>`;
+
+  section().classList.remove('flush');
   section().innerHTML = `
     <div class="complete-wrap">
-      <div style="font-family:'Fraunces',serif;font-size:52px;margin-bottom:6px">🎉</div>
-      <div class="h-title" style="font-size:28px">Session complete</div>
-      <div class="h-sub">${escapeHtml(workout?.name ?? '')} · ${doneCount} sets logged</div>
-      <div class="card" style="text-align:left;margin-top:8px">
-        <div class="metric"><span class="ml">Total volume</span><span class="mv">${volume} kg</span></div>
-        <div class="metric"><span class="ml">Sets at / above target</span><span class="mv">${atTarget} / ${comparable}</span></div>
+      <div class="complete-mark" aria-hidden="true">${icon('check')}</div>
+      <div class="eyebrow">Session complete</div>
+      <h1 class="complete-title">${escapeHtml(workout?.name ?? 'Workout')}</h1>
+      <div class="h-sub">${escapeHtml(humanDate(session.date))}${durationText}</div>
+
+      <div class="stat-grid">
+        <div class="stat"><span class="stat-num" id="c-sets">${doneSets.length}</span><span class="stat-label">sets logged</span></div>
+        <div class="stat"><span class="stat-num" id="c-target">${atTarget}</span><span class="stat-label">of ${comparable} on target</span></div>
+        <div class="stat stat-wide"><span class="stat-num" id="c-volume">${Math.round(volume).toLocaleString()}</span><span class="stat-label">kg total volume ${deltaHtml}</span></div>
       </div>
-      <button class="btn" id="s-done" style="margin-top:16px">Back to Today</button>
+
+      ${prs.length > 0 ? `
+        <div class="card complete-card">
+          <div class="eyebrow eyebrow-gold">Personal records</div>
+          ${prs.map((p, i) => `<div class="pr-row" style="--i:${i}"><span class="pill pill-gold">PR</span><span class="pr-name">${escapeHtml(p.name)}</span><span class="pr-val">${escapeHtml(p.text)}</span></div>`).join('')}
+        </div>
+      ` : ''}
+      ${improved.length > 0 ? `
+        <div class="card complete-card">
+          <div class="eyebrow">Better than last time</div>
+          <div class="complete-list">${improved.map((n) => escapeHtml(n)).join(' · ')}</div>
+        </div>
+      ` : prev ? '' : '<div class="note complete-first">First time logging this day — next time you\'ll see how it compares.</div>'}
+
+      <button type="button" class="btn complete-done" id="s-done">Back to Today</button>
     </div>
   `;
 
-  document.getElementById('s-done').addEventListener('click', () => onExit());
+  countUp(document.getElementById('c-sets'), doneSets.length);
+  countUp(document.getElementById('c-target'), atTarget);
+  countUp(document.getElementById('c-volume'), Math.round(volume));
+  document.getElementById('s-done').addEventListener('click', () => exitSession({ finished: true }));
 }

@@ -1,7 +1,7 @@
 // Minimal app-shell service worker (Phase 5) — caches everything needed for
 // a cold offline load. No app logic here; the app already works offline
 // once loaded since all data access is IndexedDB with zero network calls.
-const CACHE_NAME = 'gym-tracker-v1';
+const CACHE_NAME = 'gym-tracker-v2';
 
 const SHELL_FILES = [
   './',
@@ -23,6 +23,11 @@ const SHELL_FILES = [
   './session.js',
   './body.js',
   './export.js',
+  './ui.js',
+  './progress.js',
+  './settings.js',
+  './quick-timer.js',
+  './sound.js',
   './manifest.json',
   './lib/dexie.mjs',
   './lib/fonts/Fraunces-variable.woff2',

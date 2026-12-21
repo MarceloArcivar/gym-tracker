@@ -1,8 +1,8 @@
 // Shows/hides <section class="screen"> elements based on the active tab,
 // and calls each screen module's render function. No history/back-stack —
-// this is a single-level tab app. Also owns entering/exiting the full-screen
-// live logging session, since that's the one cross-screen navigation the
-// app needs (screens never import each other for navigation).
+// this is a single-level tab app. Also owns the full-screen moments that
+// cross screens (live session, quick timer, settings), since screens never
+// import each other for navigation.
 import { db } from './db.js';
 import { renderTodayScreen } from './home.js';
 import { renderProgramScreen, openCreateForm } from './programs.js';
@@ -11,42 +11,69 @@ import { renderOnboardingScreen } from './onboarding.js';
 import { getOrCreateSessionForWorkout, renderSessionScreen } from './session.js';
 import { renderBodyScreen } from './body.js';
 import { renderQuickTimerScreen } from './quick-timer.js';
+import { renderSettingsScreen } from './settings.js';
+import { icon, replayAnimation } from './ui.js';
 
 const TABS = ['today', 'program', 'exercises', 'body'];
+const TAB_LABELS = { today: 'Today', program: 'Program', exercises: 'Exercises', body: 'Body' };
+const FULL_SCREENS = ['onboarding', 'session', 'settings'];
 
 const RENDERERS = {
-  today: () => renderTodayScreen(startWorkout, startQuickTimer),
+  today: (opts) => renderTodayScreen({
+    onStartWorkout: startWorkout,
+    onQuickTimer: startQuickTimer,
+    onSettings: openSettings,
+    justFinished: !!opts.finished
+  }),
   program: renderProgramScreen,
   exercises: renderExercisesScreen,
   body: renderBodyScreen
 };
 
-function showScreen(name) {
+let currentTab = null;
+
+function showScreen(name, opts = {}) {
   for (const tab of TABS) {
-    const section = document.getElementById(`screen-${tab}`);
-    const tabButton = document.querySelector(`.tab[data-tab="${tab}"]`);
     const active = tab === name;
-    section.hidden = !active;
-    tabButton.classList.toggle('on', active);
+    document.getElementById(`screen-${tab}`).hidden = !active;
+    const button = document.querySelector(`.tab[data-tab="${tab}"]`);
+    button.classList.toggle('on', active);
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
   }
-  document.getElementById('screen-onboarding').hidden = true;
-  document.getElementById('screen-session').hidden = true;
+  for (const s of FULL_SCREENS) document.getElementById(`screen-${s}`).hidden = true;
   document.getElementById('tab-bar').hidden = false;
-  RENDERERS[name]();
+  const section = document.getElementById(`screen-${name}`);
+  if (currentTab !== name || opts.finished) replayAnimation(section, 'fade-in');
+  currentTab = name;
+  RENDERERS[name](opts);
 }
 
 async function startWorkout(workoutId) {
   const session = await getOrCreateSessionForWorkout(workoutId);
-  await renderSessionScreen(session.id, () => showScreen('today'));
+  currentTab = null;
+  await renderSessionScreen(session.id, (opts) => showScreen('today', opts));
 }
 
 function startQuickTimer() {
+  currentTab = null;
   renderQuickTimerScreen(() => showScreen('today'));
+}
+
+function openSettings() {
+  for (const tab of TABS) document.getElementById(`screen-${tab}`).hidden = true;
+  const section = document.getElementById('screen-settings');
+  section.hidden = false;
+  replayAnimation(section, 'fade-in');
+  currentTab = null;
+  renderSettingsScreen(() => showScreen('today'));
 }
 
 function initTabs() {
   document.querySelectorAll('.tab').forEach((button) => {
-    button.addEventListener('click', () => showScreen(button.dataset.tab));
+    const tab = button.dataset.tab;
+    button.innerHTML = `${icon(tab)}<span class="tab-label">${TAB_LABELS[tab]}</span>`;
+    button.addEventListener('click', () => showScreen(tab));
   });
 }
 

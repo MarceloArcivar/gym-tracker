@@ -125,25 +125,41 @@ export async function createSession({ workoutId, programId, date, targetsSnapsho
   return session;
 }
 
+// Latest session of this day with at least one logged set — a session that
+// was started and finished with nothing logged doesn't count as "done".
 export async function getLastSessionForWorkout(workoutId) {
   const sessions = await db.sessions.where('workoutId').equals(workoutId).toArray();
   sessions.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  return sessions[0] ?? null;
+  for (const s of sessions) {
+    const anyDone = await db.sets.where('sessionId').equals(s.id).filter((x) => x.done).count();
+    if (anyDone > 0) return s;
+  }
+  return null;
 }
 
-// Finds any session in this program with a set that's neither done nor
-// skipped — i.e. a workout the owner started but didn't finish. Today uses
-// this to offer "Resume" instead of guessing which day to suggest.
+// A session is "open" (resumable) while it has unresolved sets AND was
+// touched in the last 12 hours. Older ones are treated as finished when read —
+// nothing is written to them.
+export const STALE_SESSION_MS = 12 * 60 * 60 * 1000;
+
+export function lastActivityAt(session, sets) {
+  return Math.max(session.modifiedAt || 0, ...sets.map((s) => s.modifiedAt || 0));
+}
+
+export function isSessionOpen(session, sets, at = now()) {
+  return sets.some((s) => !s.done && !s.skipped) && at - lastActivityAt(session, sets) < STALE_SESSION_MS;
+}
+
+// Today uses this to offer "Resume" instead of guessing which day to suggest.
 export async function getInProgressSession(programId) {
   const workouts = await getWorkoutsForProgram(programId);
   const workoutIds = new Set(workouts.map((w) => w.id));
   const allSessions = await db.sessions.toArray();
   const relevant = allSessions.filter((s) => workoutIds.has(s.workoutId));
-  relevant.sort((a, b) => b.modifiedAt - a.modifiedAt);
 
   for (const session of relevant) {
     const sets = await db.sets.where('sessionId').equals(session.id).toArray();
-    if (sets.some((s) => !s.done && !s.skipped)) {
+    if (isSessionOpen(session, sets)) {
       const workout = workouts.find((w) => w.id === session.workoutId);
       return { session, workout };
     }
@@ -151,13 +167,35 @@ export async function getInProgressSession(programId) {
   return null;
 }
 
-// The most recently logged Set for this exact exercise, anywhere — used to
-// pre-fill a fresh set so the owner never faces a blank field.
-export async function getLastLoggedSet(exerciseId) {
-  const sets = await db.sets.where('exerciseId').equals(exerciseId)
-    .filter((s) => s.done).toArray();
-  sets.sort((a, b) => b.modifiedAt - a.modifiedAt);
-  return sets[0] ?? null;
+// "Finish workout": every set not yet logged becomes skipped (never deleted).
+export async function finishSession(sessionId) {
+  const t = now();
+  await db.transaction('rw', db.sets, async () => {
+    const sets = await db.sets.where('sessionId').equals(sessionId).toArray();
+    for (const s of sets) {
+      if (!s.done && !s.skipped) await db.sets.update(s.id, { skipped: true, modifiedAt: t });
+    }
+  });
+}
+
+// The logged sets of the most recent earlier session that included this
+// exercise, ordered by set position. Sorted by session date (not by edit
+// time), so correcting an old set never makes it look like "last time".
+export async function getPreviousExerciseSets(exerciseId, excludeSessionId = null) {
+  const all = await db.sets.where('exerciseId').equals(exerciseId).toArray();
+  const bySession = {};
+  for (const s of all) {
+    if (!s.done || s.sessionId === excludeSessionId) continue;
+    (bySession[s.sessionId] ??= []).push(s);
+  }
+  const sessions = (await db.sessions.bulkGet(Object.keys(bySession))).filter(Boolean);
+  if (sessions.length === 0) return null;
+  sessions.sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    return lastActivityAt(b, bySession[b.id]) - lastActivityAt(a, bySession[a.id]);
+  });
+  const session = sessions[0];
+  return { session, sets: bySession[session.id].sort((a, b) => a.order - b.order) };
 }
 
 // ---------- Sets ----------

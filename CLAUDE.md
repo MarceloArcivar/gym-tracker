@@ -77,3 +77,7 @@ Work the phases in `docs/BUILD-SPEC.md` in order. The **progression engine (Phas
 - 2026-07-08 — **Offline** kept but **Phase 5, isolated, droppable**; hosted URL, bookmark-not-install.
 - 2026-07-08 — **Friction target adopted:** ≤ 2 taps to log a weighted set; verify in Phase 2.
 - 2026-07-08 — Kept as final scope: mid-session swap, body metrics, onboarding + samples, rest timer, stopwatch, exercise merge, ladder presets.
+- 2026-12-21 — Improvement round v2 (UX/UI/motion) approved; phases A→H. Bottom-sheet component built in A3 and reused; human dates (H4) moved into Phase E; inline styles migrated gradually.
+- 2026-12-21 — **Finishing a workout:** "Finish workout" marks leftover sets skipped (explicit tap only). Sessions with no logged activity for **12 h** (measured from last set write) are treated as finished at read time — nothing written, no schema change. Starting that day afterwards creates a fresh session dated today.
+- 2026-12-21 — **Progression threshold → 3 clean sessions** (plateau at 5); regression only fires when the last session also missed target. Update progression-engine.md before code (Phase F).
+- 2026-12-21 — Set-row right-hand circle removed; tapping a done row edits it. Settings = gear icon top-right of Today (no 5th tab). Level-up = ~1.2 s takeover (ring draw, from→to slide, 8–12 forest/gold particles, once; reduced-motion = fade).

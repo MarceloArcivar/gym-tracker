@@ -44,6 +44,13 @@ function beep(freq) {
   }
 }
 
+// Two rising notes for the level-up takeover — the only celebratory sound.
+export function chimeLevelUp() {
+  primeSound();
+  beep(660);
+  setTimeout(() => beep(990), 140);
+}
+
 // Higher pitch: a hold is about to end — get ready to rest.
 export function tickHoldEnding() {
   beep(880);
