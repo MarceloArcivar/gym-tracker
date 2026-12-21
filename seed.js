@@ -56,31 +56,57 @@ const SAMPLES = {
     exercises: [
       { name: 'Weighted Pull-up', mode: MODES.WEIGHTED, muscle: 'Back', increment: 2.5 },
       { name: 'Barbell Row', mode: MODES.WEIGHTED, muscle: 'Back', increment: 2.5 },
+      { name: 'Lat Pulldown', mode: MODES.WEIGHTED, muscle: 'Back', increment: 2.5 },
+      { name: 'Face Pull', mode: MODES.WEIGHTED, muscle: 'Back', increment: 1.25 },
+      { name: 'Barbell Curl', mode: MODES.WEIGHTED, muscle: 'Arms', increment: 1.25 },
       { name: 'Bench Press', mode: MODES.WEIGHTED, muscle: 'Chest', increment: 2.5 },
       { name: 'Overhead Press', mode: MODES.WEIGHTED, muscle: 'Shoulders', increment: 2.5 },
+      { name: 'Incline Dumbbell Press', mode: MODES.WEIGHTED, muscle: 'Chest', increment: 2 },
+      { name: 'Lateral Raise', mode: MODES.WEIGHTED, muscle: 'Shoulders', increment: 1 },
+      { name: 'Triceps Pushdown', mode: MODES.WEIGHTED, muscle: 'Arms', increment: 1.25 },
       { name: 'Squat', mode: MODES.WEIGHTED, muscle: 'Legs', increment: 2.5 },
       { name: 'Romanian Deadlift', mode: MODES.WEIGHTED, muscle: 'Legs', increment: 2.5 },
+      { name: 'Leg Press', mode: MODES.WEIGHTED, muscle: 'Legs', increment: 5 },
+      { name: 'Leg Curl', mode: MODES.WEIGHTED, muscle: 'Legs', increment: 2.5 },
+      { name: 'Calf Raise', mode: MODES.WEIGHTED, muscle: 'Legs', increment: 2.5 },
+      { name: 'Hanging Knee Raise', mode: MODES.BODYWEIGHT_PROGRESSION, muscle: 'Core', rungs: ['Knee raise', 'Leg raise', 'Toes-to-bar'] },
       { name: 'Muscle-up progression', mode: MODES.BODYWEIGHT_PROGRESSION, muscle: 'Back', rungs: ['Jumping', 'Band-assisted', 'Kipping', 'Strict'] },
-      { name: 'Handstand hold', mode: MODES.SKILL_HOLD, muscle: 'Shoulders', rungs: ['Wall-assisted', 'Freestanding attempt', 'Freestanding'] }
+      { name: 'Push-up', mode: MODES.BODYWEIGHT_PROGRESSION, muscle: 'Chest', rungs: PUSH_UP_RUNGS },
+      { name: 'Handstand hold', mode: MODES.SKILL_HOLD, muscle: 'Shoulders', rungs: ['Wall-assisted', 'Freestanding attempt', 'Freestanding'] },
+      { name: 'L-sit hold', mode: MODES.SKILL_HOLD, muscle: 'Core', rungs: ['Tuck', 'One-leg', 'Full'] },
+      { name: 'Plank', mode: MODES.SKILL_HOLD, muscle: 'Core', rungs: ['Knees', 'Full', 'Long-lever'] }
     ],
     workouts: [
       { name: 'Pull A', items: [
         { exercise: 'Weighted Pull-up', sets: 4, reps: 6, weight: 10 },
+        { exercise: 'Muscle-up progression', sets: 4, targetReps: 3, targetRung: 'Jumping' },
         { exercise: 'Barbell Row', sets: 4, reps: 8, weight: 30 },
-        { exercise: 'Muscle-up progression', sets: 4, targetReps: 3, targetRung: 'Jumping' }
+        { exercise: 'Lat Pulldown', sets: 3, reps: 10, weight: 30 },
+        { exercise: 'Face Pull', sets: 3, reps: 15, weight: 10 },
+        { exercise: 'Barbell Curl', sets: 3, reps: 10, weight: 15 }
       ]},
       { name: 'Push A', items: [
+        { exercise: 'Handstand hold', sets: 3, targetDuration: 20, targetRung: 'Wall-assisted' },
         { exercise: 'Bench Press', sets: 4, reps: 6, weight: 30 },
         { exercise: 'Overhead Press', sets: 4, reps: 8, weight: 20 },
-        { exercise: 'Handstand hold', sets: 3, targetDuration: 20, targetRung: 'Wall-assisted' }
+        { exercise: 'Incline Dumbbell Press', sets: 3, reps: 10, weight: 12 },
+        { exercise: 'Lateral Raise', sets: 3, reps: 12, weight: 6 },
+        { exercise: 'Triceps Pushdown', sets: 3, reps: 10, weight: 15 }
       ]},
       { name: 'Legs', items: [
         { exercise: 'Squat', sets: 4, reps: 6, weight: 40 },
-        { exercise: 'Romanian Deadlift', sets: 4, reps: 8, weight: 30 }
+        { exercise: 'Romanian Deadlift', sets: 4, reps: 8, weight: 30 },
+        { exercise: 'Leg Press', sets: 3, reps: 10, weight: 60 },
+        { exercise: 'Leg Curl', sets: 3, reps: 12, weight: 20 },
+        { exercise: 'Calf Raise', sets: 4, reps: 15, weight: 20 },
+        { exercise: 'Hanging Knee Raise', sets: 3, targetReps: 10, targetRung: 'Knee raise' }
       ]},
       { name: 'Skill & Accessories', items: [
         { exercise: 'Muscle-up progression', sets: 4, targetReps: 3, targetRung: 'Jumping' },
-        { exercise: 'Handstand hold', sets: 3, targetDuration: 20, targetRung: 'Wall-assisted' }
+        { exercise: 'Handstand hold', sets: 3, targetDuration: 20, targetRung: 'Wall-assisted' },
+        { exercise: 'L-sit hold', sets: 3, targetDuration: 15, targetRung: 'Tuck' },
+        { exercise: 'Push-up', sets: 3, targetReps: 10, targetRung: 'Standard' },
+        { exercise: 'Plank', sets: 3, targetDuration: 30, targetRung: 'Full' }
       ]}
     ]
   },
@@ -91,35 +117,65 @@ const SAMPLES = {
     exercises: [
       { name: 'Bench Press', mode: MODES.WEIGHTED, muscle: 'Chest', increment: 2.5 },
       { name: 'Incline Dumbbell Press', mode: MODES.WEIGHTED, muscle: 'Chest', increment: 2 },
+      { name: 'Machine Chest Press', mode: MODES.WEIGHTED, muscle: 'Chest', increment: 2.5 },
+      { name: 'Cable Fly', mode: MODES.WEIGHTED, muscle: 'Chest', increment: 1.25 },
+      { name: 'Push-up', mode: MODES.BODYWEIGHT_PROGRESSION, muscle: 'Chest', rungs: PUSH_UP_RUNGS },
       { name: 'Barbell Row', mode: MODES.WEIGHTED, muscle: 'Back', increment: 2.5 },
       { name: 'Weighted Pull-up', mode: MODES.WEIGHTED, muscle: 'Back', increment: 2.5 },
+      { name: 'Lat Pulldown', mode: MODES.WEIGHTED, muscle: 'Back', increment: 2.5 },
+      { name: 'Seated Cable Row', mode: MODES.WEIGHTED, muscle: 'Back', increment: 2.5 },
+      { name: 'Face Pull', mode: MODES.WEIGHTED, muscle: 'Back', increment: 1.25 },
       { name: 'Squat', mode: MODES.WEIGHTED, muscle: 'Legs', increment: 2.5 },
+      { name: 'Romanian Deadlift', mode: MODES.WEIGHTED, muscle: 'Legs', increment: 2.5 },
       { name: 'Leg Press', mode: MODES.WEIGHTED, muscle: 'Legs', increment: 5 },
+      { name: 'Leg Curl', mode: MODES.WEIGHTED, muscle: 'Legs', increment: 2.5 },
+      { name: 'Calf Raise', mode: MODES.WEIGHTED, muscle: 'Legs', increment: 2.5 },
       { name: 'Overhead Press', mode: MODES.WEIGHTED, muscle: 'Shoulders', increment: 2.5 },
+      { name: 'Arnold Press', mode: MODES.WEIGHTED, muscle: 'Shoulders', increment: 2 },
       { name: 'Lateral Raise', mode: MODES.WEIGHTED, muscle: 'Shoulders', increment: 1 },
+      { name: 'Rear Delt Fly', mode: MODES.WEIGHTED, muscle: 'Shoulders', increment: 1 },
+      { name: 'Shrug', mode: MODES.WEIGHTED, muscle: 'Shoulders', increment: 2.5 },
       { name: 'Barbell Curl', mode: MODES.WEIGHTED, muscle: 'Arms', increment: 1.25 },
-      { name: 'Triceps Pushdown', mode: MODES.WEIGHTED, muscle: 'Arms', increment: 1.25 }
+      { name: 'Triceps Pushdown', mode: MODES.WEIGHTED, muscle: 'Arms', increment: 1.25 },
+      { name: 'Hammer Curl', mode: MODES.WEIGHTED, muscle: 'Arms', increment: 1 },
+      { name: 'Overhead Triceps Extension', mode: MODES.WEIGHTED, muscle: 'Arms', increment: 1.25 },
+      { name: 'Incline Dumbbell Curl', mode: MODES.WEIGHTED, muscle: 'Arms', increment: 1 }
     ],
     workouts: [
       { name: 'Chest', items: [
         { exercise: 'Bench Press', sets: 4, reps: 8, weight: 30 },
-        { exercise: 'Incline Dumbbell Press', sets: 3, reps: 10, weight: 12 }
+        { exercise: 'Incline Dumbbell Press', sets: 3, reps: 10, weight: 12 },
+        { exercise: 'Machine Chest Press', sets: 3, reps: 10, weight: 30 },
+        { exercise: 'Cable Fly', sets: 3, reps: 12, weight: 10 },
+        { exercise: 'Push-up', sets: 3, targetReps: 12, targetRung: 'Standard' }
       ]},
       { name: 'Back', items: [
         { exercise: 'Barbell Row', sets: 4, reps: 8, weight: 30 },
-        { exercise: 'Weighted Pull-up', sets: 3, reps: 6, weight: 5 }
+        { exercise: 'Weighted Pull-up', sets: 3, reps: 6, weight: 5 },
+        { exercise: 'Lat Pulldown', sets: 3, reps: 10, weight: 30 },
+        { exercise: 'Seated Cable Row', sets: 3, reps: 10, weight: 30 },
+        { exercise: 'Face Pull', sets: 3, reps: 15, weight: 10 }
       ]},
       { name: 'Legs', items: [
         { exercise: 'Squat', sets: 4, reps: 8, weight: 40 },
-        { exercise: 'Leg Press', sets: 3, reps: 10, weight: 60 }
+        { exercise: 'Romanian Deadlift', sets: 3, reps: 8, weight: 30 },
+        { exercise: 'Leg Press', sets: 3, reps: 10, weight: 60 },
+        { exercise: 'Leg Curl', sets: 3, reps: 12, weight: 20 },
+        { exercise: 'Calf Raise', sets: 4, reps: 15, weight: 20 }
       ]},
       { name: 'Shoulders', items: [
         { exercise: 'Overhead Press', sets: 4, reps: 8, weight: 20 },
-        { exercise: 'Lateral Raise', sets: 3, reps: 12, weight: 6 }
+        { exercise: 'Arnold Press', sets: 3, reps: 10, weight: 10 },
+        { exercise: 'Lateral Raise', sets: 3, reps: 12, weight: 6 },
+        { exercise: 'Rear Delt Fly', sets: 3, reps: 12, weight: 5 },
+        { exercise: 'Shrug', sets: 3, reps: 12, weight: 20 }
       ]},
       { name: 'Arms', items: [
         { exercise: 'Barbell Curl', sets: 3, reps: 10, weight: 15 },
-        { exercise: 'Triceps Pushdown', sets: 3, reps: 10, weight: 15 }
+        { exercise: 'Triceps Pushdown', sets: 3, reps: 10, weight: 15 },
+        { exercise: 'Hammer Curl', sets: 3, reps: 10, weight: 8 },
+        { exercise: 'Overhead Triceps Extension', sets: 3, reps: 10, weight: 10 },
+        { exercise: 'Incline Dumbbell Curl', sets: 3, reps: 12, weight: 6 }
       ]}
     ]
   },
