@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan import — parser check</title>
+<style>
+  body { font: 14px/1.4 -apple-system, system-ui, sans-serif; margin: 16px; color: #1d2a24; }
+  h1 { font-size: 18px; }
+  h2 { font-size: 15px; margin: 20px 0 6px; }
+  .summary { font-size: 16px; font-weight: 600; padding: 8px 12px; background: #eef4ef; border-radius: 8px; display: inline-block; }
+  table { border-collapse: collapse; width: 100%; margin-bottom: 8px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #e2e6e3; vertical-align: top; }
+  th { font-size: 12px; color: #5b6b62; font-weight: 600; }
+  tr.question td { background: #fff7e0; }
+  tr.unreadable td { background: #fde8e8; color: #9b1c1c; }
+  .src { color: #7a877f; font-size: 12px; }
+  textarea { width: 100%; height: 160px; font: 12px/1.4 ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<h1>Plan import — parser check</h1>
+<p>Dev-only page. Runs the text below through <code>parsePlan()</code> and shows how each line was read. Edit the text to try other lines.</p>
+<textarea id="src"></textarea>
+<p><button id="run" type="button">Read again</button></p>
+<div id="out"></div>
+
+<script type="module">
+import { parsePlan, summarizePlan, normalizeName } from './plan-import.js';
+import { targetText, modeLabel } from './util.js';
+
+const MY_PLAN = `MONDAY – Muscle-up + Pull
+Low-bar muscle-up transitions | 2x5 | BW | 60s
+Strict muscle-up attempts | 2x1 | BW | 180s
+Band-assisted muscle-up | 2x2 | Medium band | 150s
+Straight-bar dip | 2x8 | BW | 90s
+Weighted pull-up | 4x5 | +10 kg | 150s
+Tuck front lever hold + body rows | 3x8s + 10 | BW | 90s
+EZ-bar curl | 2x12 | 20 kg | 75s
+Hanging leg raise | 3x8 | BW | 60s
+
+TUESDAY – Handstand + Push
+Chest-to-wall handstand | 3x40s | BW | 60s
+Wall weight shifts | 3x8/side | BW | 60s
+Freestanding kick-ups | 1x10 attempts | BW | 40s
+Planche lean (check set) | 1x10s | BW | 60s
+Tuck planche | 3x5s | BW | 90s
+Planche lean | 2x20s | BW | 60s
+Weighted dip | 4x6 | +10 kg | 120s
+Incline DB press | 3x8-10 | 20 kg per hand | 90s
+Hollow hold | 2x40s | BW | 60s
+
+THURSDAY – Legs
+Assisted pistol squat | 3x5/leg | BW | 80s
+Back squat | 4x5 | 50 kg | 150s
+Romanian deadlift | 3x8 | 65 kg | 120s
+Bulgarian split squat | 2x8/leg | 16 kg per hand | 90s
+Lying leg curl | 2x10 | 36 kg | 90s
+Single-leg calf raise | 3x15/leg | BW | 60s
+L-sit | 3x12s | BW | 70s
+
+FRIDAY – Upper #2 + Front lever
+Handstand practice | 1x5 min | BW | -
+Band-assisted muscle-up | 2x1 | Medium band | 150s
+Tuck front lever hold | 4x8s | BW | 80s
+Tuck front lever raise | 3x5 | BW | 90s
+Pike push-up | 3x6 | BW | 120s
+Wide/neutral-grip pull-up | 3x8 | BW | 90s
+Pseudo-planche push-up | 3x6 | BW | 90s
+Face pull | 2x15 | Light | 60s
+DB lateral raise | 2x15 | Light | 60s
+L-sit | 3x10s | BW | 60s`;
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const rest = (s) => (s === null ? 'default' : s === 0 ? 'no timer' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+
+function itemCells(it) {
+  const extras = [it.repsMax && `range ${it.reps ?? it.targetReps}–${it.repsMax}`, it.perSide && `per ${it.perSide}`, it.loadNote && `load: ${it.loadNote}`, it.note && `note: ${it.note}`].filter(Boolean).join(' · ');
+  const target = it.mode === 'weighted' && it.weight === null ? `${it.sets} × ${it.reps} @ ? kg` : targetText(it, it.mode);
+  return `<td>${esc(it.name)}</td><td>${esc(modeLabel(it.mode))}</td><td>${esc(target)}</td><td>${rest(it.restSeconds)}</td><td>${esc(extras)}</td>`;
+}
+
+function render() {
+  const parsed = parsePlan(document.getElementById('src').value);
+  const counts = summarizePlan(parsed);
+  const names = new Set();
+  let html = `<div class="summary">${counts.ok} ok · ${counts.question} need a decision · ${counts.unreadable} unreadable</div>`;
+  for (const day of parsed.days) {
+    html += `<h2>${esc(day.name)} <span class="src">from “${esc(day.header ?? '(no header)')}”</span></h2>
+      <table><tr><th>#</th><th>Exercise</th><th>Mode</th><th>Target</th><th>Rest</th><th>Labels</th><th>Status</th></tr>`;
+    for (const e of day.entries) {
+      if (e.status === 'unreadable') {
+        html += `<tr class="unreadable"><td>${e.lineNo}</td><td colspan="5">${esc(e.line)}</td><td>${esc(e.reason)}</td></tr>`;
+      } else if (e.kind === 'combo') {
+        e.parts.forEach((p, k) => {
+          names.add(normalizeName(p.name));
+          html += `<tr class="question"><td>${k === 0 ? e.lineNo : ''}</td>${itemCells(p)}<td>${k === 0 ? esc(e.question.text) : ''}</td></tr>`;
+        });
+      } else {
+        names.add(normalizeName(e.item.name));
+        html += `<tr class="${e.status}"><td>${e.lineNo}</td>${itemCells(e.item)}<td>${e.status === 'ok' ? 'ok' : esc(e.item.questions.map((q) => q.text).join(' '))}</td></tr>`;
+      }
+    }
+    html += '</table>';
+  }
+  html += `<p><b>${names.size}</b> different exercises (repeats across days counted once).</p>`;
+  document.getElementById('out').innerHTML = html;
+}
+
+document.getElementById('src').value = MY_PLAN;
+document.getElementById('run').addEventListener('click', render);
+render();
+</script>
+</body>
+</html>
