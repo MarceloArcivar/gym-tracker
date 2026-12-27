@@ -2,7 +2,7 @@
 // Computed lazily from db.sets every time it's called. Nothing about
 // progression state is ever stored.
 import { db, updateWorkout } from './db.js';
-import { MODES } from './util.js';
+import { MODES, buildChunks, mainItemIndex, targetRepsFor } from './util.js';
 
 // Thresholds — see progression-engine.md §2 (changed from 5/6 on 2026-12-21).
 export const READY_STREAK = 3;
@@ -39,7 +39,8 @@ function levelDisplay(exercise, level) {
 export async function getProgressionState(exerciseId, workoutId) {
   const exercise = await db.exercises.get(exerciseId);
   const workout = await db.workouts.get(workoutId);
-  const currentItem = workout?.exercises?.find((it) => it.exerciseId === exerciseId) || null;
+  const currentIdx = mainItemIndex(workout?.exercises, exerciseId);
+  const currentItem = currentIdx === -1 ? null : workout.exercises[currentIdx];
 
   const allSets = await db.sets.where('exerciseId').equals(exerciseId).toArray();
   const sessionIds = [...new Set(allSets.map((s) => s.sessionId))];
@@ -53,15 +54,21 @@ export async function getProgressionState(exerciseId, workoutId) {
     (bySession[s.sessionId] ??= []).push(s);
   }
 
-  let sessionGroups = Object.entries(bySession).map(([sessionId, sets]) => {
+  let sessionGroups = await Promise.all(Object.entries(bySession).map(async ([sessionId, ownSets]) => {
     const session = sessionById[sessionId];
-    // If this exercise was originally planned for the day (it's in the
-    // snapshot) but some of its slots got swapped away mid-session, fewer
-    // Set rows remain under this exerciseId than were planned — that's a
-    // partial session for this exercise and must be ignored (progression-
-    // engine.md §5), the same way a skip is ignored.
-    const plannedItem = session.targetsSnapshot.find((it) => it.exerciseId === exerciseId);
-    const countOk = !plannedItem || sets.length === plannedItem.sets;
+    let sets = ownSets;
+    let countOk = true;
+    // Planned on this day: judge only the main block (§5b). If some of its
+    // slots got swapped away mid-session, fewer Set rows remain under this
+    // exerciseId than were planned — a partial session for this exercise,
+    // ignored like a skip (§5).
+    const mainIdx = mainItemIndex(session.targetsSnapshot, exerciseId);
+    if (mainIdx !== -1) {
+      const sessionSets = (await db.sets.where('sessionId').equals(sessionId).toArray()).sort((a, b) => a.order - b.order);
+      const chunk = buildChunks(session.targetsSnapshot, sessionSets)[mainIdx] || [];
+      sets = chunk.filter((s) => s.exerciseId === exerciseId);
+      countOk = sets.length > 0 && sets.length === session.targetsSnapshot[mainIdx].sets;
+    }
     return {
       sessionId,
       date: session.date,
@@ -69,7 +76,7 @@ export async function getProgressionState(exerciseId, workoutId) {
       anySkipped: sets.some((s) => s.skipped),
       allResolved: countOk && sets.every((s) => s.done || s.skipped)
     };
-  });
+  }));
 
   // Only fully-resolved sessions (no set still mid-workout) are eligible at all.
   sessionGroups = sessionGroups.filter((g) => g.allResolved);
@@ -109,7 +116,7 @@ export async function getProgressionState(exerciseId, workoutId) {
 
   const baselineSets = windowSessions[windowSessions.length - 1];
   const targetReps = currentItem
-    ? (exercise.mode === MODES.WEIGHTED ? currentItem.reps : currentItem.targetReps)
+    ? targetRepsFor(currentItem, exercise.mode)
     : baselineSets.reduce((m, s) => Math.min(m, s.reps || 0), Infinity);
   const targetDuration = currentItem
     ? currentItem.targetDuration
@@ -169,10 +176,12 @@ function buildSuggestion(exercise, level) {
 
 // Applies a suggested progression: bumps the WorkoutItem's weight (weighted)
 // or advances it to the next rung (laddered) in the given workout's template.
+// Only the main block moves (§5b); a check set or warm-up block stays as written.
 export async function applyProgression(exerciseId, workoutId, suggestion) {
   const workout = await db.workouts.get(workoutId);
-  const nextExercises = workout.exercises.map((item) => {
-    if (item.exerciseId !== exerciseId) return item;
+  const mainIdx = mainItemIndex(workout.exercises, exerciseId);
+  const nextExercises = workout.exercises.map((item, i) => {
+    if (i !== mainIdx) return item;
     if (suggestion.kind === 'weight') return { ...item, weight: suggestion.to };
     return { ...item, targetRung: suggestion.to };
   });

@@ -282,6 +282,7 @@ button { background: none; border: none; cursor: pointer; text-align: inherit; f
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--forest); outline: none; }
 .field textarea { font-weight: 400; resize: vertical; min-height: 84px; }
 .field-row { display: flex; gap: 10px; }
+.field-hint { font-size: 12px; color: var(--ink-sub); margin-top: 4px; }
 .field-row .field { flex: 1; }
 
 /* ---------- tab bar ---------- */

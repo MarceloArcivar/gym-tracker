@@ -9,7 +9,8 @@ import {
 import { getProgressionState, applyProgression } from './progression.js';
 import {
   MODES, escapeHtml, modeLabel, newId, now, todayString, humanDate,
-  formatKg, formatSetsSummary, formatSet, compareSets, bestSet, titleHtml
+  formatKg, formatSetsSummary, formatSet, compareSets, bestSet, titleHtml,
+  buildChunks, targetRepsFor, targetText
 } from './util.js';
 import { primeSound, tickHoldEnding, tickRestEnding, chimeLevelUp, soundToggleHtml, wireSoundToggle } from './sound.js';
 import { icon, openSheet, confirmSheet, noticeSheet, closeActiveSheet, modeIconHtml, wait, replayAnimation, countUp, prefersReducedMotion } from './ui.js';
@@ -104,17 +105,6 @@ export async function getOrCreateSessionForWorkout(workoutId) {
   return createSessionAndSets(workoutId);
 }
 
-// Splits the session's flat, order-sorted sets back into per-exercise groups
-// matching the targetsSnapshot's item order and set counts.
-function buildChunks(items, sets) {
-  let idx = 0;
-  return items.map((item) => {
-    const chunk = sets.slice(idx, idx + item.sets);
-    idx += item.sets;
-    return chunk;
-  });
-}
-
 async function loadState() {
   const session = await db.sessions.get(ctx.sessionId);
   if (!session) return { session: null };
@@ -138,9 +128,10 @@ function nextOpenChunk(chunks, from) {
 }
 
 function hitsTarget(set, item, exercise) {
-  if (exercise.mode === MODES.WEIGHTED) return set.weight >= item.weight && set.reps >= item.reps;
+  const reps = targetRepsFor(item, exercise.mode);
+  if (exercise.mode === MODES.WEIGHTED) return set.weight >= (item.weight || 0) && set.reps >= reps;
   if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
-    return rungIndex(exercise, set.rung) >= rungIndex(exercise, item.targetRung) && set.reps >= item.targetReps;
+    return rungIndex(exercise, set.rung) >= rungIndex(exercise, item.targetRung) && set.reps >= reps;
   }
   return rungIndex(exercise, set.rung) >= rungIndex(exercise, item.targetRung) && set.duration >= item.targetDuration;
 }
@@ -400,7 +391,7 @@ async function renderExercise(session, chunks, index) {
   if (currentSet) {
     wireControls(exercise, currentSet);
     wireNoteButton(currentSet);
-    document.getElementById('s-log').addEventListener('click', () => handleLogSet(currentSet, exercise, session.workoutId));
+    document.getElementById('s-log').addEventListener('click', () => handleLogSet(currentSet, exercise, session.workoutId, item));
     document.getElementById('s-skip').addEventListener('click', () => handleSkipSet(currentSet));
     document.getElementById('s-swap').addEventListener('click', () => openSwapSheet(index));
   } else if (nextIdx !== -1) {
@@ -409,9 +400,7 @@ async function renderExercise(session, chunks, index) {
 }
 
 function targetSublineText(item, exercise) {
-  if (exercise.mode === MODES.WEIGHTED) return `Target ${item.sets} × ${item.reps} @ ${formatKg(item.weight)} kg`;
-  if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) return `Target ${item.sets} × ${item.targetReps} @ ${escapeHtml(item.targetRung)}`;
-  return `Target ${item.sets} × ${item.targetDuration}s @ ${escapeHtml(item.targetRung)}`;
+  return `Target ${escapeHtml(targetText(item, exercise.mode))}`;
 }
 
 function setValueHtml(set, exercise, isCurrent) {
@@ -696,7 +685,7 @@ function runRestBar(prefix, t) {
   const update = () => {
     const rem = remaining();
     timeEl.textContent = formatClock(rem);
-    drain.style.transform = `scaleX(${Math.max(0, Math.min(1, (t.getEndsAt() - Date.now()) / t.getTotal()))})`;
+    drain.style.transform = `scaleX(${Math.max(0, Math.min(1, (t.getEndsAt() - Date.now()) / (t.getTotal() || 1)))})`;
     el.classList.toggle('urgent', rem > 0 && rem <= 3);
   };
   update();
@@ -745,9 +734,14 @@ function wireMainRestBar() {
   });
 }
 
-function startRest() {
-  restEndsAt = Date.now() + restDurationMs;
-  restTotalMs = restDurationMs;
+// An item's own rest (imported plans carry one) wins; 0 means no rest timer;
+// otherwise the running default, which keeps any ±15 adjustment.
+function startRest(item) {
+  const own = item?.restSeconds;
+  if (own === 0) { restEndsAt = null; return; }
+  const ms = own > 0 ? own * 1000 : restDurationMs;
+  restEndsAt = Date.now() + ms;
+  restTotalMs = ms;
   restEntering = true;
 }
 
@@ -800,7 +794,7 @@ async function renderHoldSetup(chunk, chunks, index, currentSet, exercise, item,
     holdSetupDraft = {
       exerciseId: exercise.id,
       holdSeconds: currentSet.duration || (planned ? item.targetDuration : 20) || 20,
-      restSeconds: Math.round(restDurationMs / 1000)
+      restSeconds: item.restSeconds ?? Math.round(restDurationMs / 1000)
     };
   }
   const exerciseCache = { [exercise.id]: exercise };
@@ -852,14 +846,14 @@ async function renderHoldSetup(chunk, chunks, index, currentSet, exercise, item,
   };
   document.getElementById('hf-hold-minus').addEventListener('click', () => bump('holdSeconds', -5, 5));
   document.getElementById('hf-hold-plus').addEventListener('click', () => bump('holdSeconds', 5, 5));
-  document.getElementById('hf-rest-minus').addEventListener('click', () => bump('restSeconds', -15, 15));
+  document.getElementById('hf-rest-minus').addEventListener('click', () => bump('restSeconds', -15, 0));
   document.getElementById('hf-rest-plus').addEventListener('click', () => bump('restSeconds', 15, 15));
   document.getElementById('hf-swap').addEventListener('click', () => openSwapSheet(index));
   document.getElementById('hf-skip').addEventListener('click', () => handleSkipSet(currentSet));
   document.getElementById('hf-start').addEventListener('click', () => {
     primeSound();
     const open = chunk.filter(isUnresolved);
-    restDurationMs = holdSetupDraft.restSeconds * 1000;
+    if (holdSetupDraft.restSeconds > 0 && item.restSeconds == null) restDurationMs = holdSetupDraft.restSeconds * 1000;
     restEndsAt = null;
     holdFlow = {
       exerciseId: exercise.id,
@@ -1077,7 +1071,7 @@ async function carryForward(loggedSetId, fields) {
   for (const s of later) await updateSet(s.id, fields);
 }
 
-async function handleLogSet(set, exercise, workoutId) {
+async function handleLogSet(set, exercise, workoutId, item) {
   try {
     primeSound();
     const fields = { reps: readNumber('s-reps', set.reps) };
@@ -1093,7 +1087,7 @@ async function handleLogSet(set, exercise, workoutId) {
     await updateSet(set.id, { done: true, ...fields });
     await carryForward(set.id, fields);
     justLoggedSetId = set.id;
-    startRest();
+    startRest(item);
 
     let postState = { state: 'holding' };
     try { postState = await getProgressionState(exercise.id, workoutId); } catch (err) { console.error('Progression check failed:', err); }

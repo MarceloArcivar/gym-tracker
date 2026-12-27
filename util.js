@@ -81,14 +81,74 @@ export function formatKg(n) {
   return `${Math.round((Number(n) || 0) * 100) / 100}`;
 }
 
-// A program item's target as plain text, e.g. "3 × 8 @ 30 kg", "3 × 8 @ Standard",
-// "3 × 30s @ Full". Not escaped — callers escape for HTML.
+// Splits a session's flat, order-sorted sets back into per-item blocks
+// matching the item order and set counts of a targetsSnapshot.
+export function buildChunks(items, sets) {
+  let idx = 0;
+  return items.map((item) => {
+    const chunk = sets.slice(idx, idx + item.sets);
+    idx += item.sets;
+    return chunk;
+  });
+}
+
+// The block the progression engine judges when an exercise is listed more
+// than once in a day: most sets, ties go to the later one. -1 if not listed.
+export function mainItemIndex(items, exerciseId) {
+  let best = -1;
+  (items || []).forEach((it, i) => {
+    if (it.exerciseId === exerciseId && (best === -1 || it.sets >= items[best].sets)) best = i;
+  });
+  return best;
+}
+
+// Reps a set must reach to be "on target": the top of a range when there is one.
+export function targetRepsFor(item, mode) {
+  if (!item) return 0;
+  const base = mode === MODES.WEIGHTED ? item.reps : item.targetReps;
+  return item.repsMax ?? base ?? 0;
+}
+
+function repsText(item, base) {
+  const r = item.repsMax ? `${base}–${item.repsMax}` : `${base}`;
+  return item.perSide ? `${r}/${item.perSide}` : r;
+}
+
+function durationText(sec) {
+  return sec >= 60 && sec % 60 === 0 ? `${sec / 60} min` : `${sec}s`;
+}
+
+// "+10 kg", "20 kg per hand", or a label like "Light" when the kg isn't known yet.
+function loadText(item) {
+  const notes = (item.loadNote || '').split(',').map((n) => n.trim()).filter(Boolean);
+  const added = notes.includes('added');
+  const others = notes.filter((n) => n !== 'added').join(' ');
+  if (item.weight > 0) return `${added ? '+' : ''}${formatKg(item.weight)} kg${others ? ` ${others}` : ''}`;
+  return others;
+}
+
+// A program item's target as plain text, e.g. "3 × 8–10 @ 20 kg per hand",
+// "4 × 5 @ +10 kg", "3 × 8/leg @ Bodyweight", "3 × 30s @ Full · check set".
+// Not escaped — callers escape for HTML.
 export function targetText(item, mode) {
+  let text;
   if (mode === MODES.WEIGHTED) {
-    return item.weight > 0 ? `${item.sets} × ${item.reps} @ ${formatKg(item.weight)} kg` : `${item.sets} × ${item.reps}`;
+    const load = loadText(item);
+    text = `${item.sets} × ${repsText(item, item.reps)}${load ? ` @ ${load}` : ''}`;
+  } else if (mode === MODES.SKILL_HOLD) {
+    text = `${item.sets} × ${item.perSide ? `${durationText(item.targetDuration)}/${item.perSide}` : durationText(item.targetDuration)} @ ${item.targetRung}`;
+  } else {
+    text = `${item.sets} × ${repsText(item, item.targetReps)} @ ${item.targetRung}`;
   }
-  if (mode === MODES.SKILL_HOLD) return `${item.sets} × ${item.targetDuration}s @ ${item.targetRung}`;
-  return `${item.sets} × ${item.targetReps} @ ${item.targetRung}`;
+  return item.note ? `${text} · ${item.note}` : text;
+}
+
+// "rest 2:30", "no rest timer", or '' when the item uses the default rest.
+export function restText(item) {
+  const r = item?.restSeconds;
+  if (r == null) return '';
+  if (r === 0) return 'no rest timer';
+  return `rest ${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`;
 }
 
 function rungPos(exercise, rung) {

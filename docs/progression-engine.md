@@ -13,6 +13,8 @@
 - **bodyweight-progression:** logged `rung` equals the target rung (or higher on the ladder) AND logged `reps ≥ target reps`, for every set.
 - **skill-hold:** logged `rung` equals the target rung (or higher) AND logged `duration ≥ target duration`, for every set.
 
+**Rep ranges (decided 2026-12-27):** when a target is a range (e.g. 8–10, stored as `reps`/`targetReps` = 8 and `repsMax` = 10), "target reps" above means the **top** of the range. A session is on target only if every set reaches 10; 3 such sessions → Ready (add weight / next rung). Reps inside the range are honest work but not "on target". The same meaning is used by the session screen's "sets at target" count and summary.
+
 **"Current level"** = the current `weight` (weighted) or `rung` (laddered) the exercise is being worked at. The engine only compares sessions *at the same level*. Changing weight/rung starts a fresh comparison window at the new level.
 
 ---
@@ -65,6 +67,16 @@ Mid-session swap re-targets not-yet-logged sets to a different exercise (`Set.ex
 
 ---
 
+## 5b. Same exercise twice in one day (decided 2026-12-27)
+
+A workout day may list the same exercise more than once (e.g. "Planche lean 1 × 10s (check set)" and later "Planche lean 2 × 20s"). The engine judges only the **main block**: the entry with the **most sets** (on a tie, the later one). Its target is the target; its sets are the ones checked.
+
+- The other blocks are logged and kept in history like warm-ups — they never build or break the streak, and accepting a level-up moves only the main block.
+- A session's main block is taken from that session's `targetsSnapshot`; its sets are found by rebuilding the session's per-item blocks in set order. If some of the main block's sets were swapped to another exercise, the session is partial for this exercise and ignored (§5).
+- Without this rule the planned-set count would never match and every session of that day would be silently ignored.
+
+---
+
 ## 6. Level-up UX (how the states surface)
 
 - **Ready to progress → loud.** The moment the qualifying set is logged that crosses into this state, animate a celebration card over the session screen. It names the specific justification (e.g. "3 clean sessions in a row at Straddle") and the suggested next step (next rung, or +2.5 kg). Weighted lifts use the same beat, slightly quieter in tone. **Fires once** per crossing; does not re-fire until the streak is re-earned at the new level.
@@ -90,3 +102,5 @@ Build data that reproduces each, then confirm the state:
 9. **Re-fire guard:** after a level-up, the celebration does not fire again until 3 fresh clean sessions at the new level.
 10. **Edit re-feeds:** edit a past set so a session flips from miss→hit; the state recomputes (e.g. Holding → Ready) on next view.
 11. **Beating target isn't a dip:** sessions 9,8,8 then 8,8,8 then 8,8,8 reps (target 8) → **Ready**, not Regression.
+12. **Rep range:** target 3 × 8–10 @ 20 kg; sessions 10,10,10 ×3 → **Ready**. Sessions 10,9,10 → not on target (holding).
+13. **Twice in a day:** Planche lean 1 × 10s then 2 × 20s on one day; 3 sessions with both 20s holds done → **Ready**, whatever the check set did.

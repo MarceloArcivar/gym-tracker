@@ -1,7 +1,7 @@
 // Single Workout (day) editor — a sub-view nested inside the Program screen.
 // Rendered by programs.js when the owner taps a day; not a top-level tab.
 import { db, updateWorkout, deleteWorkout } from './db.js';
-import { MODES, escapeHtml, modeLabel, formatKg, plural } from './util.js';
+import { MODES, escapeHtml, modeLabel, targetText, restText } from './util.js';
 import { icon, modeIconHtml, confirmSheet } from './ui.js';
 
 const section = () => document.getElementById('screen-program');
@@ -113,15 +113,12 @@ async function moveItem(workout, index, delta, onBack) {
 
 function itemRowHtml(item, index, exercise, total) {
   if (!exercise) return '';
-  const targetText = exercise.mode === MODES.WEIGHTED
-    ? `${item.sets} × ${item.reps} @ ${formatKg(item.weight)} kg`
-    : exercise.mode === MODES.BODYWEIGHT_PROGRESSION
-      ? `${item.sets} × ${item.targetReps} @ ${escapeHtml(item.targetRung)}`
-      : `${item.sets} × ${item.targetDuration}s @ ${escapeHtml(item.targetRung)}`;
+  const rest = restText(item);
+  const line = escapeHtml(targetText(item, exercise.mode) + (rest ? ` · ${rest}` : ''));
   return `
     <div class="lrow tap" data-edit-item="${index}" role="button" tabindex="0">
       ${modeIconHtml(exercise.mode)}
-      <span class="tt"><span class="a">${escapeHtml(exercise.name)}</span><span class="b">${targetText}</span></span>
+      <span class="tt"><span class="a">${escapeHtml(exercise.name)}</span><span class="b">${line}</span></span>
       <span class="row-actions">
         <button type="button" class="more" data-move-up="${index}" aria-label="Move up" ${index === 0 ? 'disabled' : ''}>↑</button>
         <button type="button" class="more" data-move-down="${index}" aria-label="Move down" ${index === total - 1 ? 'disabled' : ''}>↓</button>
@@ -191,14 +188,16 @@ async function renderTargetForm(workout, onBack) {
     ${exercise.mode === MODES.WEIGHTED ? `
       <div class="field-row">
         <div class="field"><label class="fl" for="t-reps">Reps</label><input type="text" id="t-reps" inputmode="numeric" value="${targetDraft.reps}"></div>
-        <div class="field"><label class="fl" for="t-weight">Weight (kg)</label><input type="text" id="t-weight" inputmode="decimal" value="${targetDraft.weight}"></div>
+        <div class="field"><label class="fl" for="t-weight">Weight (kg)</label><input type="text" id="t-weight" inputmode="decimal" value="${targetDraft.weight ?? 0}"></div>
       </div>
+      ${rangeFieldHtml()}
     ` : exercise.mode === MODES.BODYWEIGHT_PROGRESSION ? `
       <div class="field">
         <label class="fl" for="t-rung">Target rung</label>
         <select id="t-rung">${exercise.rungs.map((r) => `<option value="${escapeHtml(r)}" ${r === targetDraft.targetRung ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}</select>
       </div>
       <div class="field"><label class="fl" for="t-reps">Reps</label><input type="text" id="t-reps" inputmode="numeric" value="${targetDraft.targetReps}"></div>
+      ${rangeFieldHtml()}
     ` : `
       <div class="field">
         <label class="fl" for="t-rung">Target rung</label>
@@ -206,6 +205,11 @@ async function renderTargetForm(workout, onBack) {
       </div>
       <div class="field"><label class="fl" for="t-duration">Duration (seconds)</label><input type="text" id="t-duration" inputmode="numeric" value="${targetDraft.targetDuration}"></div>
     `}
+    <div class="field">
+      <label class="fl" for="t-rest">Rest (seconds)</label>
+      <input type="text" id="t-rest" inputmode="numeric" placeholder="Default (2:00)" value="${targetDraft.restSeconds ?? ''}">
+      <div class="field-hint">Blank = the usual rest. 0 = no rest timer.</div>
+    </div>
     <div class="btn-row">
       <button type="button" class="btn btn-ghost" id="t-cancel">Cancel</button>
       <button type="button" class="btn" id="t-save">${editingItemIndex === null ? 'Add to day' : 'Save changes'}</button>
@@ -218,13 +222,21 @@ async function renderTargetForm(workout, onBack) {
   });
   document.getElementById('t-save').addEventListener('click', async () => {
     const sets = Number(document.getElementById('t-sets').value) || 1;
-    let item = { exerciseId: pickedExerciseId, sets };
+    // Keep labels that came with an imported plan (per hand, note, …).
+    const kept = editingItemIndex === null ? {} : workout.exercises[editingItemIndex];
+    let item = {
+      exerciseId: pickedExerciseId, sets,
+      perSide: kept.perSide ?? null, loadNote: kept.loadNote ?? null, note: kept.note ?? null,
+      restSeconds: optionalNumber('t-rest'), repsMax: null
+    };
     if (exercise.mode === MODES.WEIGHTED) {
       item.reps = Number(document.getElementById('t-reps').value) || 1;
       item.weight = Number(document.getElementById('t-weight').value) || 0;
+      item.repsMax = rangeTop(item.reps);
     } else if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
       item.targetRung = document.getElementById('t-rung').value;
       item.targetReps = Number(document.getElementById('t-reps').value) || 1;
+      item.repsMax = rangeTop(item.targetReps);
     } else {
       item.targetRung = document.getElementById('t-rung').value;
       item.targetDuration = Number(document.getElementById('t-duration').value) || 1;
@@ -241,4 +253,26 @@ async function renderTargetForm(workout, onBack) {
     resetSubState();
     renderWorkoutEditor(workout.id, onBack);
   });
+}
+
+function rangeFieldHtml() {
+  return `
+    <div class="field">
+      <label class="fl" for="t-reps-max">Top of rep range (optional)</label>
+      <input type="text" id="t-reps-max" inputmode="numeric" placeholder="e.g. 10 for 8–10" value="${targetDraft.repsMax ?? ''}">
+      <div class="field-hint">On target = every set reaches the top.</div>
+    </div>
+  `;
+}
+
+function optionalNumber(id) {
+  const raw = document.getElementById(id)?.value.trim();
+  if (!raw) return null;
+  const n = Math.round(Number(raw));
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+function rangeTop(bottom) {
+  const top = optionalNumber('t-reps-max');
+  return top && top > bottom ? top : null;
 }
