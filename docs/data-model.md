@@ -80,6 +80,17 @@ sets        number
 // skill-hold:              targetRung, targetDuration (seconds)
 ```
 
+Optional WorkoutItem fields (added 2026-12-27 for plan import; also editable in the day editor). Missing/`null` on older items means today's behaviour. Not indexed → **no Dexie version bump**; sessions copy them via `targetsSnapshot`.
+```
+restSeconds  number | null   // this exercise's rest; null = default (2:00, ±15 carries over); 0 = no rest timer
+repsMax      number | null   // top of a rep range; reps / targetReps stays the bottom. On target = every set reaches repsMax
+perSide      'side' | 'leg' | 'arm' | 'hand' | null   // label only: reps/holds are per side
+loadNote     string | null   // label only: "added" (weight is added to bodyweight, shown "+10 kg"), "per hand", or an
+                             //   unresolved word like "Light" when the kg is still to be filled in
+note         string | null   // label only: "attempts", "check set", …
+```
+The same exercise may appear more than once in a day (e.g. a check set and work sets); the engine judges the entry with the most sets — see `progression-engine.md` §5b.
+
 ### Session (`db.sessions`)
 ```
 id              UUID

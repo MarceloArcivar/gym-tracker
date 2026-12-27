@@ -66,6 +66,8 @@ Overload trends, weekly volume, estimated 1RM, etc. — not this build.
 - **Exercise merge** 🎯 — merge one exercise's history into another, removing the source.
 - **Ladder presets library** 🎯 — named, reusable rung ladders.
 
+- **Import a plan from text** 🎯 (added 2026-12-27) — paste a plan in the Notes format (see `user-flows.md` Flow 6), review every line, save as a new active program. Rule-based, offline. Acceptance: pasting the owner's real 4-day plan reads 31 lines with no question and 3 needing a decision (combo split, two "Light" weights); after answering them and saving, Today shows "Muscle-up + Pull"; Weighted pull-up shows "4 × 5 @ +10 kg" with a 2:30 rest; an exercise already in the library (e.g. Back squat) is reused and keeps its history; no existing program, session or set is changed. Out of scope for now: updating a program in place, weekday scheduling, guessing full rung ladders, supersets. Later: "Copy my plan as text" (export in the same format) and a "Convert with AI" prompt helper (copied to the clipboard, the app stays offline).
+
 ## Won't have (this version — binding scope boundaries)
 
 - CSV export — **deferred to a later phase** (set-record shape stays export-friendly so it's an add, not a rebuild).

@@ -69,3 +69,35 @@ This is the emotional heart of the app. Built, not deferred.
 1. On first launch with zero programs, show a welcome screen instead of Today: **"Build my own program"** or **"Start with a sample."**
 2. **Sample path:** pick from 3 pre-built programs (4-Day Push/Pull/Legs + Skill, 3-Day Full Body, 5-Day Body-part Split) → the whole program (exercises, ladders, workouts, targets) loads at once → a review screen lists every day/exercise with "tap to edit," plus "Looks good — start training" or "Edit before starting."
 3. **Build-your-own path:** jumps straight into the Programs screen with the create-program form open.
+4. **Paste-my-own-plan path:** opens the import flow (Flow 6); Save lands on Today.
+
+---
+
+## Flow 6: Import a plan from text (added 2026-12-27)
+
+Entry points: **Program tab → "Import a new program from text"** (or "Import from text" when there's no program), and **onboarding → "Paste my own plan."** Rule-based and offline — no AI, no network.
+
+**Format** (one line each; spacing, capitals, `x`/`×`, `–`/`-` don't matter):
+```
+MONDAY – Muscle-up + Pull                      ← day: any line without "|"; a leading weekday / "Day N" is dropped
+Weighted pull-up | 4x5 | +10 kg | 150s         ← name | sets x target | load | rest (load and rest optional)
+```
+- Target: `4x5` · `3x8-10` (range) · `3x40s` / `1x5 min` (hold → skill-hold) · `3x8/side|leg|arm|hand` · `1x10 attempts` · `3x8s + 10` (two exercises in one line).
+- Load: `50 kg` · `+10 kg` (added) · `20 kg per hand` · `BW` · `Medium band` · any other word (e.g. `Light`) = weight unknown.
+- Rest: `90s` · `2 min` · `1:30` · `-` (no rest timer). `(…)` in a name is kept as a note.
+- Mode rule: duration → skill-hold; else a kg number → weighted; else BW / band → bodyweight ladder (one rung: "Bodyweight" or the band); else weighted with the weight to be decided.
+
+**Paste screen:** big text box, **Paste** (clipboard; a notice explains long-press if the browser blocks it), **Clear**, a collapsible **"Show the format"** with an example and **Copy example**, then **"Read my plan."**
+
+**Review screen — nothing is saved yet:**
+1. Program name (default "My plan") and per-week goal (default = number of days).
+2. Each day (name editable) lists its exercises as they'll be logged, e.g. "Weighted · 4 × 5 @ +10 kg · rest 2:30", tagged **"Matches your library"** (case/punctuation-insensitive name match — history carries over) or **"New"**. The same name on several days becomes one exercise.
+3. **Decisions pinned at the top**, Save blocked until all are answered:
+   - Combo line → "Split into 2" / "Keep as one".
+   - Unknown weight ("what weight is 'Light'?") → type kg, or "Fill in at the first session" (saved as 0 kg, label kept).
+   - A matched library ladder lacks the imported level → pick one of its rungs (asked once per exercise).
+   - Unreadable line (shown in red with the original text) → **Edit line** (re-read) or **Skip line**.
+4. Tap an exercise → sheet to rename it, change its mode (one tap; applies to every line of that name; locked for a library match, which keeps its mode), or leave it out.
+5. **Save as new program** → creates any new exercises, the program and its days in one transaction; the previously active program is kept, just inactive; existing exercises are never changed. Lands on **Today** with the first day suggested.
+
+**Logging an imported plan:** each exercise's rest bar uses its own rest time (`-` = no rest bar); ranges show "8–10"; per side / per hand / added / notes show in the target line.
