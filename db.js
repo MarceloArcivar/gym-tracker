@@ -1,6 +1,6 @@
 // Dexie database instance + schema. See docs/data-model.md for the full spec.
 import Dexie from './lib/dexie.mjs';
-import { newId, now } from './util.js';
+import { newId, now, todayString, MODES } from './util.js';
 
 export const db = new Dexie('gymTracker');
 
@@ -48,6 +48,47 @@ export async function setActiveProgram(programId) {
       }
     }
   });
+}
+
+// Saves an imported plan in one go: any new exercises, a new program (made
+// active; the old one is kept, just inactive) and its days. Existing
+// exercises are referenced, never changed.
+//   newExercises: [{ key, name, mode, rungs }]
+//   days: [{ name, items: [{ exerciseId | exerciseKey, fields }] }]
+export async function createProgramFromPlan({ name, sessionsPerWeekGoal, newExercises, days }) {
+  const t = now();
+  let program;
+  await db.transaction('rw', db.exercises, db.programs, db.workouts, async () => {
+    const idByKey = {};
+    for (const ex of newExercises) {
+      const record = { id: newId(), name: ex.name, mode: ex.mode, muscles: [], modifiedAt: t };
+      if (ex.mode === MODES.WEIGHTED) record.increment = 2.5;
+      else record.rungs = ex.rungs;
+      await db.exercises.put(record);
+      idByKey[ex.key] = record.id;
+    }
+
+    for (const p of await db.programs.toArray()) {
+      if (p.isActive) await db.programs.update(p.id, { isActive: false, modifiedAt: t });
+    }
+    program = {
+      id: newId(), name, startedAt: todayString(), sessionsPerWeekGoal,
+      isActive: true, version: 1, previousVersionId: null, modifiedAt: t
+    };
+    await db.programs.put(program);
+
+    for (const [order, day] of days.entries()) {
+      await db.workouts.put({
+        id: newId(),
+        programId: program.id,
+        name: day.name,
+        order,
+        exercises: day.items.map((it, i) => ({ exerciseId: it.exerciseId ?? idByKey[it.exerciseKey], order: i, ...it.fields })),
+        modifiedAt: t
+      });
+    }
+  });
+  return program;
 }
 
 // ---------- Workouts ----------

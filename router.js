@@ -25,7 +25,7 @@ const RENDERERS = {
     onSettings: openSettings,
     justFinished: !!opts.finished
   }),
-  program: renderProgramScreen,
+  program: () => renderProgramScreen({ onGoToday: () => showScreen('today') }),
   exercises: renderExercisesScreen,
   body: renderBodyScreen
 };

@@ -1,13 +1,15 @@
 // Program screen: active program header, its days, create-program form.
 import { db, getActiveProgram, createProgram, setActiveProgram, getWorkoutsForProgram, createWorkout } from './db.js';
 import { renderWorkoutEditor } from './workouts.js';
+import { renderPlanImportScreen } from './plan-import-screen.js';
 import { escapeHtml, todayString, humanDate, plural } from './util.js';
 import { icon } from './ui.js';
 
 const section = () => document.getElementById('screen-program');
 
-let view = 'overview'; // 'overview' | 'create' | 'day'
+let view = 'overview'; // 'overview' | 'create' | 'day' | 'import'
 let currentWorkoutId = null;
+let goToday = null;
 
 // Called by onboarding's "Build my own" path so the Program tab opens
 // straight into the create-program form instead of the (empty) overview.
@@ -15,8 +17,16 @@ export function openCreateForm() {
   view = 'create';
 }
 
-export async function renderProgramScreen() {
-  if (view === 'day') {
+// The router passes onGoToday so a saved import can land on Today.
+export async function renderProgramScreen(opts = {}) {
+  if (opts.onGoToday) goToday = opts.onGoToday;
+  if (view === 'import') {
+    await renderPlanImportScreen(section(), {
+      backLabel: 'Program',
+      onBack: backToOverview,
+      onSaved: () => { view = 'overview'; if (goToday) goToday(); else renderProgramScreen(); }
+    });
+  } else if (view === 'day') {
     await renderWorkoutEditor(currentWorkoutId, backToOverview);
   } else if (view === 'create') {
     renderCreateForm();
@@ -39,11 +49,13 @@ async function renderOverview() {
       <h1 class="h-title">Program</h1>
       <div class="empty-state">No program yet.</div>
       <button type="button" class="btn" id="p-create">${icon('plus')}Create a program</button>
+      <button type="button" class="btn btn-ghost" id="p-import">${icon('note')}Import from text</button>
     `;
     document.getElementById('p-create').addEventListener('click', () => {
       view = 'create';
       renderProgramScreen();
     });
+    document.getElementById('p-import').addEventListener('click', openImport);
     return;
   }
 
@@ -64,6 +76,7 @@ async function renderOverview() {
         `).join('')}</div>`
     }
     <button type="button" class="btn btn-ghost p-add-day" id="p-add-day">${icon('plus')}Add a day</button>
+    <button type="button" class="btn btn-soft" id="p-import">${icon('note')}Import a new program from text</button>
     <div class="card soon-card" aria-disabled="true">
       <div><div class="soon-title">Revise program</div><div class="soon-sub">Coming later</div></div>
       <span class="pill pill-line">Soon</span>
@@ -77,12 +90,19 @@ async function renderOverview() {
       renderProgramScreen();
     });
   });
+  document.getElementById('p-import').addEventListener('click', openImport);
   document.getElementById('p-add-day').addEventListener('click', async () => {
     const workout = await createWorkout({ programId: program.id, name: `Day ${workouts.length + 1}` });
     currentWorkoutId = workout.id;
     view = 'day';
     renderProgramScreen();
   });
+}
+
+function openImport() {
+  view = 'import';
+  window.scrollTo(0, 0);
+  renderProgramScreen();
 }
 
 function renderCreateForm() {
