@@ -2,16 +2,16 @@
 // best set, a trend of the best set per session, then past sessions grouped
 // (tap to expand, tap a set to edit — edits re-feed the progression engine).
 // Nested inside the Exercises tab, same pattern as workouts.js inside Program.
-import { db, updateSet, clearSet } from './db.js';
+import { db } from './db.js';
 import { getProgressionState, applyProgression } from './progression.js';
 import {
   MODES, escapeHtml, modeLabel, humanDate, formatKg, formatSet, formatSetsSummary,
   bestSet, compareSets, setScore, titleHtml, plural, isAddedLoad, isLevelUp
 } from './util.js';
-import { icon, confirmSheet, noticeSheet, modeIconHtml } from './ui.js';
+import { icon, modeIconHtml } from './ui.js';
+import { renderSetEditor } from './set-editor.js';
 
 const section = () => document.getElementById('screen-exercises');
-const QUALITIES = ['Clean', 'Wobbly', 'Wall touch'];
 
 let view = 'list'; // 'list' | 'edit-set'
 let editingSetId = null;
@@ -19,7 +19,11 @@ let openSessionId = null;
 
 export async function renderExerciseHistoryScreen(exerciseId, onBack, onEdit) {
   if (view === 'edit-set') {
-    await renderEditSet(exerciseId, onBack, onEdit);
+    await renderSetEditor({
+      section: section(),
+      setId: editingSetId,
+      onDone: () => { view = 'list'; editingSetId = null; renderExerciseHistoryScreen(exerciseId, onBack, onEdit); }
+    });
   } else {
     await renderList(exerciseId, onBack, onEdit);
   }
@@ -29,10 +33,6 @@ function resetState() {
   view = 'list';
   editingSetId = null;
   openSessionId = null;
-}
-
-function isClearedSet(set) {
-  return set.skipped && set.weight == null && set.reps == null && set.rung == null && set.duration == null;
 }
 
 function sparklineSvg(values) {
@@ -218,98 +218,4 @@ function sessionGroupHtml(g, exercise) {
       ` : ''}
     </div>
   `;
-}
-
-async function renderEditSet(exerciseId, onBack, onEdit) {
-  const set = await db.sets.get(editingSetId);
-  const exercise = await db.exercises.get(exerciseId);
-  const session = set ? await db.sessions.get(set.sessionId) : null;
-  const rerender = () => renderExerciseHistoryScreen(exerciseId, onBack, onEdit);
-
-  if (!set) { view = 'list'; editingSetId = null; await renderList(exerciseId, onBack, onEdit); return; }
-  const cleared = isClearedSet(set);
-  const added = isAddedLoad(session?.targetsSnapshot, exerciseId);
-
-  const rungSelect = () => `
-    <div class="field">
-      <label class="fl" for="es-rung">Rung</label>
-      <select id="es-rung">${exercise.rungs.map((r) => `<option value="${escapeHtml(r)}" ${r === set.rung ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}</select>
-    </div>`;
-
-  section().innerHTML = `
-    <button type="button" class="back-btn" id="es-back">${icon('chevronLeft')}${escapeHtml(exercise.name)}</button>
-    <h1 class="h-title">Edit set</h1>
-    <div class="h-sub">${escapeHtml(humanDate(session?.date))}</div>
-    ${exercise.mode === MODES.WEIGHTED ? `
-      <div class="field-row">
-        <div class="field"><label class="fl" for="es-weight">${added ? 'Added weight (kg)' : 'Weight (kg)'}</label><input type="text" inputmode="decimal" id="es-weight" value="${set.weight ?? 0}"></div>
-        <div class="field"><label class="fl" for="es-reps">Reps</label><input type="text" inputmode="numeric" id="es-reps" value="${set.reps ?? 0}"></div>
-      </div>
-    ` : exercise.mode === MODES.BODYWEIGHT_PROGRESSION ? `
-      ${rungSelect()}
-      <div class="field"><label class="fl" for="es-reps">Reps</label><input type="text" inputmode="numeric" id="es-reps" value="${set.reps ?? 0}"></div>
-    ` : `
-      ${rungSelect()}
-      <div class="field"><label class="fl" for="es-duration">Duration (seconds)</label><input type="text" inputmode="numeric" id="es-duration" value="${set.duration ?? 0}"></div>
-      <div class="field">
-        <label class="fl" for="es-quality">Quality</label>
-        <select id="es-quality">${QUALITIES.map((q) => `<option ${q === (set.quality || 'Clean') ? 'selected' : ''}>${q}</option>`).join('')}</select>
-      </div>
-    `}
-    <div class="field"><label class="fl" for="es-note">Note</label><input type="text" id="es-note" value="${escapeHtml(set.comment || '')}"></div>
-    ${cleared ? '' : `
-    <div class="card-actions">
-      <button type="button" class="pill pill-line pill-btn" id="es-toggle-skip">${set.skipped ? 'Mark not skipped' : 'Mark skipped'}</button>
-      <button type="button" class="pill pill-line pill-btn danger" id="es-clear">Clear set</button>
-    </div>`}
-    <div class="warn-note">${cleared
-      ? 'This set was cleared. To log it again, type what you did and tap Save changes.'
-      : 'Editing this may change the progression note for this exercise.'}</div>
-    <button type="button" class="btn" id="es-save">Save changes</button>
-  `;
-
-  document.getElementById('es-back').addEventListener('click', () => { view = 'list'; editingSetId = null; rerender(); });
-  document.getElementById('es-toggle-skip')?.addEventListener('click', async () => {
-    await updateSet(set.id, { skipped: !set.skipped });
-    view = 'list';
-    rerender();
-  });
-  document.getElementById('es-clear')?.addEventListener('click', async () => {
-    const when = humanDate(session?.date);
-    const ok = await confirmSheet({
-      title: 'Clear this set?',
-      message: set.done
-        ? `${formatSet(exercise, set, { added })} from ${when} will be emptied and kept as a skipped set. Its values and note are removed for good. This can't be undone.`
-        : `This skipped set from ${when} will be emptied. Its values and note are removed for good. This can't be undone.`,
-      confirmLabel: 'Clear set',
-      danger: true
-    });
-    if (!ok) return;
-    try {
-      await clearSet(set.id);
-    } catch (err) {
-      console.error(err);
-      noticeSheet({ title: "Couldn't clear that set", message: 'Nothing was changed. Please try again.' });
-      return;
-    }
-    view = 'list';
-    editingSetId = null;
-    rerender();
-  });
-  document.getElementById('es-save').addEventListener('click', async () => {
-    const num = (id) => Number(String(document.getElementById(id).value).replace(',', '.')) || 0;
-    const comment = document.getElementById('es-note').value.trim();
-    let fields;
-    if (exercise.mode === MODES.WEIGHTED) {
-      fields = { weight: num('es-weight'), reps: num('es-reps') };
-    } else if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
-      fields = { rung: document.getElementById('es-rung').value, reps: num('es-reps') };
-    } else {
-      fields = { rung: document.getElementById('es-rung').value, duration: num('es-duration'), quality: document.getElementById('es-quality').value };
-    }
-    await updateSet(set.id, { comment, done: true, skipped: false, ...fields });
-    view = 'list';
-    editingSetId = null;
-    rerender();
-  });
 }
