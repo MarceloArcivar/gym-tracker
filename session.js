@@ -10,7 +10,7 @@ import { getProgressionState, applyProgression } from './progression.js';
 import {
   MODES, escapeHtml, modeLabel, newId, now, todayString, humanDate,
   formatKg, formatSetsSummary, formatSet, compareSets, bestSet, titleHtml,
-  buildChunks, targetRepsFor, targetText, isAddedLoad
+  buildChunks, targetRepsFor, targetText, isAddedLoad, compareSessions
 } from './util.js';
 import { primeSound, tickHoldEnding, tickRestEnding, chimeLevelUp, soundToggleHtml, wireSoundToggle } from './sound.js';
 import { icon, openSheet, confirmSheet, noticeSheet, closeActiveSheet, modeIconHtml, wait, replayAnimation, countUp, prefersReducedMotion } from './ui.js';
@@ -1305,9 +1305,9 @@ async function renderCompletion(session, sets, items) {
     const prevVolume = workoutTotals(prev.sets, exerciseById).kg;
     if (prevVolume > 0 || volume > 0) volumeDelta = volume - prevVolume;
     for (const ex of exerciseList) {
-      const thisTime = bestSet(ex, doneSets.filter((s) => s.exerciseId === ex.id));
-      const lastTime = bestSet(ex, prev.sets.filter((s) => s.exerciseId === ex.id));
-      if (thisTime && lastTime && compareSets(ex, thisTime, lastTime) > 0) improved.push(ex.name);
+      const thisSets = doneSets.filter((s) => s.exerciseId === ex.id);
+      const lastSets = prev.sets.filter((s) => s.exerciseId === ex.id);
+      if (thisSets.length && lastSets.length && compareSessions(ex, thisSets, lastSets) > 0) improved.push(ex.name);
     }
   }
 

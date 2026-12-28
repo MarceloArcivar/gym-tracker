@@ -180,6 +180,26 @@ export function compareSets(exercise, a, b) {
     : (a.duration || 0) - (b.duration || 0);
 }
 
+// Positive when session A (one exercise's done sets) beats session B. Mirrors the
+// engine's measure (sessionPerformance in progression.js): keep the two in step.
+// Weighted: kg × reps (total reps when both are all 0 kg). Ladder/hold: the
+// hardest rung reached first, then total reps or seconds.
+export function compareSessions(exercise, setsA, setsB) {
+  const sum = (sets, fn) => sets.reduce((total, s) => total + fn(s), 0);
+  const reps = (s) => s.reps || 0;
+  if (exercise.mode === MODES.WEIGHTED) {
+    const kgA = sum(setsA, (s) => (s.weight || 0) * reps(s));
+    const kgB = sum(setsB, (s) => (s.weight || 0) * reps(s));
+    if (kgA === 0 && kgB === 0) return sum(setsA, reps) - sum(setsB, reps);
+    return kgA - kgB;
+  }
+  const level = (sets) => Math.max(-1, ...sets.map((s) => rungPos(exercise, s.rung)));
+  const byLevel = level(setsA) - level(setsB);
+  if (byLevel) return byLevel;
+  const amount = exercise.mode === MODES.BODYWEIGHT_PROGRESSION ? reps : (s) => s.duration || 0;
+  return sum(setsA, amount) - sum(setsB, amount);
+}
+
 export function bestSet(exercise, sets) {
   return sets.reduce((best, s) => (!best || compareSets(exercise, s, best) > 0 ? s : best), null);
 }
