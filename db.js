@@ -250,8 +250,8 @@ export async function createSets(sets) {
   await db.sets.bulkPut(sets);
 }
 
-export async function updateSet(id, changes) {
-  await db.sets.update(id, { ...changes, modifiedAt: now() });
+export async function updateSet(id, changes, { touch = true } = {}) {
+  await db.sets.update(id, touch ? { ...changes, modifiedAt: now() } : changes);
 }
 
 // modifiedAt is deliberately left alone so clearing an old set can't revive that session for 12 h.

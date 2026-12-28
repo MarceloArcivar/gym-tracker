@@ -60,7 +60,8 @@ export async function renderSetEditor({ section, setId, backLabel, onDone }) {
   document.getElementById('es-back').addEventListener('click', () => onDone());
   document.getElementById('es-toggle-skip')?.addEventListener('click', async () => {
     try {
-      await updateSet(set.id, { skipped: !set.skipped });
+      // touch: false so editing an old set can't revive that session for 12 h (same as clearSet).
+      await updateSet(set.id, { skipped: !set.skipped }, { touch: false });
     } catch (err) {
       console.error(err);
       noticeSheet({ title: "Couldn't update that set", message: 'Nothing was changed. Please try again.' });
@@ -100,7 +101,7 @@ export async function renderSetEditor({ section, setId, backLabel, onDone }) {
       fields = { rung: document.getElementById('es-rung').value, duration: num('es-duration'), quality: document.getElementById('es-quality').value };
     }
     try {
-      await updateSet(set.id, { comment, done: true, skipped: false, ...fields });
+      await updateSet(set.id, { comment, done: true, skipped: false, ...fields }, { touch: false });
     } catch (err) {
       console.error(err);
       noticeSheet({ title: "Couldn't save that set", message: 'Nothing was changed. Please try again.' });
