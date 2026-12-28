@@ -254,6 +254,14 @@ export async function updateSet(id, changes) {
   await db.sets.update(id, { ...changes, modifiedAt: now() });
 }
 
+// modifiedAt is deliberately left alone so clearing an old set can't revive that session for 12 h.
+export async function clearSet(id) {
+  await db.sets.update(id, {
+    weight: null, reps: null, rung: null, duration: null, quality: null,
+    comment: '', done: false, skipped: true
+  });
+}
+
 export async function deleteSet(id) {
   await db.sets.delete(id);
 }

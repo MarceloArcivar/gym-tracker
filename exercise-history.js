@@ -2,13 +2,13 @@
 // best set, a trend of the best set per session, then past sessions grouped
 // (tap to expand, tap a set to edit — edits re-feed the progression engine).
 // Nested inside the Exercises tab, same pattern as workouts.js inside Program.
-import { db, updateSet, deleteSet } from './db.js';
+import { db, updateSet, clearSet } from './db.js';
 import { getProgressionState, applyProgression } from './progression.js';
 import {
   MODES, escapeHtml, modeLabel, humanDate, formatKg, formatSet, formatSetsSummary,
   bestSet, compareSets, setScore, titleHtml, plural
 } from './util.js';
-import { icon, confirmSheet, modeIconHtml } from './ui.js';
+import { icon, confirmSheet, noticeSheet, modeIconHtml } from './ui.js';
 
 const section = () => document.getElementById('screen-exercises');
 const QUALITIES = ['Clean', 'Wobbly', 'Wall touch'];
@@ -245,7 +245,7 @@ async function renderEditSet(exerciseId, onBack, onEdit) {
     <div class="field"><label class="fl" for="es-note">Note</label><input type="text" id="es-note" value="${escapeHtml(set.comment || '')}"></div>
     <div class="card-actions">
       <button type="button" class="pill pill-line pill-btn" id="es-toggle-skip">${set.skipped ? 'Mark not skipped' : 'Mark skipped'}</button>
-      <button type="button" class="pill pill-line pill-btn danger" id="es-delete">Delete set</button>
+      <button type="button" class="pill pill-line pill-btn danger" id="es-clear">Clear set</button>
     </div>
     <div class="warn-note">Editing this may change the progression note for this exercise.</div>
     <button type="button" class="btn" id="es-save">Save changes</button>
@@ -257,16 +257,26 @@ async function renderEditSet(exerciseId, onBack, onEdit) {
     view = 'list';
     rerender();
   });
-  document.getElementById('es-delete').addEventListener('click', async () => {
+  document.getElementById('es-clear').addEventListener('click', async () => {
+    const when = humanDate(session?.date);
     const ok = await confirmSheet({
-      title: 'Delete this set?',
-      message: `${formatSet(exercise, set)} from ${humanDate(session?.date)} will be removed for good. This can't be undone.`,
-      confirmLabel: 'Delete set',
+      title: 'Clear this set?',
+      message: set.done
+        ? `${formatSet(exercise, set)} from ${when} will be emptied and kept as a skipped set. Its values and note are removed for good. This can't be undone.`
+        : `This skipped set from ${when} will be emptied. Its values and note are removed for good. This can't be undone.`,
+      confirmLabel: 'Clear set',
       danger: true
     });
     if (!ok) return;
-    await deleteSet(set.id);
+    try {
+      await clearSet(set.id);
+    } catch (err) {
+      console.error(err);
+      noticeSheet({ title: "Couldn't clear that set", message: 'Nothing was changed. Please try again.' });
+      return;
+    }
     view = 'list';
+    editingSetId = null;
     rerender();
   });
   document.getElementById('es-save').addEventListener('click', async () => {
