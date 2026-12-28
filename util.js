@@ -122,9 +122,18 @@ function durationText(sec) {
   return sec >= 60 && sec % 60 === 0 ? `${sec / 60} min` : `${sec}s`;
 }
 
+function loadNotes(item) {
+  return (item?.loadNote || '').split(',').map((n) => n.trim()).filter(Boolean);
+}
+
+// True when a session's plan (its targetsSnapshot) marks this exercise's weight as added ("+10 kg").
+export function isAddedLoad(items, exerciseId) {
+  return (items || []).some((it) => it.exerciseId === exerciseId && loadNotes(it).includes('added'));
+}
+
 // "+10 kg", "20 kg per hand", or a label like "Light" when the kg isn't known yet.
 function loadText(item) {
-  const notes = (item.loadNote || '').split(',').map((n) => n.trim()).filter(Boolean);
+  const notes = loadNotes(item);
   const added = notes.includes('added');
   const others = notes.filter((n) => n !== 'added').join(' ');
   if (item.weight > 0) return `${added ? '+' : ''}${formatKg(item.weight)} kg${others ? ` ${others}` : ''}`;
@@ -184,20 +193,24 @@ export function setScore(exercise, set) {
   return rungPos(exercise, set.rung) * unit + (exercise.mode === MODES.BODYWEIGHT_PROGRESSION ? (set.reps || 0) : (set.duration || 0));
 }
 
-export function formatSet(exercise, set) {
-  if (exercise.mode === MODES.WEIGHTED) return `${formatKg(set.weight)} kg × ${set.reps}`;
+function plusFor(added, weight) {
+  return added && weight > 0 ? '+' : '';
+}
+
+export function formatSet(exercise, set, { added } = {}) {
+  if (exercise.mode === MODES.WEIGHTED) return `${plusFor(added, set.weight)}${formatKg(set.weight)} kg × ${set.reps}`;
   if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) return `${set.rung} × ${set.reps}`;
   return `${set.rung} · ${set.duration}s`;
 }
 
 // "60 kg × 8, 8, 7" · "Tuck × 5, 5, 4" · "Hold · 30s, 28s" — mixed levels list each set.
-export function formatSetsSummary(exercise, sets) {
+export function formatSetsSummary(exercise, sets, { added } = {}) {
   if (!sets || sets.length === 0) return '';
   if (exercise.mode === MODES.WEIGHTED) {
     const same = sets.every((s) => s.weight === sets[0].weight);
     return same
-      ? `${formatKg(sets[0].weight)} kg × ${sets.map((s) => s.reps).join(', ')}`
-      : `${sets.map((s) => `${formatKg(s.weight)}×${s.reps}`).join(', ')} kg`;
+      ? `${plusFor(added, sets[0].weight)}${formatKg(sets[0].weight)} kg × ${sets.map((s) => s.reps).join(', ')}`
+      : `${sets.map((s) => `${plusFor(added, s.weight)}${formatKg(s.weight)}×${s.reps}`).join(', ')} kg`;
   }
   const same = sets.every((s) => s.rung === sets[0].rung);
   if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {

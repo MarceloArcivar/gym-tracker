@@ -6,7 +6,7 @@ import { db, updateSet, clearSet } from './db.js';
 import { getProgressionState, applyProgression } from './progression.js';
 import {
   MODES, escapeHtml, modeLabel, humanDate, formatKg, formatSet, formatSetsSummary,
-  bestSet, compareSets, setScore, titleHtml, plural
+  bestSet, compareSets, setScore, titleHtml, plural, isAddedLoad
 } from './util.js';
 import { icon, confirmSheet, noticeSheet, modeIconHtml } from './ui.js';
 
@@ -66,22 +66,29 @@ async function loadHistory(exerciseId) {
 
   const groups = sessions.map((session) => {
     const sets = allSets.filter((s) => s.sessionId === session.id && (s.done || s.skipped)).sort((a, b) => a.order - b.order);
-    return { session, workout: workoutById[session.workoutId], sets, done: sets.filter((s) => s.done) };
+    return {
+      session, workout: workoutById[session.workoutId], sets, done: sets.filter((s) => s.done),
+      added: isAddedLoad(session.targetsSnapshot, exerciseId)
+    };
   }).filter((g) => g.sets.length > 0);
 
   // Oldest first, to mark which sessions set a new best at the time.
   groups.sort((a, b) => (a.session.date !== b.session.date ? (a.session.date < b.session.date ? -1 : 1) : a.session.modifiedAt - b.session.modifiedAt));
   let runningBest = null;
+  let bestAdded = false;
   for (const g of groups) {
     g.best = bestSet(exercise, g.done);
     g.isPR = !!(g.best && runningBest && compareSets(exercise, g.best, runningBest) > 0);
-    if (g.best && (!runningBest || compareSets(exercise, g.best, runningBest) > 0)) runningBest = g.best;
+    if (g.best && (!runningBest || compareSets(exercise, g.best, runningBest) > 0)) {
+      runningBest = g.best;
+      bestAdded = g.added;
+    }
   }
-  return { exercise, groups, workoutIds, workoutById, best: runningBest };
+  return { exercise, groups, workoutIds, workoutById, best: runningBest, bestAdded };
 }
 
 async function renderList(exerciseId, onBack, onEdit) {
-  const { exercise, groups, workoutIds, workoutById, best } = await loadHistory(exerciseId);
+  const { exercise, groups, workoutIds, workoutById, best, bestAdded } = await loadHistory(exerciseId);
   if (!exercise) { resetState(); onBack(); return; }
 
   const states = [];
@@ -111,11 +118,11 @@ async function renderList(exerciseId, onBack, onEdit) {
       </div>
     ` : ''}
 
-    ${best ? `<div class="hist-pills"><span class="pill pill-gold">Best · ${escapeHtml(formatSet(exercise, best))}</span><span class="pill pill-line">${plural(groups.length, 'session')}</span></div>` : ''}
+    ${best ? `<div class="hist-pills"><span class="pill pill-gold">Best · ${escapeHtml(formatSet(exercise, best, { added: bestAdded }))}</span><span class="pill pill-line">${plural(groups.length, 'session')}</span></div>` : ''}
 
     ${trendGroups.length >= 2 ? `
       <div class="card trend-card">
-        <div class="trend-ends"><span>${escapeHtml(formatSet(exercise, trendGroups[0].best))}</span><span class="latest">${escapeHtml(formatSet(exercise, trendGroups[trendGroups.length - 1].best))}</span></div>
+        <div class="trend-ends"><span>${escapeHtml(formatSet(exercise, trendGroups[0].best, { added: trendGroups[0].added }))}</span><span class="latest">${escapeHtml(formatSet(exercise, trendGroups[trendGroups.length - 1].best, { added: trendGroups[trendGroups.length - 1].added }))}</span></div>
         ${sparklineSvg(trendGroups.map((g) => setScore(exercise, g.best)))}
         <div class="trend-caption"><span>Best set per session</span><span>${escapeHtml(humanDate(trendGroups[0].session.date))} → ${escapeHtml(humanDate(trendGroups[trendGroups.length - 1].session.date))}</span></div>
       </div>
@@ -185,7 +192,7 @@ function nudgeHtml(workout, state, exercise) {
 
 function sessionGroupHtml(g, exercise) {
   const skipped = g.sets.filter((s) => s.skipped).length;
-  const summary = g.done.length > 0 ? formatSetsSummary(exercise, g.done) : 'All sets skipped';
+  const summary = g.done.length > 0 ? formatSetsSummary(exercise, g.done, { added: g.added }) : 'All sets skipped';
   const open = openSessionId === g.session.id;
   return `
     <div class="hist-group ${open ? 'open' : ''}">
@@ -202,7 +209,7 @@ function sessionGroupHtml(g, exercise) {
           ${g.sets.map((s, i) => `
             <button type="button" class="hist-set ${s.skipped ? 'skipped' : ''}" data-edit-set="${s.id}">
               <span class="sn">${i + 1}</span>
-              <span class="hs-val">${s.skipped ? 'Skipped' : escapeHtml(formatSet(exercise, s))}${s.comment ? ` · “${escapeHtml(s.comment)}”` : ''}</span>
+              <span class="hs-val">${s.skipped ? 'Skipped' : escapeHtml(formatSet(exercise, s, { added: g.added }))}${s.comment ? ` · “${escapeHtml(s.comment)}”` : ''}</span>
               <span class="hs-edit">Edit</span>
             </button>
           `).join('')}
@@ -220,6 +227,7 @@ async function renderEditSet(exerciseId, onBack, onEdit) {
 
   if (!set) { view = 'list'; editingSetId = null; await renderList(exerciseId, onBack, onEdit); return; }
   const cleared = isClearedSet(set);
+  const added = isAddedLoad(session?.targetsSnapshot, exerciseId);
 
   const rungSelect = () => `
     <div class="field">
@@ -233,7 +241,7 @@ async function renderEditSet(exerciseId, onBack, onEdit) {
     <div class="h-sub">${escapeHtml(humanDate(session?.date))}</div>
     ${exercise.mode === MODES.WEIGHTED ? `
       <div class="field-row">
-        <div class="field"><label class="fl" for="es-weight">Weight (kg)</label><input type="text" inputmode="decimal" id="es-weight" value="${set.weight ?? 0}"></div>
+        <div class="field"><label class="fl" for="es-weight">${added ? 'Added weight (kg)' : 'Weight (kg)'}</label><input type="text" inputmode="decimal" id="es-weight" value="${set.weight ?? 0}"></div>
         <div class="field"><label class="fl" for="es-reps">Reps</label><input type="text" inputmode="numeric" id="es-reps" value="${set.reps ?? 0}"></div>
       </div>
     ` : exercise.mode === MODES.BODYWEIGHT_PROGRESSION ? `
@@ -270,7 +278,7 @@ async function renderEditSet(exerciseId, onBack, onEdit) {
     const ok = await confirmSheet({
       title: 'Clear this set?',
       message: set.done
-        ? `${formatSet(exercise, set)} from ${when} will be emptied and kept as a skipped set. Its values and note are removed for good. This can't be undone.`
+        ? `${formatSet(exercise, set, { added })} from ${when} will be emptied and kept as a skipped set. Its values and note are removed for good. This can't be undone.`
         : `This skipped set from ${when} will be emptied. Its values and note are removed for good. This can't be undone.`,
       confirmLabel: 'Clear set',
       danger: true
