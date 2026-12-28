@@ -5,6 +5,7 @@
 // import each other for navigation.
 import { db } from './db.js';
 import { renderTodayScreen } from './home.js';
+import { renderProgressScreen } from './progress-screen.js';
 import { renderProgramScreen, openCreateForm } from './programs.js';
 import { renderExercisesScreen } from './exercises.js';
 import { renderOnboardingScreen } from './onboarding.js';
@@ -15,8 +16,8 @@ import { renderSettingsScreen } from './settings.js';
 import { renderPastWorkoutsScreen } from './past-workouts.js';
 import { icon, replayAnimation } from './ui.js';
 
-const TABS = ['today', 'program', 'exercises', 'body'];
-const TAB_LABELS = { today: 'Today', program: 'Program', exercises: 'Exercises', body: 'Body' };
+const TABS = ['today', 'progress', 'program', 'exercises', 'body'];
+const TAB_LABELS = { today: 'Today', progress: 'Progress', program: 'Program', exercises: 'Exercises', body: 'Body' };
 const FULL_SCREENS = ['onboarding', 'session', 'settings', 'past-workouts'];
 
 const RENDERERS = {
@@ -27,6 +28,7 @@ const RENDERERS = {
     onPastWorkouts: () => openPastWorkouts('today'),
     justFinished: !!opts.finished
   }),
+  progress: (opts) => renderProgressScreen({ keepPeriod: !!opts.keepPeriod }),
   program: () => renderProgramScreen({ onGoToday: () => showScreen('today') }),
   exercises: renderExercisesScreen,
   body: renderBodyScreen
