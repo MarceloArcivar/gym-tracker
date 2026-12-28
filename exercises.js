@@ -2,7 +2,7 @@
 // add/edit form (delete lives here, with a usage guard).
 import { db, createExercise, updateExercise, deleteExercise, getExerciseUsage } from './db.js';
 import { listLadderPresets, saveLadderPreset } from './presets.js';
-import { renderExerciseHistoryScreen } from './exercise-history.js';
+import { renderExerciseHistoryScreen, resetExerciseHistory } from './exercise-history.js';
 import { MUSCLES, MODES, WEIGHT_INCREMENTS, escapeHtml, modeLabel, plural, isUntagged } from './util.js';
 import { icon, modeIconHtml, confirmSheet } from './ui.js';
 
@@ -26,9 +26,15 @@ export function openExerciseHistory(exerciseId, { backLabel, onBack }) {
   historyExerciseId = exerciseId;
   editingId = null;
   historyReturn = { label: backLabel, onBack };
+  resetExerciseHistory();
 }
 
-export async function renderExercisesScreen() {
+export async function renderExercisesScreen(opts = {}) {
+  if (opts.fromTab && historyReturn) {
+    historyReturn = null;
+    view = 'list';
+    historyExerciseId = null;
+  }
   if (view === 'form') {
     await renderForm();
   } else if (view === 'history') {

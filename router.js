@@ -94,7 +94,7 @@ function initTabs() {
   document.querySelectorAll('.tab').forEach((button) => {
     const tab = button.dataset.tab;
     button.innerHTML = `${icon(tab)}<span class="tab-label">${TAB_LABELS[tab]}</span>`;
-    button.addEventListener('click', () => showScreen(tab));
+    button.addEventListener('click', () => showScreen(tab, { fromTab: true }));
   });
 }
 

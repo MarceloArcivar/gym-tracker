@@ -35,6 +35,10 @@ function resetState() {
   openSessionId = null;
 }
 
+export function resetExerciseHistory() {
+  resetState();
+}
+
 function sparklineSvg(values) {
   if (values.length < 2) return '';
   const w = 300, h = 48, pad = 5;
