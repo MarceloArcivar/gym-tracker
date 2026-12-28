@@ -1,6 +1,6 @@
 # Data Model — Personal Gym Tracker
 
-Defines the Dexie schema (`db.js`) plus embedded field shapes. Every table's records carry a stable `id` (UUID via `crypto.randomUUID()`) and `modifiedAt` (epoch ms) for future-sync-readiness — **no sync is built.**
+Describes the Dexie schema in `db.js` as it is today (database `gymTracker`, **version 1** — it has never been bumped) plus the embedded field shapes. Every table's records carry a stable `id` (UUID via `crypto.randomUUID()`) and `modifiedAt` (epoch ms) for future-sync-readiness — **no sync is built.**
 
 > **Module note:** in the rebuild, `db.js` is an ES module that `export`s the `db` instance and the read/write helpers. Screens `import` what they need. No globals.
 
@@ -30,22 +30,27 @@ Defines the Dexie schema (`db.js`) plus embedded field shapes. Every table's rec
 id            UUID
 name          string
 mode          'weighted' | 'bodyweight-progression' | 'skill-hold'
-muscles       string[]           // one primary muscle in practice; schema allows many
+muscles       string[]           // one primary muscle from MUSCLES; [] for exercises made by Import from text
 modifiedAt    number
 
-// mode = 'weighted' only:
-increment     number             // kg the engine suggests adding (e.g. 2.5)
+// mode = 'weighted':
+increment     number             // kg the engine suggests adding; one of WEIGHT_INCREMENTS [1, 1.25, 2, 2.5, 5]; 2.5 if missing
 
-// mode = 'bodyweight-progression' | 'skill-hold' only:
+// mode = 'bodyweight-progression' | 'skill-hold':
 rungs         string[]           // ordered easiest→hardest, e.g. ['Tuck','Advanced tuck','Straddle','Full']
 ```
-Indexed on `id, name, mode`. **Deletion guard:** deleting is blocked if the exercise is used in any Workout or has any logged Sets.
+Indexed on `id, name, mode`.
+- `MUSCLES` (in `util.js`): Chest, Back, Shoulders, Arms, Legs, Core, Full body. The exercise form always saves exactly one.
+- **Deletion guard:** deleting is blocked if the exercise is used in any Workout or has any Sets (`getExerciseUsage`).
+- **Mode lock:** the form won't change `mode` once the exercise has any Sets.
+- **Leftover fields:** an exercise converted by Settings → Check my library (weighted → ladder) keeps its old `increment`. Fields of the "other" mode can exist on a record; code must read by `mode`, not by which fields are present.
+- **Name matching:** Import from text matches library exercises by name, ignoring case and punctuation, and the library's mode wins. Loading a sample reuses a library exercise only when name **and** mode match. Both rules are deliberate (decided 2026-12-28).
 
 ### LadderPreset (`db.ladderPresets`)
 ```
 id  UUID · name  string · rungs  string[] · modifiedAt  number
 ```
-Copy-source only — loading a preset copies its `rungs` array; no live reference kept.
+Indexed on `id, name`. Copy-source only — loading a preset copies its `rungs` array; no live reference kept.
 
 ### Program (`db.programs`)
 ```
@@ -53,11 +58,14 @@ id                  UUID
 name                string
 startedAt           string (YYYY-MM-DD)
 sessionsPerWeekGoal number
-isActive            boolean       // exactly one true; not indexed (IndexedDB can't index booleans) — found by scan
+isActive            boolean       // at most one true; not indexed (IndexedDB can't index booleans) — found by scan
 version             number        // starts at 1; revision UI is a deferred stub
 previousVersionId   UUID | null
 modifiedAt          number
 ```
+Indexed on `id` only.
+- Creating a program by hand or importing one makes it active; any other program becomes inactive but is **kept**. There is no screen to re-activate an old program, and no way to delete one (see `backlog.md`).
+- `version` is always 1; revision is a backlog idea.
 
 ### Workout (`db.workouts`)
 ```
@@ -68,6 +76,7 @@ order      number
 exercises  WorkoutItem[] // embedded, NOT a separate table
 modifiedAt number
 ```
+Indexed on `id, programId`. Days are listed by `order` (no reorder screen; exercises inside a day can be moved ↑/↓). Deleting a day keeps its sessions and sets.
 
 **WorkoutItem** (embedded in `Workout.exercises[]`):
 ```
@@ -75,14 +84,15 @@ exerciseId  UUID → Exercise.id
 order       number
 sets        number
 
-// weighted:                reps, weight
+// weighted:                reps, weight         (kg; for "added" weight this is the added kg, e.g. 10 for "+10 kg")
 // bodyweight-progression:  targetRung, targetReps
 // skill-hold:              targetRung, targetDuration (seconds)
 ```
+After a library conversion an item may also keep its old `reps`/`weight` next to the new `targetRung`/`targetReps`. Read by the exercise's mode.
 
 Optional WorkoutItem fields (added 2026-12-27 for plan import; also editable in the day editor). Missing/`null` on older items means today's behaviour. Not indexed → **no Dexie version bump**; sessions copy them via `targetsSnapshot`.
 ```
-restSeconds  number | null   // this exercise's rest; null = default (2:00, ±15 carries over); 0 = no rest timer
+restSeconds  number | null   // this exercise's rest; null = default (2:00, a ±15 adjustment carries over); 0 = no rest timer
 repsMax      number | null   // top of a rep range; reps / targetReps stays the bottom. On target = every set reaches repsMax
 perSide      'side' | 'leg' | 'arm' | 'hand' | null   // label only: reps/holds are per side
 loadNote     string | null   // label only: "added" (weight is added to bodyweight, shown "+10 kg"), "per hand", or an
@@ -98,9 +108,13 @@ workoutId       UUID           → Workout.id    // this is how a session's WORK
 programId       UUID           → Program.id
 date            string (YYYY-MM-DD)
 targetsSnapshot WorkoutItem[]  // deep copy at Start; template edits after never affect it
-modifiedAt      number
+modifiedAt      number         // set at creation only
 ```
 Indexed on `id, workoutId, date`.
+- **No "finished" field.** A session is **open** while it has at least one set neither done nor skipped **and** its last activity (latest `modifiedAt` of the session or any of its sets) is under **12 h** ago (`isSessionOpen`, `STALE_SESSION_MS` in `db.js`). Otherwise it's treated as finished. Nothing is written when that happens.
+- Tapping Start on a day resumes that day's open session, or creates a new one dated today.
+- **Counts as a workout** (Today's week strip and "Last workout" only) when it has ≥ 3 done sets, or all of them if it planned fewer (`MIN_SETS` in `progress.js`). Progression and history use every set.
+- The library conversion rewrites `targetsSnapshot` of affected sessions **without** touching `modifiedAt`, so old unfinished sessions don't come back to life.
 
 ### Set (`db.sets`)
 ```
@@ -115,18 +129,47 @@ modifiedAt  number
 
 // weighted:                weight, reps
 // bodyweight-progression:  rung, reps
-// skill-hold:              rung, duration (sec), quality ('Clean'|'Wobbly'|'Wall touch')
+// skill-hold:              rung, duration (sec), quality ('Clean'|'Wobbly'|'Wall touch'; 'Clean' by default)
 ```
-Indexed on `id, sessionId, exerciseId`. **One Set shape covers all three modes** (blank fields where inapplicable) — this is also the export-friendly universal-column shape for the future CSV.
+Indexed on `id, sessionId, exerciseId`. **One Set shape covers all three modes.** It is also the column set of the CSV export.
 
-**This is the only table the progression engine reads.** It groups by `(exerciseId, session's workoutId)` and evaluates per `progression-engine.md`. No progression state is stored anywhere — it's always recomputed.
+**How set rows behave — important:**
+- **All rows are created at Start:** one per planned set, in plan order, `order` 0…n-1 across the whole session, each **pre-filled** (never blank). Values come from the same set number the last time this exercise was done anywhere, never below the day's target weight/rung. With no history, they come from the target (or defaults: 8 reps, 5 reps, 20 s).
+- **Rows are never added or removed during a workout.** The screens and the engine rebuild "which sets belong to which exercise" by **counting** rows in `order` against `targetsSnapshot` (`buildChunks` in `util.js`). Deleting a row shifts every later set into the wrong block. *(Exercise History's "Delete set" currently does this — a known bug in `backlog.md`.)*
+- **States:** not started (`done:false, skipped:false`), logged (`done:true`), skipped (`skipped:true`). Skipping **keeps** the pre-filled values; un-skipping restores the set as it was. "Finish workout" marks every not-yet-logged set skipped.
+- **Swap:** re-points the not-yet-logged rows of one exercise block to the new `exerciseId` and re-fills their values. The rows stay where they are.
+- **Carry forward:** logging a set copies its values to the later not-yet-logged sets of the same block (weight+reps / rung+reps / rung for holds).
+- **Library conversion** adds `rung` to sets that had none, keeps their `weight`/`reps`, and does **not** bump `modifiedAt`.
+
+**The progression engine reads the sets, plus each session's `workoutId`, `date` and `targetsSnapshot`, plus the current Workout's target.** It groups by `(exerciseId, session's workoutId)` and evaluates per `progression-engine.md`. No progression state is stored anywhere — it's always recomputed.
 
 ### BodyMetric (`db.bodyMetrics`)
 ```
 id  UUID · date  string (YYYY-MM-DD, unique via '&date') · weightKg
 armsCm · chestCm · waistCm · bellyCm · legsCm  (each number|null) · modifiedAt number
 ```
-One entry per calendar date; re-logging a date edits it.
+One entry per calendar date; re-logging a date edits it. On screen the fields are labelled Upper arm, Chest, Waist, Belly, Thigh. The stored keys keep their original names (`armsCm`, `legsCm`, …).
+
+---
+
+## Files the app produces
+
+- **CSV export** (Settings → Export data): `gym-tracker-sets-YYYY-MM-DD.csv` with columns `date, workout, exercise, mode, order, weight, reps, rung, duration, quality, done, skipped, comment`, and `gym-tracker-body-YYYY-MM-DD.csv` with `date, weightKg, armsCm, chestCm, waistCm, bellyCm, legsCm`.
+- **JSON backup** (Settings → Check my library → Download a backup): `gym-tracker-backup-YYYY-MM-DD.json` = `{ app: 'gym-tracker', schema: 1, savedAt: <epoch ms>, data: { programs, workouts, exercises, ladderPresets, sessions, sets, bodyMetrics } }` — every table, every field. There is no restore yet (`backlog.md`).
+
+## Not stored anywhere
+
+UI state, timers, the sound on/off toggle, progression state, PRs, weekly counts and "session finished". The app uses no `localStorage`.
+
+## Key constants
+
+| Constant | Value | Where |
+|---|---|---|
+| `READY_STREAK` | 3 clean sessions | `progression.js` |
+| `PLATEAU_SESSIONS` | 5 sessions | `progression.js` |
+| `STALE_SESSION_MS` | 12 h | `db.js` |
+| `MIN_SETS` | 3 done sets to count as a workout | `progress.js` |
+| `DEFAULT_REST_MS` | 2:00 | `session.js` |
 
 ---
 

@@ -1,13 +1,13 @@
 # User Flows — Personal Gym Tracker (rebuild)
 
-Plain-language, step-by-step. These describe the app **to be built**. Where a flow depends on the progression engine, it is now in scope (not "target state").
+Plain-language, step-by-step. These describe the app **as it works today**. Planned changes are in `backlog.md`, not here.
 
 ---
 
 ## Flow 1: Starting a session from the split
 
 1. Open the app → lands on **Today**.
-2. Today shows the active Program's name, a hero card for the suggested Workout (whichever day was done longest ago, or never), and a weekly streak strip.
+2. Today shows the date, the active Program's name, a gear (→ Settings, Flow 7), a hero card for the suggested Workout (whichever day was done longest ago, or never — or the open one, with **Resume workout**), the week strip, the last workout, the other days, and a floating timer button (→ Quick timer, Flow 8).
 3. Tap **"Start workout"** on the hero card, or pick a different day from "Or pick another day" — that opens a preview sheet (each exercise with its target, e.g. "3 × 8 @ 30 kg") with **Start workout** / Cancel; nothing is created until Start.
 4. The app creates a Session, snapshots that Workout's current targets into it, and generates one Set row per planned set — **pre-filled** from the same set number the last time that exercise was logged (by session date), never below the day's current target weight/rung; the workout's target if never logged.
    - If this day already has an open session (unfinished and touched in the last 12 hours) it is resumed instead. An unfinished session older than that counts as finished, and a fresh session dated today is created.
@@ -24,16 +24,20 @@ One exercise at a time, shown as a small table of its sets, the first not-yet-do
 
 **Friction target: logging one weighted set is ≤ 2 taps from this screen. Verify during build.**
 
-1. **Weighted:** current set's weight/reps are editable inline (pre-filled). Tap **"Log set ✓"** → marks done, starts the ~90s rest pill (dismissible), auto-advances.
-2. **Bodyweight-progression:** a roomier panel shows rung chips + a +/− reps stepper. Pick/adjust, then **"Log set ✓."**
-3. **Skill-hold:** panel shows rung chips, a circular stopwatch ("Start hold" → "Stop" writes elapsed seconds to `duration`), and quality chips (Clean / Wobbly / Wall touch). **"Log set ✓."**
-4. Any set can be **"Skip this set"** — recorded as skipped (not deleted), values blanked; tapping again undoes the skip. *(Skips affect progression per `progression-engine.md` §4.)*
-5. A free-text note is available per current set.
-6. **Swap for another** opens a search-and-pick over the library; picking a replacement re-targets every *not-yet-logged* set in that exercise to the new one (already-logged sets keep their original). Template untouched. *(Swapped-in sets count toward the new exercise's progression per §5.)*
-7. When every set of an exercise is done or skipped, auto-advance to the next unfinished exercise. The header "Exercise i of N" opens a list of all exercises (done / in progress / not started) — tap any to jump there, e.g. to correct a set or to do exercises out of order. Tapping a logged set opens it to correct or un-log.
-8a. **Finish workout** (⋯ menu, available any time): any sets not yet logged are marked skipped (never deleted) after a confirmation, then the summary shows. **Leave and resume later** keeps the session open.
-8. **If logging a set crosses an exercise into "Ready to progress"** → a **celebratory card animates in** over the session screen (see Flow 3). It fires once.
-9. After the last exercise (or Finish): a summary — sets, sets on target, volume vs last time on this day ("Same as last time" when equal), personal records, exercises that improved — and a button back to Today, where this week's dot fills in.
+The screen shows, top to bottom: the exercise name, "Last time · <date>  60 kg × 8, 8, 7", the target line (e.g. "3 × 8–10 @ 20 kg · rest 2:30"; for a swap, "Swapped in for … · this session only"), "Up next · …", the set rows, the controls, Add note, and Skip set · Swap exercise. The **Log set** button is pinned at the bottom with the rest bar above it.
+
+1. **Weighted:** Weight (step = the exercise's increment) and Reps steppers, pre-filled; the numbers can also be typed. Every change is saved at once. Tap **Log set** → marks done, starts the rest bar, moves the highlight to the next set.
+2. **Bodyweight ladder:** rung chips + a reps stepper. Pick/adjust, then **Log set**.
+3. **Skill-hold (auto-cycle):** a setup card — rung chips (if the ladder has more than one rung), hold-time and rest steppers, sound toggle — then **Start holds**. A 5 s "get ready" lead-in (with **Skip this set**), then the hold dial **counts down** and the set **logs itself** at the target time (**Stop hold** logs the seconds actually held). Rest starts at once with "How did that hold feel?" quality chips (Clean / Wobbly / Wall touch; Clean by default), and the next hold starts when rest ends.
+4. **Rest bar** (all modes): after each logged set it counts down from the exercise's own rest, or the default 2:00, with −15 / +15 / Skip. A ±15 change carries over to later default rests; a rest of 0 shows no bar. The last 3 seconds tick; Android vibrates at the end. It keeps running if you move to another exercise.
+5. Any set can be **Skip set** — recorded as skipped (never deleted; its pre-filled values are kept); tapping the skipped row ("Skipped · Tap to undo") undoes it. *(Skips affect progression per `progression-engine.md` §4.)*
+6. **Add note** opens a sheet for a free-text note on the current set; the note then shows as a chip.
+7. **Swap exercise** opens a search-and-pick over the whole library; picking a replacement re-targets every *not-yet-logged* set of that exercise to the new one and pre-fills them from its own history (already-logged sets keep their original). Template untouched. *(Swapped-in sets count toward the new exercise's progression per §5.)*
+8. When every set of an exercise is done or skipped, auto-advance to the next unfinished exercise. The header "Exercise i of N" opens a list of all exercises (done / in progress / not started) — tap any to jump there, e.g. to correct a set or to do exercises out of order. Tapping a logged set opens a **Correct set** sheet (values, quality for holds) with Save or **Mark as not done**.
+9. **Finish workout** (⋯ menu, available any time): any sets not yet logged are marked skipped (never deleted) after a confirmation, then the summary shows. **Leave and resume later** keeps the session open.
+10. **If logging a set crosses an exercise into "Ready to progress"** → a **celebratory card animates in** over the session screen (see Flow 3). It fires once.
+11. After the last exercise (or Finish): a summary — day name, date and duration, sets logged, sets on target, kg volume vs the last session of this day ("Same as last time" when equal), personal records, exercises that were better than last time — and **Back to Today**, where this week's dot fills in. If nothing was logged, it goes straight back to Today.
+12. Leaving or reloading the page mid-workout asks "are you sure" (nothing is lost either way).
 
 ---
 
@@ -42,11 +46,11 @@ One exercise at a time, shown as a small table of its sets, the first not-yet-do
 This is the emotional heart of the app. Built, not deferred.
 
 1. Every time a set is logged, the engine silently re-evaluates that exercise **for the current workout day** (per `progression-engine.md`).
-2. **Ready to progress (loud):** the qualifying set that completes 3 clean sessions in a row at the current level triggers a **celebration card** over the session screen — e.g. *"You've earned it. 3 clean sessions at Straddle. Ready for Full?"* (skill) or *"Ready to add 2.5 kg."* (weighted, same beat, quieter tone). It names the exact justification and the suggested next rung/weight. **Fires once**; won't re-fire until re-earned at the new level.
+2. **Ready to progress (loud):** the qualifying set that completes 3 clean sessions in a row at the current level triggers a **full-screen takeover** — "Ready to progress · <exercise>", a headline (*"You've earned the next rung"* / *"Time to add weight"*), the reason (*"3 clean sessions in a row at Straddle, every set on target."*), a **from → to** chip, and a chime. Buttons: **Move up to <rung> / Bump to <kg>** (updates the day's target) or **Stay at … for now**. At the top rung there's nothing to move to: just **Continue**. **Fires once** per crossing (see `progression-engine.md` §8).
 3. **Plateau (quiet):** 5+ sessions stuck at a level → a calm, explained note on the Exercise History / detail view suggesting a deload, variation, or easier rung. **Never** a mid-workout interrupt.
 4. **Regression (quiet):** performance dropped across the last 2 sessions and the last one missed target → a gentle flag on the history view.
 5. **Holding:** nothing shown — silence is the default.
-6. The current rung + level-up history is visible on the exercise as a small ladder indicator, not buried in the raw set log.
+6. Exercise History shows the exercise's ladder as text ("Tuck → Straddle → Full") and the current state for each day. A Ready day has a **Move to …** button, so a declined level-up can be accepted later. *(A visual level-up history is a backlog idea.)*
 
 ---
 
@@ -54,21 +58,22 @@ This is the emotional heart of the app. Built, not deferred.
 
 **Exercise history:**
 1. From the Exercise Library, tap an exercise's row → its detail/history.
-2. Shows: best set ever (PR) for that mode, a top-set trend sparkline (first and latest value labelled above it, dates below), and a reverse-chronological list of past sessions (each tagged "PR" if it was a personal best at the time), plus the current progression state/nudge for that exercise.
-3. **Editable:** from here (or a session-detail view) edit any field of any past set. The change shows immediately **and re-feeds the progression engine** (a corrected set can flip a nudge).
+2. Shows, top to bottom: a **Progression** card with one line per workout day (Ready + "Move to …", Plateau, "Performance dipped", or "Building · 2 of 3 clean sessions at 60 kg"); a Best pill + session count; a best-set-per-session trend line (with 2+ sessions; first and latest value above, dates below); **Past sessions** newest first ("Sun 20 Dec · Pull A — 60 kg × 8, 8, 7", tagged PR if it was a best at the time); **Edit exercise**.
+3. **Editable:** tap a session to open its sets, tap a set to edit any field and its note, **mark it skipped / not skipped**, or **Delete set** (confirm sheet). Saving marks it done. The change shows immediately **and re-feeds the progression engine**. *(Delete set currently scrambles the rest of that session — known bug, `backlog.md`.)*
 
 **Body measurements:**
 1. **Body** tab: a range toggle (1M/3M/6M/1Y) filters a bodyweight trend card (sparkline + "▲ up 1.2 kg over 3 weeks") and a measurements card (latest per body part, with a delta vs. the previous entry).
 2. **"+ Log today's measurements"** opens a form — bodyweight + any subset of the 5 measurements, one entry per calendar date (re-opening on an already-logged day edits that entry).
-3. "Past entries" lists every logged date with edit/delete per row.
+3. "History · tap to edit" lists every logged date; tapping one opens it to edit, with **Delete this entry**.
 
 ---
 
 ## Flow 5: First-run onboarding
 
 1. On first launch with zero programs, show a welcome screen instead of Today: **"Build my own program"** or **"Start with a sample."**
-2. **Sample path:** pick from 3 pre-built programs (4-Day Push/Pull/Legs + Skill, 3-Day Full Body, 5-Day Body-part Split) → the whole program (exercises, ladders, workouts, targets) loads at once → a review screen lists every day/exercise with "tap to edit," plus "Looks good — start training" or "Edit before starting."
-3. **Build-your-own path:** jumps straight into the Programs screen with the create-program form open.
+1a. The welcome has three buttons: **Start with a sample**, **Paste my own plan**, **Build my own**.
+2. **Sample path:** pick from 4 programs — 3-Day Full Body (tagged Recommended), 4-Day Push / Pull / Legs + Skill, 5-Day Body-part Split, 4-Day Pull / Push / Legs / Upper (tagged Advanced) → the whole program (exercises, ladders, workouts, targets) loads at once → a review screen lists every day/exercise with "tap to edit," plus "Looks good — start training" or "Edit before starting" (→ Program tab).
+3. **Build-your-own path:** jumps straight into the Program tab with the create-program form open.
 4. **Paste-my-own-plan path:** opens the import flow (Flow 6); Save lands on Today.
 
 ---
@@ -101,3 +106,27 @@ Weighted pull-up | 4x5 | +10 kg | 150s         ← name | sets x target | load |
 5. **Save as new program** → creates any new exercises, the program and its days in one transaction; the previously active program is kept, just inactive; existing exercises are never changed. Lands on **Today** with the first day suggested.
 
 **Logging an imported plan:** each exercise's rest bar uses its own rest time (`-` = no rest bar); ranges show "8–10"; per side / per hand / added / notes show in the target line.
+
+---
+
+## Flow 7: Settings
+
+Reached from the gear on Today; back returns to Today.
+1. **Export data (CSV)** → downloads two files (sets, body measurements).
+2. **Check my library** → a preview, changing nothing: bodyweight exercises saved as Weighted that would become ladders (new ladder, new target per day, how many past sets get a rung label, a warning if any were logged with added weight), "Maybe bodyweight too" (Weighted, but always 0 kg), "Already correct", and plan exercises missing from this device. If there is something to convert: **1. Download a backup** (JSON of everything) → **2. Convert** (enabled only after the backup) → confirm sheet → done note naming the backup file.
+3. **Erase all my data** → confirm sheet that requires typing ERASE → everything deleted → the app reloads to the welcome screen.
+
+## Flow 8: Quick timer
+
+A free interval timer, not tied to any exercise. **Nothing is saved.**
+1. Tap the floating timer button on Today.
+2. Setup: an optional label ("What are you timing?"), Sets, Hold time, Rest between (steppers), sound toggle → **Start**.
+3. Hands-free cycle: lead-in → hold countdown (**Stop early** available) → rest bar (−15 / +15 / Skip) → next set.
+4. At the end: **Do another round** or **Back to Today**. **Close timer** leaves at any time.
+
+## Flow 9: Building and editing a program
+
+1. **Program tab:** the active program (name, start date, weekly goal), its days, **Add a day**, **Import a new program from text** (Flow 6), and a disabled "Revise program — Coming later" card. With no program: **Create a program** or **Import from text**.
+2. **Create a program:** name, start date, sessions per week (1–7) → it becomes the active program.
+3. **Day editor** (tap a day): rename it; its exercises with ↑ / ↓ / ✕; **Add exercise** (search the library → set targets); tap an exercise to edit its targets — sets, reps (and optional top of a rep range) + weight, or target rung + reps, or target rung + seconds, and rest seconds (blank = default 2:00). Imported labels (per side, per hand, note) are kept. **Delete this day** (confirm; logged workouts stay in history).
+4. **Exercises tab:** search, mode filter chips, tap a row → Exercise History (Flow 4) → **Edit exercise**. **New exercise:** name, mode (locked once sets are logged), primary muscle, then a weight increment (weighted) or a rung ladder editor with **load a preset** / **save as preset** (ladder, skill-hold). **Delete exercise** is blocked with the reason while it's in use.

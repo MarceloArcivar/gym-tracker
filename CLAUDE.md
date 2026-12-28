@@ -10,6 +10,7 @@ I'm the builder and owner. I understand logic but I do **not** write code — tr
 - **One logical step at a time.** One file or one step, then stop and let me confirm.
 - **After any change, tell me exactly how to test it** — the precise steps and what I should expect to see.
 - If I seem to misunderstand, re-explain in plainer terms before proceeding.
+- **Every decision you put to me comes with your recommendation and the reason** — what you would do, why, and what changes if I pick it. I then accept it or choose differently. Never hand me bare options.
 
 ## What this project is
 
@@ -17,21 +18,27 @@ A personal-use, local-first, offline-capable gym tracker for one user (me). It m
 
 ## Source of truth
 
-Everything lives in `/docs`. Read in this order:
-1. **`docs/BUILD-SPEC.md`** — what to build, the phased build order, and how to verify each phase. **Start here.**
-2. **`docs/progression-engine.md`** — the exact engine ruleset. Build it exactly as written.
-3. `docs/requirements.md` — prioritized features + acceptance criteria.
+The docs in `/docs` describe **what the code does today**. Anything wanted but not built lives only in **`docs/backlog.md`**. If code and docs disagree, that's a bug in one of them: tell me, don't silently pick one.
+
+Read in this order:
+1. **`docs/backlog.md`** — what's next: bugs, owner stories (with acceptance criteria and decisions), ready items, ideas. **Start here for any new work.**
+2. **`docs/progression-engine.md`** — the exact engine ruleset, with test scenarios (§7). Engine code must match it exactly.
+3. `docs/requirements.md` — built features + acceptance criteria.
 4. `docs/user-flows.md` — step-by-step screen behaviour.
 5. `docs/data-model.md` — schema, entities, glossary.
-6. `docs/architecture.md` — code shape (ES modules), state, where data lives.
-7. `docs/open-questions.md` — all build-affecting questions are **resolved**; check before assuming.
+6. `docs/architecture.md` — file layout, code shape (ES modules), state, where data lives, rules every change must follow.
+7. `docs/design-spec.md` + `mockups.html` — the design system and per-screen layout; the mockup is the original visual reference.
+8. `docs/BUILD-SPEC.md` — how the app was built (all phases done) and how a change is now made and verified.
+9. `docs/open-questions.md` — resolved and still-open questions; check before assuming.
 
-Any old planning files (`Specs.md`, `Milestones.md`, `keyfeatures.md`) are historical only — `BUILD-SPEC.md` + `requirements.md` win on priority.
+`docs/architecture-explainer.html` is a plain-language explainer for me, not a spec.
 
 ## How we work
 
-- **Follow the phases in `BUILD-SPEC.md` §4.** Stop at each phase boundary, tell me how to test, wait for my "yes," then continue. Do **not** build everything in one silent pass.
-- `git init` before Phase 0; commit at every phase boundary with a clear message.
+- **New work comes from `docs/backlog.md`.** Nothing is built without my explicit "yes". Items marked "Needs a decision" are blocked until I decide.
+- **One logical step at a time:** explain, wait, make the change, tell me how to test, wait for my "yes". Do **not** build everything in one silent pass.
+- **Docs move with the code.** When something is built or changed, update the docs that describe it **in the same commit**, and remove the item from the backlog. Record new decisions in the log below.
+- **Commit after each confirmed step**, with a clear message, so every step has its own fallback.
 - Small confirmed steps over big leaps. Simplest thing that works — this is a personal app, not enterprise software.
 - If a change affects the data model or requirements, say so out loud first.
 
@@ -57,15 +64,25 @@ Any old planning files (`Specs.md`, `Milestones.md`, `keyfeatures.md`) are histo
 - One exported `render<Screen>Screen()` per screen module; it owns its `<section>`.
 - UI state (open row, selected tab) lives in **module-scoped `let`** in that screen's file — not a shared store.
 - **Every write goes straight to Dexie, then re-render by re-reading.** Never hold edits in memory for a later "save all" — that's how mid-workout data loss happens.
-- Reuse helpers from `util.js` (`newId()`, `now()`, `todayString()`); don't invent parallels.
+- Reuse helpers from `util.js` (`newId()`, `now()`, `todayString()`, `targetText()`, `compareSets()`, `buildChunks()`, `mainItemIndex()`, …) and the shared UI in `ui.js` (`openSheet`, `confirmSheet`, `noticeSheet`, `icon`); don't invent parallels.
+- **No `alert()` / `confirm()`.** Errors use `noticeSheet` (detail goes to the console only); confirmations use `confirmSheet`.
+- **Main tabs never import each other.** `router.js` owns moving between tabs and full-screen views (onboarding, session, settings, quick timer). A sub-view is nested in its parent: the day editor (`workouts.js`) in Program, and Exercise History in Exercises.
+- **Never delete a Set row from a session.** A session's sets are matched to its plan by **counting** them in order (`buildChunks`), so a missing row shifts every later set into the wrong exercise. To "remove" a set, blank it and mark it skipped. (The existing "Delete set" in Exercise History breaks this rule — it's a bug in `docs/backlog.md`.)
+- **Deliberate exception to "write straight to Dexie":** the plan-import review (`plan-import-screen.js`) holds a draft in memory and writes nothing until Save. No workout data is involved, so a lost draft costs only a re-paste.
+- **Security rule (Content-Security-Policy in `index.html`):** scripts load only from this site and never inline — no `<script>` blocks, no `onclick=""`, no CDNs. New scripts go in their own `.js` file.
+- **Offline cache:** every new file the app loads must be added to `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped, or the app breaks when opened offline. The cache is served first and refreshed in the background, so a change shows on the **second** reload.
 
 ## Build / test / run
 
-No build step. Because ES modules and the service worker need `http://`, **serve the folder** (e.g. `python3 -m http.server`) rather than opening `index.html` as a `file://`. There is no test suite — I test by hand using the steps you give me. Ask before adding any command or dependency.
+No build step. Because ES modules and the service worker need `http://`, **serve the folder** (e.g. `python3 -m http.server`) rather than opening `index.html` as a `file://`. There is no test suite — I test by hand using the steps you give me. The one dev check page is `plan-import-test.html` (runs the plan parser against sample text in the browser). Engine changes are checked against the scenarios in `progression-engine.md` §7. Ask before adding any command or dependency.
+
+Hosting: **GitHub Pages**, served from the GitHub repo `gym-tracker` (the `origin` remote). Pushing to `main` on GitHub publishes the change: **pushing is going live**, so never push without my explicit yes.
 
 ## Current focus
 
-Work the phases in `docs/BUILD-SPEC.md` in order. The **progression engine (Phase 3)** is the priority feature. Don't jump ahead. If something in `docs/open-questions.md` is genuinely blocking, ask me — but note almost everything is already resolved.
+All build phases (0–5) and the improvement round (A–H) are **done**. Plan import is built. On 2026-12-28 every doc was brought in line with the code, ready for an AI agent team.
+
+**Next:** the backlog, starting with the Delete-set bug, then owner stories 4 → 2 → 3 → 1.
 
 ## Decisions made (keep updated — must survive between sessions)
 
@@ -73,17 +90,22 @@ Work the phases in `docs/BUILD-SPEC.md` in order. The **progression engine (Phas
 - 2026-07-08 — Switched to **native ES modules** (no build step) to kill silent load-order bugs — the likely cause of the old "going in circles."
 - 2026-07-08 — **Progression engine** is the priority; built exactly per `progression-engine.md`. Streaks are **per workout day**; skipped sets are **ignored (don't count, don't reset)**; swapped-in sets **count** for the new exercise on that day.
 - 2026-07-08 — **Level-up** = loud one-time celebration; plateau/regression = quiet, history-view only.
-- 2026-07-08 — **Editable past sets** in scope (Phase 4). **CSV export** and **program revision** deferred.
+- 2026-07-08 — **Editable past sets** in scope (Phase 4). **CSV export** and **program revision** deferred. *(CSV export was later built, 2026-08-06; it now lives in Settings. Program revision is still deferred.)*
 - 2026-07-08 — **Offline** kept but **Phase 5, isolated, droppable**; hosted URL, bookmark-not-install.
 - 2026-07-08 — **Friction target adopted:** ≤ 2 taps to log a weighted set; verify in Phase 2.
-- 2026-07-08 — Kept as final scope: mid-session swap, body metrics, onboarding + samples, rest timer, stopwatch, exercise merge, ladder presets.
+- 2026-07-08 — Kept as final scope: mid-session swap, body metrics, onboarding + samples, rest timer, stopwatch, exercise merge, ladder presets. *(All built except exercise merge — now a low-priority backlog item.)*
 - 2026-12-21 — Improvement round v2 (UX/UI/motion) approved; phases A→H. Bottom-sheet component built in A3 and reused; human dates (H4) moved into Phase E; inline styles migrated gradually.
 - 2026-12-21 — **Finishing a workout:** "Finish workout" marks leftover sets skipped (explicit tap only). Sessions with no logged activity for **12 h** (measured from last set write) are treated as finished at read time — nothing written, no schema change. Starting that day afterwards creates a fresh session dated today.
 - 2026-12-21 — **Progression threshold → 3 clean sessions** (plateau at 5); regression only fires when the last session also missed target. Update progression-engine.md before code (Phase F).
 - 2026-12-21 — Set-row right-hand circle removed; tapping a done row edits it. Settings = gear icon top-right of Today (no 5th tab). Level-up = ~1.2 s takeover (ring draw, from→to slide, 8–12 forest/gold particles, once; reduced-motion = fade).
-- 2026-12-21 — An exercise's **mode is locked once it has logged sets** (protects history). Rest timer keeps running across exercise changes. Export/Erase live in Settings. Measurement renames are **labels only** (stored keys unchanged). Existing-library re-tagging (Weighted @ 0 kg calisthenics → ladders) is **not done** — needs a data migration and an explicit yes.
+- 2026-12-21 — An exercise's **mode is locked once it has logged sets** (protects history). Rest timer keeps running across exercise changes. Export/Erase live in Settings. Measurement renames are **labels only** (stored keys unchanged). Existing-library re-tagging (Weighted @ 0 kg calisthenics → ladders) is **not done** — needs a data migration and an explicit yes. *(Superseded: approved and built as the library conversion, next entry.)*
 - 2026-12-21 — **Library conversion (C1) approved and built**, user-triggered from Settings → Check my library: full JSON backup download required first, then confirm, then convert. Only *adds* data (mode + rungs on the exercise, targetRung/targetReps on program items and session snapshots, `rung` on sets that lack one); never removes reps/weight, never bumps set `modifiedAt` (would revive stale sessions). Re-running is a no-op. No schema change. Restore-from-backup is not built — the JSON file is the safety net.
 - 2026-12-21 — Test-round fixes: logging a set **carries its values forward** to later unlogged sets of the same exercise block (weight+reps / rung+reps / hold rung only). "Or pick another day" opens a **preview sheet** before starting. A session counts toward the weekly goal and "Last workout" only with **≥ 3 logged sets** (or all, if fewer planned) — Today screen only; progression unchanged.
 - 2026-12-21 — Errors use an in-app **notice sheet** (no `alert()`; detail in console only). Samples filled out: Body-part Split 5/day, PPL + Skill 5–6/day (muscle-up second on Pull A, handstand first on Push A). Existing loaded programs are not changed.
 - 2026-12-27 — **Import a plan from text** built (Program tab + onboarding "Paste my own plan"). Rule-based parser `plan-import.js` (pure; dev check page `plan-import-test.html`), review screen in `plan-import-screen.js` holds a draft in memory and writes nothing until Save (deliberate exception — no workout data involved). Save creates a new active program; the old one is kept inactive; library matches are by case/punctuation-insensitive name, the library's mode wins, existing exercises are never changed. New optional WorkoutItem fields `restSeconds`, `repsMax`, `perSide`, `loadNote`, `note` — no Dexie bump.
 - 2026-12-27 — **Rep range:** on target = every set reaches the **top** of the range (engine and session). **Same exercise twice in a day:** engine judges the **main block** (most sets, tie → later); other blocks are like warm-ups and level-up moves only the main block. "+10 kg" volume counts the added kg only (shown "+10 kg"). Next (not built): "Copy my plan as text", "Convert with AI" prompt helper.
+- 2026-12-28 — **Docs = what the code does; `docs/backlog.md` = everything not built.** Created the backlog. Every decision put to the owner comes with a recommendation and the reason. Commit after each confirmed step. `.env` / `.env.*` added to `.gitignore`. `design-spec.md` moved into `/docs`.
+- 2026-12-28 — **Engine: heavier or harder counts.** Every set is checked: at or above the planned weight or rung **and** the target reps or seconds. One set below the level = a miss. A session entirely below the level (from before a level-up) closes the comparison window. The engine now agrees with the session screen. Test scenarios 14–17 added.
+- 2026-12-28 — **Exercise merge** = joining duplicate library exercises (not supersets). Kept as low priority; blocked when the two modes differ. **Supersets** are a separate backlog idea.
+- 2026-12-28 — **Samples vs. import matching stays as is:** samples reuse a library exercise only on name **and** mode; import matches on name only. Samples can only load from the welcome screen (zero programs), so duplicates can't happen in practice — don't "fix" it.
+- 2026-12-28 — **Owner stories 1–4 added** (Progress dashboard, Calisthenics counts as progress, Workout history, Muscle groups for imports). Their eight decisions are recorded in `docs/backlog.md`. Highlights: Progress becomes a **fifth tab**; an exercise shows as Stalled if any day is stalled; "Delete set" becomes **"Clear set"** (blank + skipped, the row stays).

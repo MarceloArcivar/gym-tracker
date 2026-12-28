@@ -1,87 +1,108 @@
-# Requirements — Personal Gym Tracker (clean rebuild)
+# Requirements — Personal Gym Tracker
 
-Prioritized MoSCoW. This is a **fresh build** from these docs; "status" markers describe the *target*, not old code. Build order and checkpoints live in `BUILD-SPEC.md`; the exact engine rules live in `progression-engine.md`.
+What the app does **today**, feature by feature, with the acceptance criteria each one meets. Step-by-step screen behaviour is in `user-flows.md`; the exact engine rules are in `progression-engine.md`. **Anything not built is in `backlog.md`**, not here.
 
-Legend: 🎯 build this · ⛔ explicitly out of scope this build
-
----
-
-## Must have
-
-### Exercise library, 3 modes 🎯
-Add/edit/delete exercises with a mode (weighted / bodyweight-progression / skill-hold), a primary muscle, and mode-appropriate settings (weight increment, or an ordered rung ladder).
-**Acceptance:** create one exercise per mode; edit any field without corrupting past sessions that reference it; **deletion blocked** if the exercise is used in a workout or has logged sets.
-
-### Program → Workout → Session structure 🎯
-A Program holds named Workouts (days) built from library exercises with targets. Starting a Workout spins up a dated Session that **snapshots** the targets.
-**Acceptance:** build a program with multiple named days, any mix of modes; starting a day creates a session whose snapshot doesn't change if the template is edited later.
-
-### Live, offline logging session 🎯
-One exercise at a time, big tap targets, log each set in its mode's shape (weight+reps / rung+reps / rung+duration+quality), mark done, auto-advance.
-**Acceptance:** log a full session across all three modes offline; every write lands in IndexedDB immediately so closing mid-workout loses nothing.
-
-### Pre-fill / "never a blank set" 🎯
-Every set pre-fills from the most recent time that exact exercise was logged **anywhere** (not just this workout), including rung + number. No history → fall back to the workout's target.
-
-### Progression engine (nudges) 🎯 — **top priority**
-Rule-based, computed lazily from the set log, per `progression-engine.md`. Four states (Ready to progress / Holding / Plateau / Regression), counted **per workout day**, with the **skipped-set** rule (ignored, doesn't reset) and **swapped-in** rule (counts for the new exercise on that day). Each nudge explains itself.
-**Acceptance:** matches `progression-engine.md` §7 test scenarios exactly, using only the sets table (no schema change, no stored state); recomputes correctly after a past set is edited; a laddered "ready to progress" reads as a rung level-up.
-
-### Level-up UX 🎯
-"Ready to progress" fires a **loud, one-time celebratory** moment over the session screen, naming the justification and the suggested next weight/rung. Plateau/Regression are **quiet**, shown only on the exercise/history view, never mid-workout. See `progression-engine.md` §6.
-
-### Editable past sets 🎯
-From Exercise History (or a session-detail view), edit any field of any past set; the change is visible immediately **and feeds the progression engine**.
-
-### Offline-first, phone-resident storage 🎯
-IndexedDB via Dexie; every record has a UUID and `modifiedAt`. No server, no account, no sync.
-**Acceptance:** works with no network; closing/reopening preserves everything. Fresh-offline-load handled in Phase 5 (service worker).
+Every feature below is built ✅. When a change alters a feature, its acceptance criteria here are updated in the same commit.
 
 ---
 
-## Should have
+## Core
 
-### Body measurement logging 🎯
-Bodyweight + 5 measurements (arms/chest/waist/belly/legs), one entry per calendar date, trend sparkline, editable history.
+### Exercise library, 3 modes ✅
+Add/edit/delete exercises with a name, a mode (Weighted / Bodyweight ladder / Skill-hold) and one primary muscle. Weighted exercises have a weight increment (1, 1.25, 2, 2.5 or 5 kg); ladder and skill-hold exercises have an ordered rung ladder.
+**Acceptance:** create one exercise per mode; editing never changes past sets; **deletion blocked** (with the reason shown) if the exercise is in any workout day or has any sets; the **mode is locked** once the exercise has logged sets; search and filter by mode (All / Weighted / Ladder / Skill-hold).
 
-### Weekly streak / consistency widget 🎯
-Home screen shows sessions done this week vs. the program's weekly goal. A session counts (here and as "Last workout") once it has **≥ 3 logged sets**, or all its sets if it planned fewer. Progression and history still use every logged set.
+### Ladder presets ✅
+Load a saved, named rung ladder into an exercise, or save the ladder being edited as a preset. Loading copies the rungs; there is no live link.
 
-### Mid-session exercise substitution 🎯
-Swap an exercise for another from the library, this-session-only; already-logged sets keep their original exercise; the template is untouched. Swapped-in sets count toward the new exercise's progression per `progression-engine.md` §5.
+### Program → Workout → Session ✅
+A Program holds named Workout days built from library exercises with targets. Starting a day creates a dated Session that **snapshots** the targets.
+**Acceptance:** build a program with several days in any mix of modes; edit a day's name and its exercises (add from the library, edit targets, move ↑/↓, remove); delete a day (its logged history stays); starting a day creates a session whose snapshot doesn't change when the template is edited later.
+**Targets per exercise:** sets; reps or a rep range (top of range optional); weight, or target rung + reps, or target rung + seconds; optional rest time. Imported items may also carry labels: per side, "added" weight, per hand, a note.
 
-### Program revision + version history ⛔ (deferred)
-Schema carries `version`/`previousVersionId`; the "Revise" UI stays a disabled "coming later" stub. Not built this phase.
+### Live, offline logging session ✅
+One exercise at a time; log each set in its mode's shape; everything saved immediately.
+**Acceptance:** log a full session across all three modes offline; closing and reopening mid-workout loses nothing; leaving the page mid-workout asks "are you sure".
+- **Pre-filled, never blank:** each set starts from the same set number the last time this exercise was done anywhere (not just on this day), never below the day's current target weight/rung; with no history, from the target.
+- **Carry forward:** logging a set copies its values to the later unlogged sets of that exercise block.
+- **Friction:** logging a pre-filled weighted set is **1 tap** (Log set); adjusting first is 1 more. ≤ 2 taps.
+- Skip a set (and undo), add a note to a set, tap a logged set to correct it or mark it not done, jump to any exercise from the "Exercise i of N" list and do them in any order.
+- **Swap exercise:** replace the not-yet-logged sets of an exercise with another library exercise for this session only; the program is untouched.
+- **Finish workout** marks every unlogged set skipped (after confirmation) and shows the summary. **Leave and resume later** keeps it open. A workout with no activity for 12 h counts as finished.
 
-### Analytics beyond the weekly streak ⛔ (deferred)
-Overload trends, weekly volume, estimated 1RM, etc. — not this build.
+### Rest timer ✅
+After every logged set (all modes) a rest bar appears above the Log button: counts down from the exercise's own rest, or the default **2:00**, with −15 / +15 / Skip. A ±15 adjustment carries over to later default rests. A rest of 0 means no rest bar. It keeps running when you move to another exercise. The last 3 seconds tick (sound) and Android vibrates at the end.
+
+### Skill-hold auto-cycle ✅
+For skill-hold exercises: a setup card (rung, hold time, rest time, sound on/off) → **Start holds** → 5 s lead-in → the hold counts down and **logs itself** when it reaches the target (or at **Stop hold**, with the actual seconds) → rest starts at once, with quality chips (Clean / Wobbly / Wall touch) → the next hold starts when rest ends. Each set can be skipped.
+
+### Progression engine ✅ — the priority feature
+Rule-based, computed every time from the log. Four states (Ready / Holding / Plateau / Regression) per exercise **per workout day**; 3 clean sessions = Ready, 5+ sessions without = Plateau; skipped sessions are ignored; swapped-in sets count for the new exercise; heavier or harder sets count as on target; a rep range is on target only at the top; only the main block counts when an exercise is listed twice in a day.
+**Acceptance:** matches every scenario in `progression-engine.md` §7; recomputes after a past set is edited; nothing about progression is stored.
+
+### Level-up moment ✅
+Logging the set that makes an exercise Ready shows a **full-screen takeover** once, naming the reason and the next weight or rung, with "Bump to … / Move up to …" (updates the day's target) or "Stay at … for now". Plateau and regression are **quiet**, shown only on Exercise History, never mid-workout.
+
+### Session summary ✅
+After the last set or Finish: sets logged, sets on target, kg volume with ▲/▼ vs the last session of the same day ("Same as last time" when equal), personal records, and "Better than last time". Not shown when nothing was logged. Volume counts weighted sets only. For added weight ("+10 kg") it counts the added kg.
+
+### Exercise history + editable past sets ✅
+Per exercise: progression state for each workout day (with "Move to …" when Ready), best set ever, a best-set-per-session trend line (needs 2+ sessions), and past sessions grouped and tagged PR when they set a best at the time. Tap a session to open its sets; tap a set to edit any field, its note, mark it skipped / not skipped, or delete it.
+**Acceptance:** an edit shows immediately and changes the progression note where it should. *(Deleting a set has a known bug — see `backlog.md`.)*
+
+### Offline, phone-resident storage ✅
+IndexedDB via Dexie; every record has a UUID and `modifiedAt`; no server, account or sync. A service worker caches the app so a cold load with no signal works.
 
 ---
 
-## Could have (build — carried over as accepted scope)
+## Supporting
 
-- **Onboarding wizard + 3 sample programs** 🎯 — first-run flow: "build your own" or "load a sample," fully editable after.
-- **Passive rest timer** 🎯 — ~90s countdown pill after a weighted set, dismissible, ephemeral.
-- **Skill-hold stopwatch** 🎯 — live circular dial writing straight to the set's `duration`.
-- **Exercise merge** 🎯 — merge one exercise's history into another, removing the source.
-- **Ladder presets library** 🎯 — named, reusable rung ladders.
+### Today screen ✅
+Program name, gear → Settings, a hero card with the suggested day (the one done longest ago or never) and **Start workout** (or **Resume workout** if one is open), the week strip, the last workout, other days (each opens a **preview sheet** with Start / Cancel), and a floating quick-timer button.
 
-- **Import a plan from text** 🎯 (added 2026-12-27) — paste a plan in the Notes format (see `user-flows.md` Flow 6), review every line, save as a new active program. Rule-based, offline. Acceptance: pasting the owner's real 4-day plan reads 31 lines with no question and 3 needing a decision (combo split, two "Light" weights); after answering them and saving, Today shows "Muscle-up + Pull"; Weighted pull-up shows "4 × 5 @ +10 kg" with a 2:30 rest; an exercise already in the library (e.g. Back squat) is reused and keeps its history; no existing program, session or set is changed. Out of scope for now: updating a program in place, weekday scheduling, guessing full rung ladders, supersets. Later: "Copy my plan as text" (export in the same format) and a "Convert with AI" prompt helper (copied to the clipboard, the app stays offline).
+### Weekly streak ✅
+Mon–Sun dots, "N / goal sessions" and "N weeks in a row at your goal". A **day** counts when it has a session with ≥ 3 logged sets (or all of them, if fewer were planned). Two sessions on one day count once. "Last workout" uses the same rule. Progression and history still use every set.
 
-## Won't have (this version — binding scope boundaries)
+### Body measurements ✅
+Bodyweight + 5 measurements (Upper arm, Chest, Waist, Belly, Thigh — labels only; stored keys unchanged), one entry per calendar date (logging again edits it); range chips 1M / 3M / 6M / 1Y; bodyweight trend line with "▲/▼ x kg over …"; latest value per measurement with change vs the previous entry; history list, tap to edit or delete.
 
-- CSV export — **deferred to a later phase** (set-record shape stays export-friendly so it's an add, not a rebuild).
-- No social/sharing/multi-user. No demo-video library. No AI form-check or wearable sync.
-- No auto-generated programming (the engine nudges; it never writes the program).
-- No general goals system. No nutrition tracking.
-- No server/backend/server-side DB — the phone is the only source of truth.
-- No sync conflict-resolution (UUIDs/`modifiedAt` keep it *possible* later; not built now).
+### Onboarding + 4 sample programs ✅
+Shown only when there are zero programs: **Start with a sample**, **Paste my own plan** (import), or **Build my own**. Samples: 3-Day Full Body (recommended), 4-Day Push / Pull / Legs + Skill, 5-Day Body-part Split, 4-Day Pull / Push / Legs / Upper (advanced — the owner's routine). A sample loads everything at once, then a review screen offers "Looks good — start training" / "Edit before starting".
+
+### Import a plan from text ✅
+Paste a plan in the text format of `user-flows.md` Flow 6, review every line, save as a new active program. Rule-based, offline.
+**Acceptance:** pasting the owner's real 4-day plan reads 31 lines with no question and 3 needing a decision (combo split, two "Light" weights); after answering and saving, Today shows "Muscle-up + Pull"; Weighted pull-up shows "4 × 5 @ +10 kg" with a 2:30 rest; an exercise already in the library (e.g. Back squat) is reused and keeps its history; no existing program, session or set is changed.
+
+### Quick timer ✅
+From the floating timer button on Today: an optional label, sets, hold time and rest time, then a hands-free hold → rest cycle with sound cues, "Stop early", and "Do another round" / "Back to Today" at the end. **Writes nothing** to the database.
+
+### Sound cues ✅
+Ticks in the last 3 seconds of a hold or rest, and a chime on level-up, via Web Audio. A toggle on the hold and quick-timer setup screens. It resets to on each visit. iPhone mutes it when the silent switch is on.
+
+### Settings ✅
+Reached from the gear on Today:
+- **Export data (CSV):** two files, sets and body measurements.
+- **Check my library:** lists bodyweight exercises saved as Weighted and what converting them to ladders would change. To convert: download a full JSON backup first, then confirm. It only adds data and never removes reps/weight. Running it again changes nothing.
+- **Erase all my data:** confirm sheet + type ERASE.
+
+### Program revision stub ✅
+A disabled "Revise program — Coming later" card on the Program tab. The feature itself is a backlog idea.
 
 ---
+
+## Won't have (binding scope boundaries)
+
+- No server, backend or server-side database — the phone is the only source of truth.
+- No sync or conflict resolution (UUIDs/`modifiedAt` keep it possible), no accounts, no multi-user, no social/sharing.
+- No demo-video library, AI form-check, wearable sync or nutrition tracking.
+- No auto-generated programming: the engine nudges, and only the owner's tap changes the program.
+- No general goals system. No dark mode in this version.
+- No AI inside the app; it stays offline (a "copy a prompt" helper is in the backlog).
 
 ## Non-functional requirements
 
-1. **Survives being closed mid-workout.** Every set write commits to IndexedDB immediately; only the rest timer and stopwatch are ephemeral by design. 🎯
-2. **Works offline.** IndexedDB needs no network. Fresh-offline-load (service worker + hosted URL) is **Phase 5** — included but isolated and droppable. 🎯
-3. **Logging friction target (adopted):** logging one weighted set takes **no more than two taps** from the logging screen. Treat as a real acceptance criterion for the session screen; verify it during Phase 2.
+1. **Survives being closed mid-workout:** every set write commits to IndexedDB immediately. Only timers are ephemeral.
+2. **Works offline**, including a cold load (service worker, hosted URL).
+3. **Logging friction:** ≤ 2 taps to log one weighted set.
 4. **Loud dependencies:** every cross-module dependency is an explicit `import`; the app loads with **no console errors**.
+5. **Phone-first quality floor** (360 px wide, ≥ 44 px tap targets, ≥ 48 px on the logging screen, WCAG AA text contrast, reduced-motion respected): see `design-spec.md` §7.

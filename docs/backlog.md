@@ -102,6 +102,7 @@ Notes from the code
 - **Imports have no muscle today:** `createProgramFromPlan` in `db.js` saves new exercises with `muscles: []`. Exercises made by hand or from samples have one.
 - **Rule-based suggestion:** it can be a word list in `plan-import.js` (pull/row → Back, squat/lunge → Legs, …), offline with no AI, which matches how the importer already works.
 - **No data-model change:** `muscles` is already an array on every exercise, so there's no schema change and no Dexie bump.
+- **Watch out:** opening an untagged exercise in **Edit exercise** pre-selects the first muscle (Chest), so saving it for any other reason silently tags it Chest. Fix as part of this story (e.g. a "Pick muscle" empty option).
 
 Decisions (owner, 2026-12-28)
 - **Where the one-time prompt lives.** **Decided:** a card on Today ("3 exercises have no muscle group — tag them") that opens a quick tagging sheet and disappears once none are left. Also add a line in Settings → Check my library so it can be found later. "One-time" then simply means it stops once everything is tagged, with nothing extra to remember.

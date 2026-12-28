@@ -1,28 +1,32 @@
-# Open Questions Log — Personal Gym Tracker (rebuild)
+# Open Questions Log — Personal Gym Tracker
 
-All build-affecting questions were resolved in the planning session on 2026-07-08. **Nothing here should block the rebuild.** Keep updating this file as new questions arise.
+Questions that shaped the app, and the ones still open. Decisions about **backlog items** are recorded on the item itself in `backlog.md`. The full dated decision log is in `CLAUDE.md`. When a question comes up, add it here with a recommendation and the reason, then record the owner's answer.
 
-## Resolved (decisions that shape the build)
+## Still open
 
-1. **PWA installability** — Not a goal. The owner **bookmarks** a hosted URL; nothing is installed. A `manifest.json` is added in Phase 5 only for a cleaner bookmark, not for install prompts.
-2. **Offline** — **Kept**, but built **last (Phase 5) and isolated**: a minimal service worker caches the app shell for cold offline loads. Droppable without touching app logic. Requires a **hosted URL** (Cloudflare/Netlify/GitHub Pages); not run from `file://`.
-3. **Tech stack** — Confirmed sound for a single-user local-first tracker: plain HTML/CSS/JS + Dexie/IndexedDB, **now using native ES modules** (no build step) so dependencies are explicit and broken imports fail loudly. This is the fix for the old silent load-order bugs.
-4. **Build strategy** — **Clean rewrite** from these docs (not a file-by-file migration); reuse old logic where it already matches.
-5. **Build structure** — **Phased with checkpoints** (see `BUILD-SPEC.md`), not a silent one-shot. Same single doc set; safe execution order.
-6. **Editable past sets** — **In scope**, built with the engine (Phase 4).
-7. **CSV export** — **Deferred** to a later phase. Set-record shape stays export-friendly.
+None right now.
+
+## Resolved
+
+1. **PWA installability** — Not a goal. The owner **bookmarks** a hosted URL. `manifest.json` only makes the bookmark nicer.
+2. **Offline** — Built (2026-08-06): a minimal service worker caches the app shell. Needs a hosted `https://` URL, not `file://`.
+3. **Tech stack** — Plain HTML/CSS/JS + Dexie/IndexedDB, native ES modules, no build step.
+4. **Build strategy** — Clean rewrite (2026-07-08), done.
+5. **Build structure** — Phased with checkpoints; all phases done. New work: `backlog.md`, one confirmed step at a time.
+6. **Editable past sets** — Built (Phase 4).
+7. **CSV export** — Originally deferred, then **built** (2026-08-06); it lives in Settings.
 8. **Progression: same exercise on two days** — Streaks counted **separately per workout day** (`progression-engine.md` §3).
-9. **Progression: skipped set** — Session with a skip **doesn't count** toward the streak and **doesn't reset** it (§4).
-10. **Progression: swapped-in exercise** — Its sets **count** toward the new exercise's streak on that day (§5).
-11. **Level-up UX** — "Ready to progress" is a **loud, one-time celebration**; plateau/regression are **quiet**, history-view only (§6).
-12. **Friction target** — Adopted as a real acceptance criterion: **≤ 2 taps** to log one weighted set; verify in Phase 2.
-13. **Program revision/versioning** — Stays a **deferred stub**; schema already supports it.
-14. **Git** — `git init` before Phase 0; commit at every phase boundary.
-15. **Scope-creep features** (mid-session swap, body metrics, onboarding + samples, rest timer, stopwatch, exercise merge, ladder presets) — **kept** as final accepted scope.
-16. **`.env`** — Irrelevant to a no-build static app; never read/printed/committed. Leave alone.
-17. **`Exercise.muscles` single vs. multi** — Ship **single primary muscle** (schema keeps the array so multi-tag is a later, non-breaking add).
-
-## Still open (non-blocking — decide later)
-
-- **Hosting choice** — Cloudflare Pages vs. Netlify vs. GitHub Pages. Any works; pick when deploying (Phase 5). Not needed to start building.
-- **Old planning docs** (`Specs.md`, `Milestones.md`, `keyfeatures.md`) — keep as historical reference or delete? Cosmetic; `BUILD-SPEC.md` + `requirements.md` are now the source of truth for priority regardless.
+9. **Progression: skipped set** — A session with a skip **doesn't count** and **doesn't reset** (§4).
+10. **Progression: swapped-in exercise** — Its sets **count** toward the new exercise on that day (§5).
+11. **Level-up UX** — Loud one-time takeover; plateau/regression quiet, history view only (§6).
+12. **Friction target** — ≤ 2 taps to log one weighted set; met (1 tap when pre-filled).
+13. **Program revision/versioning** — Still deferred; a backlog idea. The schema carries `version`/`previousVersionId`; the UI is a disabled stub.
+14. **Git** — Commit after each confirmed step.
+15. **Scope items** (mid-session swap, body metrics, onboarding + samples, rest timer, stopwatch, exercise merge, ladder presets) — all built **except exercise merge**, which is a low-priority backlog item (2026-12-28).
+16. **`.env`** — Irrelevant to a no-build static app; never read/printed/committed; listed in `.gitignore` (2026-12-28).
+17. **`Exercise.muscles` single vs. multi** — **Single primary muscle** (the array keeps multi-tag possible later). Reconfirmed for Story 4 (2026-12-28).
+18. **Progression thresholds** — 3 clean sessions = Ready, 5 = Plateau (2026-12-21).
+19. **Heavier or harder sets** — Count as on target; every set is checked (2026-12-28, `progression-engine.md` §1).
+20. **Samples vs. import name matching** — Left as is on purpose (2026-12-28, `data-model.md`).
+21. **Old planning docs** (`Specs.md`, `Milestones.md`, `keyfeatures.md`) — No longer in the project. Nothing to do.
+22. **Hosting** — **GitHub Pages**, from the `gym-tracker` GitHub repo (the `origin` remote); deployed since 2026-08. Pushing to `main` publishes the app, so a push needs the owner's yes. (Recorded 2026-12-28 from the repo setup and `architecture-explainer.html`.)

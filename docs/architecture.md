@@ -1,61 +1,117 @@
-# Architecture Overview — Personal Gym Tracker (rebuild)
+# Architecture — Personal Gym Tracker
+
+How the code is shaped today, and the rules every change must follow. What's *planned* lives in `backlog.md`; this file describes only what exists.
 
 ## App structure
 
-Plain static site, **no build step**. `index.html` is a single shell containing every screen as a hidden `<section class="screen">`, plus a fixed bottom tab bar. Logic lives in **native ES modules** — `<script type="module">` — loaded by explicit `import`, not by global load order.
+Plain static site, **no build step**. `index.html` is a single shell holding every screen as a hidden `<section class="screen">`, plus a fixed bottom tab bar. Logic lives in **native ES modules** (`<script type="module">`), loaded by explicit `import`, never by global load order.
+
+### File layout
 
 ```
-index.html          shell — every screen a hidden <section>, wired by router.js
-style.css           all styling
-lib/dexie.mjs       the one third-party dependency (ES-module build of Dexie)
-lib/fonts/          self-hosted webfonts
-db.js               exports the Dexie `db` + schema + core read/write helpers
-util.js             exports shared constants (MUSCLES, MODES, WEIGHT_INCREMENTS) + pure helpers (newId, now, todayString)
-router.js           exports showScreen(); shows/hides sections, no history/back-stack
-progression.js      exports the progression engine (pure functions over the sets log — see progression-engine.md)
-One module per screen:
-  presets.js, exercises.js, exercise-history.js, programs.js,
-  workouts.js, home.js, session.js, body.js, progress.js
-seed.js             sample-data + onboarding-loader helpers
-onboarding.js       first-run wizard screen
-sw.js               service worker (Phase 5 only — app-shell cache)
-manifest.json       basic metadata (Phase 5 — for a nicer bookmark, not installability)
-docs/               these documents
+index.html              shell: 7 hidden <section>s + tab bar; loads router.js and sw-register.js; sets the CSP
+style.css               all styling (tokens, components, motion) — see design-spec.md
+manifest.json           bookmark metadata (installing is not a goal)
+sw.js                   service worker: caches the app shell for cold offline loads
+sw-register.js          registers sw.js (own file so the CSP needs no inline script)
+lib/dexie.mjs           Dexie, ES-module build — the only third-party code
+lib/fonts/              self-hosted Fraunces + Inter (variable woff2)
+
+— core —
+db.js                   the Dexie `db`, the schema, and all shared read/write helpers
+util.js                 constants (MUSCLES, MODES, WEIGHT_INCREMENTS) + pure helpers: ids/dates
+                        (newId, now, todayString, humanDate…), target/set text (targetText, restText,
+                        formatSet, formatSetsSummary), set ranking (compareSets, bestSet, setScore),
+                        session blocks (buildChunks, mainItemIndex, targetRepsFor), escapeHtml
+ui.js                   shared UI: line icons, bottom sheet (openSheet), confirmSheet, noticeSheet,
+                        mode icons, motion helpers (replayAnimation, countUp, prefersReducedMotion)
+router.js               entry point: opens the DB, shows onboarding or Today, switches tabs, opens
+                        full-screen views (session, quick timer, settings)
+progression.js          the progression engine (pure reads of the sets log) + applyProgression()
+progress.js             weekly consistency + "last workout" figures for Today
+sound.js                Web Audio countdown ticks + level-up chime; on/off toggle (not saved)
+
+— screens (one render<Screen>Screen() each) —
+home.js                 Today tab
+programs.js             Program tab (overview, create-program form; hosts import + day editor)
+workouts.js             day editor — sub-view of Program
+exercises.js            Exercises tab (library list, add/edit form; hosts history)
+exercise-history.js     exercise detail + history + edit past sets — sub-view of Exercises
+body.js                 Body tab (measurements)
+session.js              live logging session, skill-hold auto-cycle, rest bar, level-up, summary
+quick-timer.js          standalone interval timer (writes nothing)
+settings.js             Settings (CSV export, library check, erase all)
+onboarding.js           first-run welcome, sample picker, review
+plan-import-screen.js   import-from-text paste + review screens (Program tab and onboarding)
+
+— data helpers without a screen —
+seed.js                 the 4 sample programs + loadSampleProgram()
+presets.js              ladder presets (list / save)
+export.js               CSV export (two files: sets, body metrics)
+library-check.js        Settings → Check my library: preview, JSON backup, calisthenics conversion
+plan-import.js          pure text → plan parser (no DB, no DOM)
+
+— dev / reference (not loaded by the app) —
+plan-import-test.html   dev check page: runs plan-import.js against sample text
+mockups.html            original visual mockups
+docs/                   these documents (architecture-explainer.html = plain-language explainer for the owner)
 ```
 
-### Why ES modules (the key change from the old build)
+### Screens and navigation
 
-The previous version made every top-level `function`/`let` a global and relied on script load order, with `typeof fn === 'function'` guards for forward-references. That made broken dependencies **silent** — a likely cause of the "going in circles" breakdowns. In the rebuild, **every cross-file dependency is an explicit `import`**, so a missing or misordered dependency is a **loud, immediate error** in the console rather than a screen that quietly misbehaves. Same plain-JS simplicity, no bundler, no build step — browsers load ES modules natively.
+`index.html` has seven sections: four tabs (`today`, `program`, `exercises`, `body`) and three full-screen views (`onboarding`, `session`, `settings`). The **quick timer reuses the `session` section** (it is never open at the same time as a workout). The tab bar is hidden during onboarding, the session and the quick timer.
 
-**Pattern per screen module:** it `export`s one `render<Screen>Screen()` function that owns its `<section>`, does its own Dexie reads/writes (importing helpers from `db.js`), builds its DOM (template strings + a little `createElement` for interactive rows), and re-attaches its listeners. `router.js` imports and calls the right render function on navigation.
+- `router.js` is the only module that moves between tabs and full-screen views. It passes callbacks (e.g. `onStartWorkout`, `onSettings`) into the screens. **Main tab modules never import each other.**
+- **Sub-views are nested** inside their parent tab: `programs.js` renders `workouts.js` (day editor) and `plan-import-screen.js`. `exercises.js` renders `exercise-history.js`. Onboarding also renders `plan-import-screen.js` into its own section.
+- There is no history/back-stack. Back buttons are plain buttons that re-render the parent view.
+
+**Pattern per screen module:** it exports one `render<Screen>Screen()` that owns its `<section>`, does its own Dexie reads/writes through `db.js` helpers, builds its DOM from template strings, and re-attaches its listeners.
+
+### Why ES modules
+
+The previous version made everything a global and relied on script order, so a broken dependency failed **silently**. Here every cross-file dependency is an explicit `import`, so a missing one is a **loud error** in the console.
 
 ## State management
 
-No state library, no central store. Two kinds of state, kept separate:
+No state library, no central store.
 
-1. **Persistent — IndexedDB is the only source of truth.** Every meaningful action (log a set, create a program, edit an exercise) writes to Dexie immediately, then the screen re-renders by re-reading. There is no in-memory "save later" copy — this is why closing the app mid-workout loses nothing.
-2. **Ephemeral UI state — module-scoped `let` per screen.** "Which edit row is open," "which tab is selected," "is the rest timer running" live as module-level `let`s (now truly module-private, not globals). Not persisted; a reload resets them — correct for a timer, harmless for edit-row selection (the underlying Set data is always safe in Dexie).
+1. **Persistent — IndexedDB is the only source of truth.** Every meaningful action writes to Dexie immediately, then the screen re-renders by re-reading. Nothing is held for a later "save all", which is why closing the app mid-workout loses nothing.
+   - **One deliberate exception:** the plan-import review keeps its draft in memory and writes nothing until **Save** (`plan-import-screen.js`). No workout data is involved; a lost draft costs a re-paste.
+2. **Ephemeral UI state — module-scoped `let` per screen** (open row, selected filter, timer running, rest-bar end time, which exercise is shown). Not persisted; a reload resets it.
+   - The app uses **no `localStorage` / `sessionStorage`** at all. The sound on/off toggle is a module `let`, so it resets to on each visit.
 
-**Render pattern:** each screen wipes and rebuilds its section's `innerHTML`, then re-attaches listeners. No diffing — for one person's workout log the data is tiny, so simple-over-performant is deliberate.
+**Render pattern:** wipe and rebuild the section's `innerHTML`, then re-attach listeners. No diffing — the data is tiny, simple over performant.
+
+**Derived, never stored:** progression state, "is this session still open", weekly counts, PRs and "last time" are all computed from the log every time they're shown.
 
 ## Where data lives
 
-**Entirely local.** IndexedDB (via Dexie) is the only datastore. No server, no API, no network dependency for any core feature. Hard constraint: if a task seems to need a server, stop and ask.
+Entirely local: IndexedDB via Dexie (database name `gymTracker`, schema version 1 — see `data-model.md`). No server, no API, no network call for any feature. If a task seems to need a server, stop and ask.
 
-Every record's `id` (UUID) + `modifiedAt` exists only so an optional future sync layer *could* be added without a schema rebuild — **sync is not built**, conflict resolution is out of scope.
+Every record's `id` (UUID) + `modifiedAt` exist so a future sync layer *could* be added — **sync is not built**.
 
-## Offline (Phase 5 — isolated, droppable)
+Files leave the device only when the owner taps a download: CSV export (two `.csv` files) and the JSON backup in Library check.
 
-Because all data access is IndexedDB with zero network calls, the app already runs offline **once loaded**. The only gap is a **fresh load with no signal**. Phase 5 closes it with:
-- `manifest.json` — basic metadata for a cleaner bookmark (installability is explicitly *not* a goal; the owner bookmarks, doesn't install).
-- `sw.js` — a minimal service worker that caches the app shell (HTML/CSS/JS/Dexie/fonts) so a cold offline load works.
+## Rules every change must follow
 
-This phase touches **no app logic** and can be dropped without affecting anything else. It requires a **hosted URL** (Cloudflare Pages / Netlify / GitHub Pages) — `file://` blocks service workers, so the app is not run from a local file.
+- **Explicit imports only.** No globals, no `typeof fn === 'function'` guards.
+- **Write straight to Dexie, then re-read** (exception above).
+- **Never delete a Set row from a session.** `buildChunks()` matches a session's sets to its `targetsSnapshot` by **counting** them in `order`. A missing row shifts every later set into the wrong exercise. To remove a set's content, blank it and mark it skipped. *(Known violation: "Delete set" in Exercise History — see `backlog.md` → Bugs.)*
+- **No `alert()` / `confirm()`.** Use `noticeSheet` for errors (technical detail to `console.error` only) and `confirmSheet` for confirmations. Destructive confirms say what will be lost; erase-all also requires typing ERASE.
+- **Wrap writes the user triggers** in try/catch and show a `noticeSheet` that says what did or didn't change.
+- **Reuse `util.js` and `ui.js`** rather than writing parallel helpers.
+- **Security rule (Content-Security-Policy, in `index.html`):** `default-src 'self'`; scripts from this site only and never inline (no `<script>` blocks, no `on…=""` attributes); styles may be inline; images from self or `data:`; no outside connections. So: no CDNs, no external fonts or APIs. New scripts get their own `.js` file.
+- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v4`) whenever that list changes. A missing file breaks the app offline.
+
+## Offline
+
+All data access is IndexedDB, so the app runs offline once loaded. `sw.js` closes the cold-load gap:
+- **Install:** caches every file in `SHELL_FILES`, then activates immediately.
+- **Activate:** deletes caches with any other name.
+- **Fetch (GET only):** serves the cached copy first and refreshes it from the network in the background. Consequence: **after a deploy, a change shows on the second load**, not the first.
+
+It needs a hosted `https://` URL — `file://` blocks service workers. Locally, serve the folder (`python3 -m http.server`). **Deploy:** the app is hosted on **GitHub Pages** from the `gym-tracker` repo (`origin`); pushing to `main` publishes it. Pushing = going live, so it needs the owner's yes.
 
 ## Version control
 
-`git init` before Phase 0 and commit at every phase boundary. There must always be a fallback commit to return to.
-
-## .env
-
-If a `.env` exists it is never read, printed, or committed (hard rule). A static ES-module app has no build step to inject env vars anyway; it's irrelevant to runtime. Leave it alone.
+Commit after each confirmed step with a clear message. `.gitignore` excludes `.DS_Store`, `.env` and `.env.*`. A `.env` is never read, printed or committed; the app has no build step and no secrets.

@@ -1,6 +1,6 @@
 # Progression Engine — Exact Ruleset
 
-> This is the north-star feature. It must be built **exactly** as specified here. Everything below is computed **lazily** from the `sets` log every time it's viewed — **nothing about progression state is ever stored**. No new tables, no new fields. If you think you need to store progression state, stop and re-read this: you don't.
+> This is the north-star feature. `progression.js` implements it **exactly** as specified here — any change to the rules is made here first, then in the code, in the same commit, with a test scenario in §7. Everything below is computed **lazily** from the `sets` log every time it's viewed — **nothing about progression state is ever stored**. No new tables, no new fields. If you think you need to store progression state, stop and re-read this: you don't.
 
 ---
 
@@ -89,7 +89,7 @@ Every nudge must **explain itself** — name the sessions/streak that justify it
 
 ---
 
-## 7. Test scenarios (use these to verify Phase 3)
+## 7. Test scenarios (verify every engine change against all of these)
 
 Build data that reproduces each, then confirm the state:
 
@@ -110,3 +110,24 @@ Build data that reproduces each, then confirm the state:
 15. **One lighter set misses:** after two clean 60 kg sessions, a session of 60, 60, 50 kg × 8 → not on target (here **Regression**: less total work and missed).
 16. **Harder rung counts:** hold target 2 × 20s @ Straddle; sessions Straddle, Full, Straddle, all ≥ 20s → **Ready**. One Tuck hold in a session → not on target.
 17. **Old level closes the window:** two clean sessions at 57.5 kg, then the plan goes to 60 kg and two clean 60 kg sessions → **Holding, 2 of 3** (the 57.5 kg sessions don't count).
+
+---
+
+## 8. How the code applies these rules (`progression.js`)
+
+Details the rules above leave open, recorded so the code and this doc stay in step.
+
+- **Entry point:** `getProgressionState(exerciseId, workoutId)` returns `{ state: 'ready'|'holding'|'plateau'|'regression', level, justification?, suggestion?, cleanStreak?, needed? }`. `applyProgression(exerciseId, workoutId, suggestion)` writes the new weight or rung into that day's **Workout template** (main block only, §5b). It is the only thing the engine ever writes.
+- **Which sessions are looked at:** every session of this workout day that has sets of this exercise. A session is only eligible once **all** of its main-block sets for this exercise are done or skipped. A workout left open is ignored until it's resolved. One abandoned without "Finish workout" keeps its unlogged sets forever, so it is ignored for that exercise, which is the same outcome as §4.
+- **Order:** most recent first, by session `date`, then by the latest set write on the same date.
+- **Performance for Regression (§2 rule 1):** the session total. Weighted = sum of weight × reps over the sets; bodyweight ladder = total reps; skill-hold = total seconds.
+- **Level and target when the exercise isn't planned on that day** (swapped in): the level is the first set's weight or rung in its most recent session there. Target reps (or seconds) = the lowest reps (or seconds) in the oldest session of the window.
+- **Weighted at 0 kg** (e.g. an imported "Light" filled in later): any weight counts as at the level.
+- **Hold quality** ('Clean' / 'Wobbly' / 'Wall touch') is recorded but **not** judged by the engine.
+- **Top rung:** when Ready at the last rung of the ladder, the suggestion has no next rung. The takeover shows "Continue" and nothing is applied.
+
+### When the celebration fires (§6)
+- `session.js` asks for the state **just before and just after** writing each logged set. The takeover shows only when it goes from not-Ready to **Ready**. Nothing is stored, so "fires once" comes from that crossing: logging more sets while already Ready doesn't fire again.
+- The takeover offers **"Bump to X kg" / "Move up to <rung>"** (calls `applyProgression`) or **"Stay at … for now"** (writes nothing).
+- **Exercise History** shows the state for every day the exercise is planned on or has history. A Ready day has a **"Move to …"** button that does the same as the takeover's apply.
+- Accepting moves the template to the new level. Earlier sessions fall below it and close the window (§1), so the streak starts again at 0 of 3.

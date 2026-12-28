@@ -1,6 +1,6 @@
 # Design Spec — Personal Gym Tracker
 
-> Companion to `mockups.html` (the visual reference) and the `/docs` build spec. This file defines the **design system** and **per-screen layout** so the UI can be built exactly. Where this file and the mockup differ, the mockup is the visual source of truth; this file is the implementation detail. Build the design as its own concern *within* the phases in `BUILD-SPEC.md` — don't treat design as a separate phase.
+> The **design system** and **per-screen layout** as built (`style.css` implements it). `mockups.html` (repo root) is the original visual reference from the planning stage. Screens added later (import, quick timer, settings, library check) exist only here and in the code. When a screen changes, update its section here in the same commit.
 
 ---
 
@@ -101,9 +101,9 @@ The one place the app spends its boldness. When a logged set crosses an exercise
 - Full-bleed gradient `--forest → --forest-deep`, paper-coloured text.
 - A centred ring emblem (an upward chevron/arrow) with a faint concentric outer ring.
 - Eyebrow "Ready to progress" · a Fraunces headline (skill: "You've earned the next rung"; weighted: "Time to add weight").
-- One factual sentence naming the justification ("Five clean sessions at Straddle, every set on target").
+- One factual sentence naming the justification ("3 clean sessions in a row at Straddle, every set on target.").
 - A **rung-move chip**: `from → to` (e.g. Straddle → Full, or 12.5 kg → 15 kg).
-- Primary action applies the progression ("Move up to Full" / "Bump to 15 kg"); a quiet text link declines ("Stay at Straddle for now").
+- Primary action applies the progression ("Move up to Full" / "Bump to 15 kg"); a quiet text link declines ("Stay at Straddle for now"). At the top rung there's no chip target and no apply button, just "Continue".
 - **Fires once** per crossing; never again until re-earned at the new level (engine §6).
 
 **Motion (choreographed once, ~1.2s total):** the takeover fades/settles in (450ms) → the ring scales in and a gold ring **draws itself** around the arrow (700ms) → headline and reason rise in → the `from → to` chip animates across (from fades in, gold arrow slides, "to" slides in) → 10 small forest/gold particles burst outward **once** → the buttons appear. A two-note chime plays (if sound is on). Nothing loops. `prefers-reduced-motion` = a plain fade, no particles. This must stay clearly bigger than every other animation in the app.
@@ -136,7 +136,7 @@ Plateau and regression get **none** of this — they're quiet nudges only. That 
 Ordered by user flow. Each maps to a screen module in `architecture.md`.
 
 **Onboarding (Flow 5) — `onboarding.js`**
-- *Welcome:* app mark (forest rounded square with a ring + upward arrow — the level-up emblem), Fraunces title and one line vertically centred; the two buttons sit in the lower part of the screen (thumb reach). Shown only when zero programs exist.
+- *Welcome:* app mark (forest rounded square with a ring + upward arrow — the level-up emblem), Fraunces title and one line vertically centred; three buttons sit in the lower part of the screen (thumb reach): **Start with a sample** (primary), **Paste my own plan**, **Build my own** (ghost). Shown only when zero programs exist.
 - *Pick a sample:* cards; the recommended one (3-Day Full Body) tagged "Recommended" with a forest border, the personal 4-day program tagged "Advanced". Each = name (Fraunces) + one-line description + "N days · N exercises a day".
 - *Review:* the chosen program's days as cards of exercise rows (mode-coloured icon square), every row tappable to edit; footer buttons "Looks good — start training" / "Edit before starting".
 
@@ -154,7 +154,7 @@ Three zones: a quiet **header**, a scrolling **middle**, and a **footer pinned t
 - **Middle, top to bottom:** exercise name (Fraunces, full width, hyphenated words never split) → **"Last time · Sun 20 Dec  60 kg × 8, 8, 7"** → target line → "Up next · …" → set rows → controls → "Add note" (opens a sheet; the note then shows as a chip) → quiet text buttons Skip set · Swap exercise.
 - **Weighted controls:** a card with two stepper rows — Weight (step = the exercise's increment) and Reps. Sets are pre-filled from the same set number last time (never below the day's current target), so logging is usually **one tap** on Log; adjusting is +1 tap → **≤2-tap target holds.**
 - **Bodyweight-progression:** rung **chips** + a reps stepper in the same card.
-- **Skill-hold:** setup card (rung chips if the ladder has more than one rung, hold-time and rest steppers, sound toggle) → 5s countdown (with **Skip this set**) → **stopwatch dial** with a clay "Stop hold" → rest with quality chips. Skip set is available on the setup screen too.
+- **Skill-hold:** setup card (rung chips if the ladder has more than one rung, hold-time and rest steppers, sound toggle) with a **Start holds** footer button → 5s "get ready…" countdown (with **Skip this set**) → **countdown dial** that logs the set by itself at the target time, with a clay "Stop hold" to end early → rest bar with "How did that hold feel?" quality chips → next hold. Skip set and Swap exercise are on the setup screen too.
 - **Footer:** the **rest bar** (forest-deep, "REST 1:12", −15 / +15 / Skip, a thin draining bar) sits directly above the **Log set** button (56px). When a finished exercise is shown, the footer button becomes "Next exercise ›".
 - **Finishing:** "Finish workout" marks any unlogged sets as skipped (after a confirm sheet saying how many). A workout untouched for 12 hours is treated as finished automatically.
 - **Swap sheet:** search field + library list with mode icons; picking one re-targets not-yet-logged sets; explanatory subline that the program is untouched.
@@ -164,15 +164,26 @@ Three zones: a quiet **header**, a scrolling **middle**, and a **footer pinned t
 
 **History & body (Flow 4) — `exercise-history.js`, `body.js`**
 - *Exercise detail / history:* back, mode icon + title, mode line; a **Progression** card at the top with one line per workout day (ready = forest-soft with "Move to …" button; plateau/regression = clay tint; building = neutral, "2 of 3 clean sessions at 60 kg"); Best pill (gold) + session count; a **best-set-per-session sparkline** card (forest line, gold end dot); "Past sessions" grouped by session ("Sun 20 Dec · Pull A — 10 kg × 4, 3, 4, 3", PR pill if it set a best at the time), tap to expand and edit individual sets; "Edit exercise" at the bottom.
-- *Edit past set:* fields (weight/reps, or rung + reps/duration), note, "Mark skipped" / "Delete set" outline pills, a clay-tint warning that the edit may change the progression note; "Save changes". Delete asks in a confirm sheet. Edits re-feed the engine.
+- *Edit past set:* fields (weight/reps, or rung + reps/duration + quality), note, "Mark skipped" / "Mark not skipped" and "Delete set" outline pills, a warning note that the edit may change the progression note; "Save changes". Delete asks in a confirm sheet. Edits re-feed the engine. *(Delete set is a known bug and will become "Clear set" — `backlog.md`.)*
 - *Body trends:* 1M/3M/6M/1Y chips, a bodyweight card (big Fraunces current value, trend line "▼ 1.2 kg over 3 weeks", sparkline), a measurements card (5 rows with a short how-to-measure hint, value + delta), "+ Log today's measurements", history with human dates.
 - *Log measurements:* bodyweight + a 2-column grid of: Upper arm, Chest, Waist (narrowest point), Belly (at the navel), Thigh. (Labels only — stored field names are unchanged.) One entry per calendar date.
-- *Settings* (gear on Today): Backup — Export data (CSV); Danger zone — Erase all my data (confirm sheet + type ERASE).
+- *Settings* (gear on Today, back → Today): **Backup** — Export data (CSV); **Library** — Check my library; **Danger zone** — Erase all my data (clay ghost button; confirm sheet + type ERASE). Each action is a card with a one-line note under the button.
+- *Library check* (from Settings): preview sections "Would be converted · N" (one card per exercise: Now / Becomes / Ladder / per-day target change / History, with a warning line if sets had added weight), "Convert" card with **1. Download a backup** then **2. Convert** (disabled until the backup is saved), "Maybe bodyweight too", "Already correct", "In the plan but not on this device". After converting, a done note names the backup file.
+
+**Quick timer (Flow 8) — `quick-timer.js`** (renders into the session section; tab bar hidden)
+- *Setup:* "Close timer" back link, title, one-line explanation, an optional label field ("What are you timing?"), steppers for Sets / Hold time / Rest between, sound toggle, **Start** in the thumb zone.
+- *Running:* same dial and rest bar as the skill-hold flow (5 s countdown → hold → rest with −15 / +15 / Skip), clay "Stop early".
+- *Done:* **Do another round** / **Back to Today**. Nothing is saved.
+
+**Import from text (Flow 6) — `plan-import-screen.js`** (inside the Program tab, or the onboarding section)
+- *Paste your plan:* a large text box, **Paste** / **Clear** soft buttons, a collapsible "Show the format" with an example and **Copy example**, primary **Read my plan** (disabled while empty).
+- *Check your plan:* program name and per-week goal fields; **questions pinned at the top**, each a card with its controls (combo line → **Split into 2** / **Keep as one**; unknown weight → kg field + **Set** / "Fill in at the first session"; ladder level → rung chips; unreadable rest → **Use the default rest**); then each day with an editable name and its exercise rows (mode icon, name, target text, tag **Matches your library** or **New**). Unreadable lines are red with the original text and **Edit line** / **Skip line**. Tapping an exercise opens a sheet: rename, mode chips (locked for a library match), **Done** / **Leave out of the plan**. Footer **Save as new program**, disabled until every question is answered.
 
 **Supporting — `programs.js`, `workouts.js`, `exercises.js`, `presets.js`**
-- *Program:* active program header, days as a tappable list (letter-badge, exercise count), "+ Add a day", and the **deferred "Revise program"** card shown at ~55% opacity with a "Soon" tag (visible but disabled — matches the deferred decision).
+- *Program:* "Active program" eyebrow, name, "Started … · N× a week goal", days as a tappable list (letter-badge, exercise count), "+ Add a day", soft **Import a new program from text**, and the **deferred "Revise program"** card shown at ~55% opacity with a "Soon" tag. With no program: **Create a program** / **Import from text**.
+- *Day editor:* back → Program, day-name field, exercise rows (mode icon, name, target text, rest) with ↑ / ↓ / ✕, **Add exercise** (search the library), **Delete this day** (clay text). Tapping a row opens the target form: Sets, then per mode Reps + Weight (kg) / Target rung + Reps / Target rung + Duration, optional "Top of rep range", Rest (seconds, placeholder "Default (2:00)"); Cancel / **Add to day** or **Save changes**.
 - *Exercise library:* search field, mode filter chips (All / Weighted / Ladder / Skill-hold), list with a **mode icon** per row. The whole row opens the exercise's detail/history — no delete on the list.
-- *New/edit exercise:* name field, **mode chips** (locked once the exercise has logged sets, with a note saying why), then mode-driven fields — weighted shows primary muscle + weight increment; ladder/skill-hold swap that block for a **rung ladder editor** (load a preset or type rungs). "Delete exercise" (clay text button) lives here; blocked with an explanation when in use, otherwise confirmed in a sheet.
+- *New/edit exercise:* name field, **mode chips** (locked once the exercise has logged sets, with a note saying why), **Primary muscle** select (all modes), then mode-driven fields — weighted shows the weight increment; ladder/skill-hold show a **rung ladder editor** (type rungs, + Add rung, "Or load a preset", "Save this ladder as a preset"). "Delete exercise" (clay text button) lives here; blocked with an explanation when in use, otherwise confirmed in a sheet.
 
 ---
 
