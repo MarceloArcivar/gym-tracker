@@ -4,8 +4,11 @@ import { db, getActiveProgram, getWorkoutsForProgram, getLastSessionForWorkout, 
 import { getWeekProgress, getLastWorkout } from './progress.js';
 import { escapeHtml, todayString, humanDate, parseDate, plural, targetText } from './util.js';
 import { icon, openSheet, modeIconHtml } from './ui.js';
+import { getUntaggedExercises, openMuscleTaggingSheet } from './muscle-tagging.js';
 
 const section = () => document.getElementById('screen-today');
+
+let lastArgs = null;
 
 function lastDoneText(dateStr) {
   if (!dateStr) return 'Never done';
@@ -65,6 +68,18 @@ function lastWorkoutHtml(last) {
   `;
 }
 
+function untaggedCardHtml(n) {
+  if (n === 0) return '';
+  return `
+    <div class="card list-card">
+      <button type="button" class="lrow tap" id="h-untagged">
+        <span class="tt"><span class="a">${plural(n, 'exercise')} ${n === 1 ? 'has' : 'have'} no muscle group</span><span class="b">${n === 1 ? 'Tap to tag it' : 'Tap to tag them'}</span></span>
+        <span class="more">${icon('chevronRight')}</span>
+      </button>
+    </div>
+  `;
+}
+
 // A look at another day before committing to it — nothing is created until Start.
 async function openDayPreview(workout, lastDate, onStart) {
   const exercises = await db.exercises.bulkGet(workout.exercises.map((it) => it.exerciseId));
@@ -94,7 +109,9 @@ async function openDayPreview(workout, lastDate, onStart) {
 }
 
 // The callbacks are supplied by router.js — home.js never navigates itself.
-export async function renderTodayScreen({ onStartWorkout, onQuickTimer, onSettings, justFinished = false }) {
+export async function renderTodayScreen(args) {
+  lastArgs = args;
+  const { onStartWorkout, onQuickTimer, onSettings, justFinished = false } = args;
   const program = await getActiveProgram();
 
   const wireCommon = () => {
@@ -123,10 +140,11 @@ export async function renderTodayScreen({ onStartWorkout, onQuickTimer, onSettin
     return;
   }
 
-  const [inProgress, week, last] = await Promise.all([
+  const [inProgress, week, last, untagged] = await Promise.all([
     getInProgressSession(program.id),
     getWeekProgress(program.sessionsPerWeekGoal || 3),
-    getLastWorkout()
+    getLastWorkout(),
+    getUntaggedExercises()
   ]);
 
   const withLastDate = await Promise.all(workouts.map(async (w) => {
@@ -152,6 +170,7 @@ export async function renderTodayScreen({ onStartWorkout, onQuickTimer, onSettin
     </div>
     ${weekStripHtml(week, justFinished)}
     ${lastWorkoutHtml(last)}
+    ${untaggedCardHtml(untagged.length)}
     ${rest.length > 0 ? `
       <div class="section-label">Or pick another day</div>
       <div class="card list-card">
@@ -168,6 +187,9 @@ export async function renderTodayScreen({ onStartWorkout, onQuickTimer, onSettin
 
   document.getElementById('h-start').addEventListener('click', () => onStartWorkout(heroEntry.workout.id));
   wireCommon();
+  document.getElementById('h-untagged')?.addEventListener('click', () => {
+    openMuscleTaggingSheet({ onClose: () => renderTodayScreen({ ...lastArgs, justFinished: false }) });
+  });
   section().querySelectorAll('[data-pick-workout]').forEach((row) => {
     row.addEventListener('click', () => {
       const entry = rest.find((w) => w.workout.id === row.dataset.pickWorkout);
