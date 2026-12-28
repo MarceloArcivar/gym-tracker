@@ -27,29 +27,9 @@ None open right now.
 
 ## Owner stories (added 2026-12-28)
 
-Written by the owner. The acceptance criteria are the owner's; the **Notes from the code** and the **Decisions** were added after checking the code; every decision was proposed as a recommendation and accepted by the owner on 2026-12-28. Story 4 (muscle groups for imported exercises), Story 2 (calisthenics counts as progress) and Story 3 (workout history, the Past workouts list) are built (2026-12-28). Only **Story 1** is left. It can reuse the per-mode helpers from Story 2 in `util.js` (`compareSessions`, `isLevelUp`, `isAddedLoad`), read muscle tags with `isUntagged`, count workouts with `countsAsWorkout` (`progress.js`), find PRs at the time with `findPrs` (`util.js`), and open the Past workouts list with the router's `openPastWorkouts('progress')` (its back button reads "Today" today; Story 1 adds a back label so it reads "Progress").
+All four owner stories (Story 1 Progress dashboard, Story 2 calisthenics counts as progress, Story 3 workout history, Story 4 muscle groups for imported exercises) are built (2026-12-28). None is left.
 
-### Story 1 — Progress dashboard
-*As a lifter, I want a progress screen that sums up my training at a glance after a workout, so that I know in 10 seconds whether I'm getting stronger and what to focus on next.*
-
-Acceptance criteria
-- A new **Progress** tab opens to "This week" by default, and I can switch to "Last 4 weeks."
-- It shows sessions done against my weekly goal, total sets, and PRs hit in the selected period.
-- It lists my exercises in three groups: **Progressing**, **Holding** and **Stalled**. Stalled means the engine's plateau or regression state. Tapping one opens its history.
-- It shows sets per muscle group for the period as a simple bar list. Exercises without a muscle group appear as "Untagged," so the numbers never quietly hide work.
-- With no sessions yet, it says what will appear after the first workout, never a blank or broken chart.
-- Progress links to the **Past workouts** list (moved here from Story 3, which built the list and its entry from Today; owner confirmed 2026-12-28).
-
-Notes from the code
-- **Today screen counting:** `progress.js` already counts sessions against the weekly goal (weeks run Monday → Sunday; a session counts with ≥ 3 logged sets). Reuse it so Today and Progress never disagree.
-- **Engine works per day:** the engine gives a state **per exercise per workout day**, so one exercise can be Ready on Pull A and Plateau on Pull B.
-- **PR logic exists:** `compareSets` / `bestSet` in `util.js`, also used by the session summary.
-- **Muscle list:** Chest, Back, Shoulders, Arms, Legs, Core, Full body (`MUSCLES` in `util.js`). An exercise is untagged when `isUntagged(ex)` (also in `util.js`) is true.
-
-Decisions (owner, 2026-12-28)
-- **A fifth tab?** The 2026-12-21 decision ("no 5th tab") was about where Settings goes, not a ban. **Decided:** add Progress as the fifth tab, as written. Five tabs still fit a phone screen, and progress deserves one-tap access.
-- **Exercise with different states on different days.** **Decided:** show it once. It goes in **Stalled** if any day is stalled, so problems are never hidden. Otherwise it goes in **Progressing** if any day is Ready, or it hit a PR or level-up in the period. Otherwise it goes in **Holding**. Its history already shows each day separately.
-- **What "Progressing" means.** **Decided:** Ready on any day, **or** a PR / level-up in the selected period. Ready alone would leave the group nearly empty right after you level up.
+None open right now.
 
 ---
 
@@ -106,8 +86,8 @@ Left out when import was built (2026-12-27):
 - `user-flows.md` Flow 3 promised "current rung + level-up history … as a small ladder indicator". Exercise History currently shows the ladder only as text ("Tuck → Straddle → Full") and the current state per day.
 - Note: level-ups are not stored anywhere. A history would have to be rebuilt from past sets or targets, or the data model would need a change. Say so before building.
 
-### Analytics beyond Story 1
-- Overload trends, estimated 1RM charts, etc. Deferred since the original plan. Story 1 (Progress dashboard) covers the first part.
+### Analytics beyond the Progress dashboard
+- Overload trends, estimated 1RM charts, etc. Deferred since the original plan. The Progress dashboard covers the first part.
 
 ### Remember the sound on/off choice
 - The sound toggle resets to "on" on every visit. It could be saved on the device.
@@ -127,3 +107,6 @@ Left out when import was built (2026-12-27):
 
 ### Exercise form forgets a just-picked muscle
 - In New / Edit exercise, tapping a Mode chip, adding/removing a rung or loading a ladder preset redraws the form from the saved exercise, so a muscle you just picked in **Primary muscle** (but haven't saved) goes back to the saved one, or to "Pick muscle". Old behaviour (it used to snap to Chest); nothing is saved wrongly, you just re-pick it. Found during muscle groups (2026-12-28). Likely fix: keep the picked muscle in a module-scoped variable in `exercises.js`, like the form's name.
+
+### Today's week pill says "sessions"
+- Today's week pill says "N / G sessions" while Progress says "days trained" for the same number; change Today's wording to "days" (owner agreed to defer, 2026-12-28). One-word change in `home.js`.

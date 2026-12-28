@@ -9,7 +9,7 @@ Plain static site, **no build step**. `index.html` is a single shell holding eve
 ### File layout
 
 ```
-index.html              shell: 8 hidden <section>s + tab bar; loads router.js and sw-register.js; sets the CSP
+index.html              shell: 9 hidden <section>s + tab bar; loads router.js and sw-register.js; sets the CSP
 style.css               all styling (tokens, components, motion) — see design-spec.md
 manifest.json           bookmark metadata (installing is not a goal)
 sw.js                   service worker: caches the app shell for cold offline loads
@@ -32,11 +32,14 @@ router.js               entry point: opens the DB, shows onboarding or Today, sw
                         full-screen views (session, quick timer, settings, past workouts)
 progression.js          the progression engine (pure reads of the sets log) + applyProgression()
 progress.js             weekly consistency + "last workout" figures for Today; exports countsAsWorkout
-                        (the ≥ 3 logged sets rule, also used by Past workouts)
+                        (the ≥ 3 logged sets rule, also used by Past workouts), periodStart (the Monday
+                        that starts a 1- or 4-week period) and countTrainedDays (days trained since a
+                        date, same rule as the week strip; used by Progress)
 sound.js                Web Audio countdown ticks + level-up chime; on/off toggle (not saved)
 
 — screens (one render<Screen>Screen() each) —
 home.js                 Today tab
+progress-screen.js      Progress tab: period figures, exercise groups from the engine, muscle bars; reads only
 programs.js             Program tab (overview, create-program form; hosts import + day editor)
 workouts.js             day editor — sub-view of Program
 exercises.js            Exercises tab (library list, add/edit form; hosts history)
@@ -70,10 +73,12 @@ docs/                   these documents (architecture-explainer.html = plain-lan
 
 ### Screens and navigation
 
-`index.html` has eight sections: four tabs (`today`, `program`, `exercises`, `body`) and four full-screen views (`onboarding`, `session`, `settings`, `past-workouts`). The **quick timer reuses the `session` section** (it is never open at the same time as a workout). The tab bar is hidden during onboarding, the session and the quick timer; it stays visible on Settings and Past workouts, and tapping a tab leaves them.
+`index.html` has nine sections: five tabs (`today`, `progress`, `program`, `exercises`, `body`) and four full-screen views (`onboarding`, `session`, `settings`, `past-workouts`). The **quick timer reuses the `session` section** (it is never open at the same time as a workout). The tab bar is hidden during onboarding, the session and the quick timer; it stays visible on Settings and Past workouts, and tapping a tab leaves them.
 
 - `router.js` is the only module that moves between tabs and full-screen views. It passes callbacks (e.g. `onStartWorkout`, `onSettings`, `onPastWorkouts`) into the screens. **Main tab modules never import each other.**
-- **Past workouts** is opened from Today with `openPastWorkouts(backTo)` in `router.js`; its back button returns to the screen that opened it (`showScreen(backTo)`, today `'today'`). Story 1's Progress tab is meant to open it the same way.
+- **Past workouts** is opened from Today or Progress with `openPastWorkouts(backTo)` in `router.js` (`'today'` / `'progress'`). Its back button is labelled with the opener's tab name (`renderPastWorkoutsScreen(onBack, backLabel)`) and returns there with `showScreen(backTo, { keepPeriod: true })`, so Progress keeps its selected period (Today ignores it).
+- **Progress → Exercise History:** Exercise History is a sub-view of the Exercises tab, so Progress can't open it itself. `progress-screen.js` calls its `onOpenExercise(id)` callback; the router calls `openExerciseHistory(id, { backLabel: 'Progress', onBack })` in `exercises.js` (it only sets that tab's state and resets Exercise History's view state with `resetExerciseHistory()`), then `showScreen('exercises')`. The Exercises tab lights up, the history's back button reads "Progress" (`renderExerciseHistoryScreen(exerciseId, onBack, onEdit, backLabel)`), and back returns to Progress with `keepPeriod`. Tab taps pass `{ fromTab: true }`: tapping the Exercises tab while a Progress-opened history shows returns to the library list (a history opened from the library stays open). Opening an exercise from the library, or deleting one, clears the Progress return.
+- **Progress period memory:** `progress-screen.js` keeps the period in a module `let`; it resets to "This week" on every render without `keepPeriod` (a tab tap). Engine states are recomputed on every `renderProgressScreen` call and reused while switching periods.
 - **Sub-views are nested** inside their parent tab: `programs.js` renders `workouts.js` (day editor) and `plan-import-screen.js`. `exercises.js` renders `exercise-history.js`. Onboarding also renders `plan-import-screen.js` into its own section.
 - **Shared page:** `set-editor.js` (`renderSetEditor({ section, setId, backLabel, onDone })`) is the Edit set page. Exercise History and Past workouts both render it into their own section; `onDone` returns to the caller's view.
 - There is no history/back-stack. Back buttons are plain buttons that re-render the parent view.
@@ -114,7 +119,7 @@ Files leave the device only when the owner taps a download: CSV export (two `.cs
 - **Wrap writes the user triggers** in try/catch and show a `noticeSheet` that says what did or didn't change.
 - **Reuse `util.js` and `ui.js`** rather than writing parallel helpers.
 - **Security rule (Content-Security-Policy, in `index.html`):** `default-src 'self'`; scripts from this site only and never inline (no `<script>` blocks, no `on…=""` attributes); styles may be inline; images from self or `data:`; no outside connections. So: no CDNs, no external fonts or APIs. New scripts get their own `.js` file.
-- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v7`) whenever that list changes. A missing file breaks the app offline.
+- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v8`) whenever that list changes. A missing file breaks the app offline.
 
 ## Offline
 
