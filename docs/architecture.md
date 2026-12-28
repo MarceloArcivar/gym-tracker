@@ -96,7 +96,7 @@ Files leave the device only when the owner taps a download: CSV export (two `.cs
 
 - **Explicit imports only.** No globals, no `typeof fn === 'function'` guards.
 - **Write straight to Dexie, then re-read** (exception above).
-- **Never delete a Set row from a session.** `buildChunks()` matches a session's sets to its `targetsSnapshot` by **counting** them in `order`. A missing row shifts every later set into the wrong exercise. To remove a set's content, blank it and mark it skipped. *(Known violation: "Delete set" in Exercise History — see `backlog.md` → Bugs.)*
+- **Never delete a Set row from a session.** `buildChunks()` matches a session's sets to its `targetsSnapshot` by **counting** them in `order`. A missing row shifts every later set into the wrong exercise. To remove a set's content, blank it and mark it skipped. Exercise History's Clear set does exactly this.
 - **No `alert()` / `confirm()`.** Use `noticeSheet` for errors (technical detail to `console.error` only) and `confirmSheet` for confirmations. Destructive confirms say what will be lost; erase-all also requires typing ERASE.
 - **Wrap writes the user triggers** in try/catch and show a `noticeSheet` that says what did or didn't change.
 - **Reuse `util.js` and `ui.js`** rather than writing parallel helpers.

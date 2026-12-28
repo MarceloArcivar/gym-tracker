@@ -21,11 +21,6 @@ None open right now.
 
 ## Bugs
 
-### Deleting a past set scrambles that workout
-- **Where:** Exercise History → tap a set → **Delete set** (`exercise-history.js`).
-- **What goes wrong:** a session's sets are grouped into exercises by **counting** them in order against the session's plan (`buildChunks` in `util.js`). Deleting a set removes a row, so every later set in that session slides into the wrong exercise. The session then drops out of progression for that exercise **and every exercise after it**, and any screen that shows the whole session groups its sets wrongly.
-- **Decided:** never remove the row. Turn **Delete set** into **Clear set**: the row stays, its values are blanked, and it's marked skipped. Only that one exercise is affected, exactly as with any skipped set (`progression-engine.md` §4). Fix this **before** Story 3 (Workout history), which adds more ways to delete a set.
-
 ### Editing an old set can reopen an abandoned workout
 - **Where:** Exercise History → tap a set → **Save changes** or **Mark skipped** (`exercise-history.js`, via `updateSet` in `db.js`).
 - **What goes wrong:** `updateSet` always sets `modifiedAt` to now. A workout counts as open when it still has an unlogged, unskipped set **and** its latest set change is under 12 h old. So editing a set in an old workout that was never closed with "Finish workout" makes Today offer to **Resume** it for 12 hours.
@@ -87,12 +82,12 @@ Acceptance criteria
 Notes from the code
 - **Editing a set exists:** in Exercise History, reuse that sheet.
 - **"Closed automatically" isn't stored:** it's worked out on reading. A session is auto-closed when it still has unlogged sets **and** 12 h have passed since its last write (`isSessionOpen` in `db.js`). The list can label it without writing anything.
-- **Deleting a set is broken today:** see *Bugs* above. Fix that first.
+- **Clearing a set exists:** Exercise History's **Clear set** keeps the row (values blanked, marked skipped), so the rest of the session never shifts. Reuse it.
 - **Sessions with nothing logged:** a session can exist with zero logged sets (started, then left).
 
 Decisions (owner, 2026-12-28)
 - **Show sessions with zero logged sets?** **Decided:** yes, but marked "Nothing logged", with a way to delete the whole session (with confirmation). Hiding them would make the list disagree with the database. Deleting an empty session loses nothing.
-- **"Delete a set" in this screen.** **Decided:** use the same **Clear set** behaviour as the bug fix above, so the rest of the session never shifts.
+- **"Delete a set" in this screen.** **Decided:** use the same **Clear set** behaviour as Exercise History, so the rest of the session never shifts.
 
 ### Story 4 — Muscle groups for imported exercises
 *As a lifter importing my plan, I want each exercise tagged with its muscle group automatically, with a chance to correct it, so that my progress screen can show where my training volume goes.*

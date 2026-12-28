@@ -59,7 +59,7 @@ This is the emotional heart of the app. Built, not deferred.
 **Exercise history:**
 1. From the Exercise Library, tap an exercise's row → its detail/history.
 2. Shows, top to bottom: a **Progression** card with one line per workout day (Ready + "Move to …", Plateau, "Performance dipped", or "Building · 2 of 3 clean sessions at 60 kg"); a Best pill + session count; a best-set-per-session trend line (with 2+ sessions; first and latest value above, dates below); **Past sessions** newest first ("Sun 20 Dec · Pull A — 60 kg × 8, 8, 7", tagged PR if it was a best at the time); **Edit exercise**.
-3. **Editable:** tap a session to open its sets, tap a set to edit any field and its note, **mark it skipped / not skipped**, or **Delete set** (confirm sheet). Saving marks it done. The change shows immediately **and re-feeds the progression engine**. *(Delete set currently scrambles the rest of that session — known bug, `backlog.md`.)*
+3. **Editable:** tap a session to open its sets, tap a set to edit any field and its note, **mark it skipped / not skipped**, or **Clear set** (confirm sheet): the row stays, its values and note are erased, and it's marked skipped. A cleared set shows neither "Mark not skipped" nor "Clear set", only **Save changes**, with the note "This set was cleared. To log it again, type what you did and tap Save changes."; saving it with values logs it again. Saving marks it done. The change shows immediately **and re-feeds the progression engine**.
 
 **Body measurements:**
 1. **Body** tab: a range toggle (1M/3M/6M/1Y) filters a bodyweight trend card (sparkline + "▲ up 1.2 kg over 3 weeks") and a measurements card (latest per body part, with a delta vs. the previous entry).

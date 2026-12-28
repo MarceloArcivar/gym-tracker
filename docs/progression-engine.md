@@ -55,6 +55,7 @@ A session in which **any planned set of the exercise was skipped** (`skipped ===
 
 - Example: sessions with results ✅ (skip) ✅ ✅ → the skipped one drops out, leaving ✅ ✅ ✅ = 3 qualifying → **ready to progress.**
 - "Finish workout" marks unlogged sets as skipped, and a session left unfinished for 12 hours is treated as finished — either way that session is ignored for any exercise whose sets weren't all done (same rule).
+- Clear set in Exercise History produces a skipped set, so the same rule applies.
 - Rationale: progression must be *earned* on full target volume, but an occasional skip shouldn't punish a genuine streak.
 
 ---

@@ -47,8 +47,8 @@ Logging the set that makes an exercise Ready shows a **full-screen takeover** on
 After the last set or Finish: sets logged, sets on target, kg volume with ▲/▼ vs the last session of the same day ("Same as last time" when equal), personal records, and "Better than last time". Not shown when nothing was logged. Volume counts weighted sets only. For added weight ("+10 kg") it counts the added kg.
 
 ### Exercise history + editable past sets ✅
-Per exercise: progression state for each workout day (with "Move to …" when Ready), best set ever, a best-set-per-session trend line (needs 2+ sessions), and past sessions grouped and tagged PR when they set a best at the time. Tap a session to open its sets; tap a set to edit any field, its note, mark it skipped / not skipped, or delete it.
-**Acceptance:** an edit shows immediately and changes the progression note where it should. *(Deleting a set has a known bug — see `backlog.md`.)*
+Per exercise: progression state for each workout day (with "Move to …" when Ready), best set ever, a best-set-per-session trend line (needs 2+ sessions), and past sessions grouped and tagged PR when they set a best at the time. Tap a session to open its sets; tap a set to edit any field, its note, mark it skipped / not skipped, or clear it (values and note erased, row kept as skipped).
+**Acceptance:** an edit shows immediately and changes the progression note where it should. Clearing a set keeps its row, so every other exercise in that workout is unchanged.
 
 ### Offline, phone-resident storage ✅
 IndexedDB via Dexie; every record has a UUID and `modifiedAt`; no server, account or sync. A service worker caches the app so a cold load with no signal works.
