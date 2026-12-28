@@ -30,7 +30,7 @@ None open right now.
 
 ## Owner stories (added 2026-12-28)
 
-Written by the owner. The acceptance criteria are the owner's; the **Notes from the code** and the **Decisions** were added after checking the code; every decision was proposed as a recommendation and accepted by the owner on 2026-12-28. Story 4 (muscle groups for imported exercises) is built (2026-12-28). Build the rest in this order: **2 → 3 → 1**. Story 1 needs the per-mode measures (2) and links to the history list (3); it can read muscle tags with `isUntagged` in `util.js`.
+Written by the owner. The acceptance criteria are the owner's; the **Notes from the code** and the **Decisions** were added after checking the code; every decision was proposed as a recommendation and accepted by the owner on 2026-12-28. Story 4 (muscle groups for imported exercises) and Story 2 (calisthenics counts as progress) are built (2026-12-28). Build the rest in this order: **3 → 1**. Story 1 links to the history list (3); it can reuse the per-mode helpers from Story 2 in `util.js` (`compareSessions`, `isLevelUp`, `isAddedLoad`) and read muscle tags with `isUntagged`.
 
 ### Story 1 — Progress dashboard
 *As a lifter, I want a progress screen that sums up my training at a glance after a workout, so that I know in 10 seconds whether I'm getting stronger and what to focus on next.*
@@ -52,23 +52,6 @@ Decisions (owner, 2026-12-28)
 - **A fifth tab?** The 2026-12-21 decision ("no 5th tab") was about where Settings goes, not a ban. **Decided:** add Progress as the fifth tab, as written. Five tabs still fit a phone screen, and progress deserves one-tap access.
 - **Exercise with different states on different days.** **Decided:** show it once. It goes in **Stalled** if any day is stalled, so problems are never hidden. Otherwise it goes in **Progressing** if any day is Ready, or it hit a PR or level-up in the period. Otherwise it goes in **Holding**. Its history already shows each day separately.
 - **What "Progressing" means.** **Decided:** Ready on any day, **or** a PR / level-up in the selected period. Ready alone would leave the group nearly empty right after you level up.
-
-### Story 2 — Calisthenics counts as progress
-*As a calisthenics lifter, I want my summary and progress to measure reps, hold time and level-ups, not just kilos, so that a hard skill day doesn't look like nothing happened.*
-
-Acceptance criteria
-- The workout summary shows weighted volume (kg), bodyweight reps and total hold time as separate figures. Each appears only if that workout had any.
-- Moving up a ladder level (e.g. Medium band → Light band) counts as a PR and is labelled as a level-up.
-- Added weight ("+10 kg") is shown as "+10 kg" in history and the summary, and is never mixed up with a full barbell weight.
-- "Better than last time" uses the right measure for each mode: kg × reps, reps at the same level, or seconds at the same level.
-
-Notes from the code
-- **Summary today:** the summary (`session.js`) shows sets, sets on target, **kg volume only** (with "vs last time"), PRs, and exercises that improved. No reps or hold-time totals.
-- **Level-ups already rank as PRs:** `compareSets` ranks a harder rung above any reps or seconds, so a higher rung already counts as a PR. Only the "level-up" label is missing.
-- **"+10 kg" is only partly done:** program targets and the session show it (`targetText` in `util.js`), but Exercise History and the summary show plain "10 kg". The "added" flag lives on the **plan entry** (`loadNote`), not on the set, so history has to read it from the session's `targetsSnapshot`.
-
-Decisions (owner, 2026-12-28)
-- **"Same level" when you changed level mid-workout.** **Decided:** compare like the engine does. A session counts as better if it reached a higher level, or the same level with more reps or seconds. That way the summary and the nudges never disagree.
 
 ### Story 3 — Workout history
 *As a lifter, I want a list of all my past workouts, so that I can see what I did on any day and fix mistakes afterwards.*
@@ -93,9 +76,9 @@ Decisions (owner, 2026-12-28)
 
 ## Ready
 
-### Engine test page (recommended before Story 2)
+### Engine test page (recommended before the next engine change)
 - **What:** a dev check page, like `plan-import-test.html`, that runs every scenario in `progression-engine.md` §7 against the real engine in the browser and shows pass/fail per scenario with one click.
-- **Why:** nothing in the app can be tested automatically today. QA only reads code, and the owner tests by hand with fake data. Stories 2 and 1 both lean on the engine, so a wrong change there would be hard to spot. Agreed in the clear-set retro (2026-12-28).
+- **Why:** nothing in the app can be tested automatically today. QA only reads code, and the owner tests by hand with fake data. A wrong change to the engine would be hard to spot, so build this before any story that edits `progression.js` or `progression-engine.md`. Agreed in the clear-set retro (2026-12-28); not built before Story 2 because that story left the engine untouched (2026-12-28).
 - **Known so far:** `progression.js` reads Dexie directly (`getProgressionState` loads the exercise, workout, sessions and sets itself), so the page needs either a separate test database it fills and wipes, or the judging logic split into a pure function the page can feed. The architect should recommend one. Dev page only: not added to `SHELL_FILES`, like `plan-import-test.html`.
 
 ### Switch back to an older program

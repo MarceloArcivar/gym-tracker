@@ -21,7 +21,9 @@ lib/fonts/              self-hosted Fraunces + Inter (variable woff2)
 db.js                   the Dexie `db`, the schema, and all shared read/write helpers
 util.js                 constants (MUSCLES, MODES, WEIGHT_INCREMENTS) + isUntagged + pure helpers: ids/dates
                         (newId, now, todayString, humanDate…), target/set text (targetText, restText,
-                        formatSet, formatSetsSummary), set ranking (compareSets, bestSet, setScore),
+                        formatSet, formatSetsSummary, isAddedLoad), set ranking (compareSets, bestSet,
+                        setScore, isLevelUp), session comparison (compareSessions: mirrors the engine's
+                        sessionPerformance in progression.js, keep the two in step),
                         session blocks (buildChunks, mainItemIndex, targetRepsFor), escapeHtml
 ui.js                   shared UI: line icons, bottom sheet (openSheet), confirmSheet, noticeSheet,
                         mode icons, motion helpers (replayAnimation, countUp, prefersReducedMotion)

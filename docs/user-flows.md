@@ -25,7 +25,7 @@ One exercise at a time, shown as a small table of its sets, the first not-yet-do
 
 **Friction target: logging one weighted set is ≤ 2 taps from this screen. Verify during build.**
 
-The screen shows, top to bottom: the exercise name, "Last time · <date>  60 kg × 8, 8, 7", the target line (e.g. "3 × 8–10 @ 20 kg · rest 2:30"; for a swap, "Swapped in for … · this session only"), "Up next · …", the set rows, the controls, Add note, and Skip set · Swap exercise. The **Log set** button is pinned at the bottom with the rest bar above it.
+The screen shows, top to bottom: the exercise name, "Last time · <date>  60 kg × 8, 8, 7" ("+10 kg × 5, 5, 5" on an added-weight exercise), the target line (e.g. "3 × 8–10 @ 20 kg · rest 2:30"; for a swap, "Swapped in for … · this session only"), "Up next · …", the set rows, the controls, Add note, and Skip set · Swap exercise. The **Log set** button is pinned at the bottom with the rest bar above it.
 
 1. **Weighted:** Weight (step = the exercise's increment) and Reps steppers, pre-filled; the numbers can also be typed. Every change is saved at once. Tap **Log set** → marks done, starts the rest bar, moves the highlight to the next set.
 2. **Bodyweight ladder:** rung chips + a reps stepper. Pick/adjust, then **Log set**.
@@ -37,7 +37,7 @@ The screen shows, top to bottom: the exercise name, "Last time · <date>  60 kg 
 8. When every set of an exercise is done or skipped, auto-advance to the next unfinished exercise. The header "Exercise i of N" opens a list of all exercises (done / in progress / not started) — tap any to jump there, e.g. to correct a set or to do exercises out of order. Tapping a logged set opens a **Correct set** sheet (values, quality for holds) with Save or **Mark as not done**.
 9. **Finish workout** (⋯ menu, available any time): any sets not yet logged are marked skipped (never deleted) after a confirmation, then the summary shows. **Leave and resume later** keeps the session open.
 10. **If logging a set crosses an exercise into "Ready to progress"** → a **celebratory card animates in** over the session screen (see Flow 3). It fires once.
-11. After the last exercise (or Finish): a summary — day name, date and duration, sets logged, sets on target, kg volume vs the last session of this day ("Same as last time" when equal), personal records, exercises that were better than last time — and **Back to Today**, where this week's dot fills in. If nothing was logged, it goes straight back to Today.
+11. After the last exercise (or Finish): a summary — day name, date and duration, sets logged, sets on target, then each only when there was some: kg total volume with ▲/▼ vs the last session of this day ("Same as last time" when equal), bodyweight reps, and seconds held (no ▲/▼ on these two); personal records ("+12.5 kg × 5" for added weight; a PR on a harder rung than ever reads **Level-up** instead of PR); exercises that were better than last time (weighted by kg × reps, ladders and holds by the hardest rung, then total reps or seconds) — and **Back to Today**, where this week's dot fills in. If nothing was logged, it goes straight back to Today.
 12. Leaving or reloading the page mid-workout asks "are you sure" (nothing is lost either way).
 
 ---
@@ -59,7 +59,7 @@ This is the emotional heart of the app. Built, not deferred.
 
 **Exercise history:**
 1. From the Exercise Library, tap an exercise's row → its detail/history.
-2. Shows, top to bottom: a **Progression** card with one line per workout day (Ready + "Move to …", Plateau, "Performance dipped", or "Building · 2 of 3 clean sessions at 60 kg"); a Best pill + session count; a best-set-per-session trend line (with 2+ sessions; first and latest value above, dates below); **Past sessions** newest first ("Sun 20 Dec · Pull A — 60 kg × 8, 8, 7", tagged PR if it was a best at the time); **Edit exercise**.
+2. Shows, top to bottom: a **Progression** card with one line per workout day (Ready + "Move to …", Plateau, "Performance dipped", or "Building · 2 of 3 clean sessions at 60 kg"); a Best pill + session count; a best-set-per-session trend line (with 2+ sessions; first and latest value above, dates below); **Past sessions** newest first ("Sun 20 Dec · Pull A — 60 kg × 8, 8, 7", tagged PR if it was a best at the time, or **Level-up** instead if that best was on a harder rung than ever before); **Edit exercise**. On an exercise whose plan for that session says added weight, every set reads "+10 kg × 5" (Best pill, trend ends, session lines, set rows, the Clear set message), and the edit page's weight field is labelled "Added weight (kg)".
 3. **Editable:** tap a session to open its sets, tap a set to edit any field and its note, **mark it skipped / not skipped**, or **Clear set** (confirm sheet): the row stays, its values and note are erased, and it's marked skipped. A cleared set shows neither "Mark not skipped" nor "Clear set", only **Save changes**, with the note "This set was cleared. To log it again, type what you did and tap Save changes."; saving it with values logs it again. Saving marks it done. The change shows immediately **and re-feeds the progression engine**.
 
 **Body measurements:**
