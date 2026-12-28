@@ -4,6 +4,7 @@ import { eraseAllData } from './db.js';
 import { exportAllDataAsCsv } from './export.js';
 import { icon, confirmSheet, noticeSheet, modeIconHtml } from './ui.js';
 import { checkLibrary, downloadFullBackup, convertLibrary } from './library-check.js';
+import { getUntaggedExercises, openMuscleTaggingSheet } from './muscle-tagging.js';
 import { escapeHtml, plural, modeLabel } from './util.js';
 
 const section = () => document.getElementById('screen-settings');
@@ -35,7 +36,7 @@ function render(onBack) {
     <div class="section-label">Library</div>
     <div class="card">
       <button type="button" class="btn btn-soft" id="st-check">Check my library</button>
-      <div class="note">Lists bodyweight exercises that are saved as "Weighted" and what converting them would change. Only looks — changes nothing.</div>
+      <div class="note">Finds exercises with no muscle group, and bodyweight exercises saved as "Weighted". Opening it changes nothing.</div>
     </div>
 
     <div class="section-label">Danger zone</div>
@@ -70,7 +71,7 @@ function render(onBack) {
 }
 
 async function renderCheck(onBack) {
-  const r = await checkLibrary();
+  const [r, untagged] = await Promise.all([checkLibrary(), getUntaggedExercises()]);
   const back = () => { view = 'main'; render(onBack); };
 
   const convertRows = r.toConvert.map((c) => `
@@ -99,9 +100,16 @@ async function renderCheck(onBack) {
   section().innerHTML = `
     <button type="button" class="back-btn" id="ck-back">${icon('chevronLeft')}Settings</button>
     <h1 class="h-title">Library check</h1>
-    <div class="h-sub">${plural(r.total, 'exercise')} on this device.${convertResult ? '' : ' This is a preview only — nothing has been changed.'}</div>
+    <div class="h-sub">${plural(r.total, 'exercise')} on this device.${convertResult ? '' : ' Nothing changes until you tap a button.'}</div>
 
     ${convertResult ? `<div class="check-done">${icon('check')}<div>Converted ${plural(convertResult.exercises, 'exercise')} and labelled ${plural(convertResult.sets, 'past set')}. Backup: ${escapeHtml(backupFile || '')}</div></div>` : ''}
+
+    <div class="section-label">No muscle group · ${untagged.length}</div>
+    ${untagged.length ? `
+      <div class="card">
+        <button type="button" class="btn btn-soft" id="ck-tag">Tag muscle groups</button>
+        <div class="note">Sets each exercise's main muscle. Logged sets aren't changed.</div>
+      </div>` : '<div class="card"><div class="note">None — every exercise has a muscle group.</div></div>'}
 
     <div class="section-label">Would be converted · ${r.toConvert.length}</div>
 
@@ -131,6 +139,10 @@ async function renderCheck(onBack) {
       <div class="card"><div class="note">${r.missing.map(escapeHtml).join(', ')}</div></div>` : ''}
   `;
   document.getElementById('ck-back').addEventListener('click', back);
+
+  document.getElementById('ck-tag')?.addEventListener('click', () => {
+    openMuscleTaggingSheet({ onClose: () => renderCheck(onBack) });
+  });
 
   document.getElementById('ck-backup')?.addEventListener('click', async () => {
     try {
