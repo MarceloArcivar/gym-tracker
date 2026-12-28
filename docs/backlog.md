@@ -135,6 +135,9 @@ Decisions (owner, 2026-12-28)
 
 ## Idea
 
+### Show "Skipped" on the edit-past-set page
+- In Exercise History, the edit page for a skipped set gives no sign that it's skipped, except the "Mark not skipped" button. Idea: subtitle "<date> · Skipped". Suggested by the ux-designer during clear-set (2026-12-28) and kept out of that fix because it changes every skipped set.
+
 ### Exercise merge (low priority — decided 2026-12-28)
 - **What it is:** cleaning up **duplicates** in the library. Two entries for the same movement (e.g. "Body row" and "Bodyweight row") get joined into one, with all the history; the spare is removed. It was accepted scope (decisions log 2026-07-08) but **never built**. It is **not** a superset (see *Supersets*).
 - **Why low priority:** duplicates are rare now, since import matches names regardless of capitals and punctuation. It waits behind supersets and program switching.
