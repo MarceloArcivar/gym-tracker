@@ -20,16 +20,18 @@ function addDays(date, n) {
   return d;
 }
 
+export function countsAsWorkout(session, doneCount) {
+  const planned = (session.targetsSnapshot || []).reduce((n, it) => n + (it.sets || 0), 0);
+  return doneCount >= Math.min(MIN_SETS, planned || MIN_SETS);
+}
+
 async function loggedSessions() {
   const doneSets = await db.sets.filter((s) => s.done).toArray();
   const setsBySession = {};
   for (const s of doneSets) (setsBySession[s.sessionId] ??= []).push(s);
   const sessions = (await db.sessions.bulkGet(Object.keys(setsBySession))).filter(Boolean);
   return sessions
-    .filter((session) => {
-      const planned = (session.targetsSnapshot || []).reduce((n, it) => n + (it.sets || 0), 0);
-      return setsBySession[session.id].length >= Math.min(MIN_SETS, planned || MIN_SETS);
-    })
+    .filter((session) => countsAsWorkout(session, setsBySession[session.id].length))
     .map((session) => ({ session, sets: setsBySession[session.id] }));
 }
 

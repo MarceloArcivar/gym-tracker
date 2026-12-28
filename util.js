@@ -212,6 +212,32 @@ export function bestSet(exercise, sets) {
   return sets.reduce((best, s) => (!best || compareSets(exercise, s, best) > 0 ? s : best), null);
 }
 
+// Which sessions set a new best at the time, per exercise:
+// { [sessionId]: [{ exerciseId, levelUp }] }. Mirrors Exercise History's PR tag
+// (loadHistory in exercise-history.js): keep the two in step.
+export function findPrs(exerciseById, sessions, doneSets) {
+  const setsBySession = {};
+  for (const s of doneSets) {
+    if (!exerciseById[s.exerciseId]) continue;
+    ((setsBySession[s.sessionId] ??= {})[s.exerciseId] ??= []).push(s);
+  }
+  const ordered = [...sessions].sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.modifiedAt - b.modifiedAt));
+  const runningBest = {};
+  const prs = {};
+  for (const session of ordered) {
+    for (const [exerciseId, sets] of Object.entries(setsBySession[session.id] ?? {})) {
+      const exercise = exerciseById[exerciseId];
+      const best = bestSet(exercise, sets);
+      const previous = runningBest[exerciseId];
+      if (previous && compareSets(exercise, best, previous) > 0) {
+        (prs[session.id] ??= []).push({ exerciseId, levelUp: isLevelUp(exercise, best, previous) });
+      }
+      if (!previous || compareSets(exercise, best, previous) > 0) runningBest[exerciseId] = best;
+    }
+  }
+  return prs;
+}
+
 // One number per set for trend lines (estimated 1RM for weighted; rung then reps/seconds for ladders).
 export function setScore(exercise, set) {
   if (exercise.mode === MODES.WEIGHTED) {
