@@ -53,7 +53,7 @@ export async function setActiveProgram(programId) {
 // Saves an imported plan in one go: any new exercises, a new program (made
 // active; the old one is kept, just inactive) and its days. Existing
 // exercises are referenced, never changed.
-//   newExercises: [{ key, name, mode, rungs }]
+//   newExercises: [{ key, name, mode, muscle, rungs }]
 //   days: [{ name, items: [{ exerciseId | exerciseKey, fields }] }]
 export async function createProgramFromPlan({ name, sessionsPerWeekGoal, newExercises, days }) {
   const t = now();
@@ -61,7 +61,7 @@ export async function createProgramFromPlan({ name, sessionsPerWeekGoal, newExer
   await db.transaction('rw', db.exercises, db.programs, db.workouts, async () => {
     const idByKey = {};
     for (const ex of newExercises) {
-      const record = { id: newId(), name: ex.name, mode: ex.mode, muscles: [], modifiedAt: t };
+      const record = { id: newId(), name: ex.name, mode: ex.mode, muscles: ex.muscle ? [ex.muscle] : [], modifiedAt: t };
       if (ex.mode === MODES.WEIGHTED) record.increment = 2.5;
       else record.rungs = ex.rungs;
       await db.exercises.put(record);

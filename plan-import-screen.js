@@ -6,8 +6,8 @@
 // a draft held in memory, and nothing is written until Save. Workout data
 // (sets) is never involved, so a lost draft costs only a re-paste.
 import { db, createProgramFromPlan } from './db.js';
-import { parsePlan, normalizeName, FORMAT_EXAMPLE, DEFAULT_RUNG } from './plan-import.js';
-import { MODES, escapeHtml, modeLabel, plural, targetText, restText } from './util.js';
+import { parsePlan, normalizeName, suggestMuscle, FORMAT_EXAMPLE, DEFAULT_RUNG } from './plan-import.js';
+import { MODES, MUSCLES, escapeHtml, modeLabel, plural, targetText, restText } from './util.js';
 import { icon, modeIconHtml, openSheet, noticeSheet } from './ui.js';
 
 const MODE_LIST = [MODES.WEIGHTED, MODES.BODYWEIGHT_PROGRESSION, MODES.SKILL_HOLD];
@@ -15,7 +15,7 @@ const MODE_LIST = [MODES.WEIGHTED, MODES.BODYWEIGHT_PROGRESSION, MODES.SKILL_HOL
 let ctx = null;          // { el, onBack, onSaved, backLabel }
 let stage = 'paste';     // 'paste' | 'review'
 let pastedText = '';
-let draft = null;        // { programName, goal, days: [{ name, entries }], modeByName }
+let draft = null;        // { programName, goal, days: [{ name, entries }], modeByName, muscleByName }
 let library = [];
 let nextEntryId = 1;
 let saving = false;
@@ -120,7 +120,8 @@ async function readPlan() {
     goal: Math.min(7, Math.max(1, parsed.days.filter((d) => d.entries.length).length)),
     days: parsed.days.map((d) => ({ name: d.name, entries: d.entries.flatMap(toEntries) })),
     modeByName: {},
-    rungByName: {}   // library ladder level chosen for a missing rung, per exercise
+    muscleByName: {},  // missing = use the suggestion; null = left untagged on purpose
+    rungByName: {}  // library ladder level chosen for a missing rung, per exercise
   };
   stage = 'review';
   window.scrollTo(0, 0);
@@ -159,6 +160,11 @@ function modeFor(entry, match) {
   const key = normalizeName(entry.item.name);
   draft.modeByName[key] ??= entry.item.mode;
   return draft.modeByName[key];
+}
+
+function muscleFor(name) {
+  const key = normalizeName(name);
+  return key in draft.muscleByName ? draft.muscleByName[key] : suggestMuscle(name);
 }
 
 function resolve(entry) {
@@ -214,7 +220,8 @@ function resolve(entry) {
   }
 
   const modeNote = match && match.mode !== it.mode ? `logged as ${modeLabel(mode)}, like your library` : '';
-  return { name: match ? match.name : it.name, mode, match, fields, questions, modeNote };
+  const muscle = match ? null : muscleFor(it.name);
+  return { name: match ? match.name : it.name, mode, muscle, match, fields, questions, modeNote };
 }
 
 // The same missing rung on several days is one question (it's one exercise).
@@ -353,7 +360,7 @@ function entryHtml(e) {
       <span class="tt">
         <span class="a">${escapeHtml(r.name)}</span>
         <span class="b">${escapeHtml(line)}</span>
-        <span class="pi-tag ${r.match ? '' : 'new'}">${r.match ? 'Matches your library' : 'New'}${r.modeNote ? ` · ${escapeHtml(r.modeNote)}` : ''}</span>
+        <span class="pi-tag ${r.match ? '' : 'new'}">${r.match ? 'Matches your library' : `New · ${escapeHtml(r.muscle ?? 'Pick muscle')}`}${r.modeNote ? ` · ${escapeHtml(r.modeNote)}` : ''}</span>
       </span>
       <span class="more">${icon('chevronRight')}</span>
     </div>`;
@@ -429,6 +436,7 @@ function openEntrySheet(id) {
   const entry = f.entry;
   if (entry.skipped) { entry.skipped = false; rerender(); return; }
   const r = resolve(entry);
+  const shownMuscle = r.match ? r.match.muscles?.[0] ?? null : r.muscle;
   const sheet = openSheet({
     title: r.name,
     bodyHtml: `
@@ -445,6 +453,15 @@ function openEntrySheet(id) {
           ? `"${escapeHtml(r.match.name)}" is already in your library as ${modeLabel(r.match.mode)} — it keeps that mode so its history carries over.`
           : 'Applies to every line with this name — they become one exercise.'}</div>
       </div>
+      <div class="field">
+        <span class="fl">Muscle</span>
+        <div class="chips" id="pi-muscles">
+          ${MUSCLES.map((m) => `<button type="button" class="chip ${m === shownMuscle ? 'on' : ''}" data-muscle="${escapeHtml(m)}" ${r.match ? 'disabled' : ''}>${escapeHtml(m)}</button>`).join('')}
+        </div>
+        <div class="field-hint" id="pi-muscle-hint">${r.match
+          ? `"${escapeHtml(r.match.name)}" is already in your library, so it keeps its own muscle. Change it in Exercises → Edit exercise.`
+          : muscleHint(r.muscle)}</div>
+      </div>
       <div class="field-hint pi-sheet-line">From: ${escapeHtml(entry.line)}</div>
       <button type="button" class="btn" id="pi-edone">Done</button>
       <button type="button" class="btn btn-soft" id="pi-eskip">Leave out of the plan</button>
@@ -458,16 +475,32 @@ function openEntrySheet(id) {
     draft.modeByName[normalizeName(entry.item.name)] = chip.dataset.mode;
     sheet.body.querySelectorAll('#pi-modes .chip').forEach((c) => c.classList.toggle('on', c === chip));
   });
+  sheet.body.querySelector('#pi-muscles').addEventListener('click', (ev) => {
+    const chip = ev.target.closest('[data-muscle]');
+    if (!chip || chip.disabled) return;
+    draft.muscleByName[normalizeName(entry.item.name)] = chip.dataset.muscle;
+    sheet.body.querySelectorAll('#pi-muscles .chip').forEach((c) => c.classList.toggle('on', c === chip));
+    sheet.body.querySelector('#pi-muscle-hint').textContent = muscleHint(chip.dataset.muscle);
+  });
   sheet.body.querySelector('#pi-edone').addEventListener('click', () => {
     const name = nameInput.value.trim();
     if (name && name !== entry.item.name) {
-      const oldMode = draft.modeByName[normalizeName(entry.item.name)];
+      const oldKey = normalizeName(entry.item.name);
+      const newKey = normalizeName(name);
+      const oldMode = draft.modeByName[oldKey];
       entry.item.name = name;
-      if (oldMode && !draft.modeByName[normalizeName(name)]) draft.modeByName[normalizeName(name)] = oldMode;
+      if (oldMode && !draft.modeByName[newKey]) draft.modeByName[newKey] = oldMode;
+      if (oldKey in draft.muscleByName && !(newKey in draft.muscleByName)) draft.muscleByName[newKey] = draft.muscleByName[oldKey];
     }
     sheet.close();
   });
   sheet.body.querySelector('#pi-eskip').addEventListener('click', () => { entry.skipped = true; sheet.close(); });
+}
+
+function muscleHint(muscle) {
+  return muscle
+    ? 'Main muscle worked. Applies to every line with this name.'
+    : 'Not sure? Leave it. The exercise still saves, and you can tag it later.';
 }
 
 // ========== Save ==========
@@ -489,7 +522,7 @@ async function save() {
           continue;
         }
         const key = normalizeName(r.name);
-        if (!newByKey.has(key)) newByKey.set(key, { key, name: r.name, mode: r.mode, rungs: [] });
+        if (!newByKey.has(key)) newByKey.set(key, { key, name: r.name, mode: r.mode, muscle: r.muscle, rungs: [] });
         const ex = newByKey.get(key);
         if (r.mode !== MODES.WEIGHTED && !ex.rungs.includes(r.fields.targetRung)) ex.rungs.push(r.fields.targetRung);
         items.push({ exerciseKey: key, fields: r.fields });
