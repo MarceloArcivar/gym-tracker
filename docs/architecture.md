@@ -19,7 +19,7 @@ lib/fonts/              self-hosted Fraunces + Inter (variable woff2)
 
 — core —
 db.js                   the Dexie `db`, the schema, and all shared read/write helpers
-util.js                 constants (MUSCLES, MODES, WEIGHT_INCREMENTS) + pure helpers: ids/dates
+util.js                 constants (MUSCLES, MODES, WEIGHT_INCREMENTS) + isUntagged + pure helpers: ids/dates
                         (newId, now, todayString, humanDate…), target/set text (targetText, restText,
                         formatSet, formatSetsSummary), set ranking (compareSets, bestSet, setScore),
                         session blocks (buildChunks, mainItemIndex, targetRepsFor), escapeHtml
@@ -49,7 +49,9 @@ seed.js                 the 4 sample programs + loadSampleProgram()
 presets.js              ladder presets (list / save)
 export.js               CSV export (two files: sets, body metrics)
 library-check.js        Settings → Check my library: preview, JSON backup, calisthenics conversion
-plan-import.js          pure text → plan parser (no DB, no DOM)
+plan-import.js          pure text → plan parser + suggestMuscle word list (no DB, no DOM)
+muscle-tagging.js       shared Tag muscle groups sheet: untagged list + quick tagging (used by Today
+                        and Settings → Check my library; writes only an exercise's muscles)
 
 — dev / reference (not loaded by the app) —
 plan-import-test.html   dev check page: runs plan-import.js against sample text
@@ -101,7 +103,7 @@ Files leave the device only when the owner taps a download: CSV export (two `.cs
 - **Wrap writes the user triggers** in try/catch and show a `noticeSheet` that says what did or didn't change.
 - **Reuse `util.js` and `ui.js`** rather than writing parallel helpers.
 - **Security rule (Content-Security-Policy, in `index.html`):** `default-src 'self'`; scripts from this site only and never inline (no `<script>` blocks, no `on…=""` attributes); styles may be inline; images from self or `data:`; no outside connections. So: no CDNs, no external fonts or APIs. New scripts get their own `.js` file.
-- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v4`) whenever that list changes. A missing file breaks the app offline.
+- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v5`) whenever that list changes. A missing file breaks the app offline.
 
 ## Offline
 

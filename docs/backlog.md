@@ -30,7 +30,7 @@ None open right now.
 
 ## Owner stories (added 2026-12-28)
 
-Written by the owner. The acceptance criteria are the owner's; the **Notes from the code** and the **Decisions** were added after checking the code; every decision was proposed as a recommendation and accepted by the owner on 2026-12-28. Build in this order: **4 → 2 → 3 → 1**. Story 1 needs muscle tags (4) and the per-mode measures (2), and links to the history list (3).
+Written by the owner. The acceptance criteria are the owner's; the **Notes from the code** and the **Decisions** were added after checking the code; every decision was proposed as a recommendation and accepted by the owner on 2026-12-28. Story 4 (muscle groups for imported exercises) is built (2026-12-28). Build the rest in this order: **2 → 3 → 1**. Story 1 needs the per-mode measures (2) and links to the history list (3); it can read muscle tags with `isUntagged` in `util.js`.
 
 ### Story 1 — Progress dashboard
 *As a lifter, I want a progress screen that sums up my training at a glance after a workout, so that I know in 10 seconds whether I'm getting stronger and what to focus on next.*
@@ -46,7 +46,7 @@ Notes from the code
 - **Today screen counting:** `progress.js` already counts sessions against the weekly goal (weeks run Monday → Sunday; a session counts with ≥ 3 logged sets). Reuse it so Today and Progress never disagree.
 - **Engine works per day:** the engine gives a state **per exercise per workout day**, so one exercise can be Ready on Pull A and Plateau on Pull B.
 - **PR logic exists:** `compareSets` / `bestSet` in `util.js`, also used by the session summary.
-- **Muscle list:** Chest, Back, Shoulders, Arms, Legs, Core, Full body (`MUSCLES` in `util.js`).
+- **Muscle list:** Chest, Back, Shoulders, Arms, Legs, Core, Full body (`MUSCLES` in `util.js`). An exercise is untagged when `isUntagged(ex)` (also in `util.js`) is true.
 
 Decisions (owner, 2026-12-28)
 - **A fifth tab?** The 2026-12-21 decision ("no 5th tab") was about where Settings goes, not a ban. **Decided:** add Progress as the fifth tab, as written. Five tabs still fit a phone screen, and progress deserves one-tap access.
@@ -88,25 +88,6 @@ Notes from the code
 Decisions (owner, 2026-12-28)
 - **Show sessions with zero logged sets?** **Decided:** yes, but marked "Nothing logged", with a way to delete the whole session (with confirmation). Hiding them would make the list disagree with the database. Deleting an empty session loses nothing.
 - **"Delete a set" in this screen.** **Decided:** use the same **Clear set** behaviour as Exercise History, so the rest of the session never shifts.
-
-### Story 4 — Muscle groups for imported exercises
-*As a lifter importing my plan, I want each exercise tagged with its muscle group automatically, with a chance to correct it, so that my progress screen can show where my training volume goes.*
-
-Acceptance criteria
-- On the import review screen, each new exercise shows a suggested muscle group based on its name (e.g. "Weighted pull-up" → Back, "Back squat" → Legs). Exercises it can't place show "Pick muscle."
-- I can change the suggestion in one tap, choosing from the app's existing muscle list.
-- Exercises already imported without a muscle group get a one-time prompt to tag them. Their logged history is untouched.
-- Untagged exercises still save; they just show as "Untagged" in Story 1.
-
-Notes from the code
-- **Imports have no muscle today:** `createProgramFromPlan` in `db.js` saves new exercises with `muscles: []`. Exercises made by hand or from samples have one.
-- **Rule-based suggestion:** it can be a word list in `plan-import.js` (pull/row → Back, squat/lunge → Legs, …), offline with no AI, which matches how the importer already works.
-- **No data-model change:** `muscles` is already an array on every exercise, so there's no schema change and no Dexie bump.
-- **Watch out:** opening an untagged exercise in **Edit exercise** pre-selects the first muscle (Chest), so saving it for any other reason silently tags it Chest. Fix as part of this story (e.g. a "Pick muscle" empty option).
-
-Decisions (owner, 2026-12-28)
-- **Where the one-time prompt lives.** **Decided:** a card on Today ("3 exercises have no muscle group — tag them") that opens a quick tagging sheet and disappears once none are left. Also add a line in Settings → Check my library so it can be found later. "One-time" then simply means it stops once everything is tagged, with nothing extra to remember.
-- **Tagging the 2nd muscle of a compound lift.** **Decided:** one primary muscle only, as the rest of the app does today (`open-questions.md` #17).
 
 ---
 
@@ -178,3 +159,9 @@ Left out when import was built (2026-12-27):
 
 ### Fix a wrong code comment in `db.js`
 - The comment above `eraseAllData()` says the erase button is in `body.js`; it is in `settings.js`. One-line fix.
+
+### Fix a wrong code comment in `library-check.js`
+- The header comment says "Nothing in this file writes to the database", but `convertLibrary()` in the same file writes. Found while planning muscle groups (2026-12-28). One-line fix.
+
+### Exercise form forgets a just-picked muscle
+- In New / Edit exercise, tapping a Mode chip, adding/removing a rung or loading a ladder preset redraws the form from the saved exercise, so a muscle you just picked in **Primary muscle** (but haven't saved) goes back to the saved one, or to "Pick muscle". Old behaviour (it used to snap to Chest); nothing is saved wrongly, you just re-pick it. Found during muscle groups (2026-12-28). Likely fix: keep the picked muscle in a module-scoped variable in `exercises.js`, like the form's name.

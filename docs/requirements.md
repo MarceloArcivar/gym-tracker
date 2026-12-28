@@ -10,7 +10,8 @@ Every feature below is built ✅. When a change alters a feature, its acceptance
 
 ### Exercise library, 3 modes ✅
 Add/edit/delete exercises with a name, a mode (Weighted / Bodyweight ladder / Skill-hold) and one primary muscle. Weighted exercises have a weight increment (1, 1.25, 2, 2.5 or 5 kg); ladder and skill-hold exercises have an ordered rung ladder.
-**Acceptance:** create one exercise per mode; editing never changes past sets; **deletion blocked** (with the reason shown) if the exercise is in any workout day or has any sets; the **mode is locked** once the exercise has logged sets; search and filter by mode (All / Weighted / Ladder / Skill-hold).
+**Primary muscle:** a new exercise, or one with no muscle group (untagged), starts on an empty **Pick muscle** choice instead of Chest. Saving on "Pick muscle" keeps it untagged and never blocks the save. A tagged exercise shows its muscle and has no "Pick muscle" choice. In the list, a weighted exercise shows "Weighted · <muscle>", or just "Weighted" when untagged.
+**Acceptance:** create one exercise per mode; editing never changes past sets; **deletion blocked** (with the reason shown) if the exercise is in any workout day or has any sets; the **mode is locked** once the exercise has logged sets; search and filter by mode (All / Weighted / Ladder / Skill-hold); opening an untagged exercise and saving it for another reason doesn't tag it.
 
 ### Ladder presets ✅
 Load a saved, named rung ladder into an exercise, or save the ladder being edited as a preset. Loading copies the rungs; there is no live link.
@@ -58,7 +59,7 @@ IndexedDB via Dexie; every record has a UUID and `modifiedAt`; no server, accoun
 ## Supporting
 
 ### Today screen ✅
-Program name, gear → Settings, a hero card with the suggested day (the one done longest ago or never) and **Start workout** (or **Resume workout** if one is open), the week strip, the last workout, other days (each opens a **preview sheet** with Start / Cancel), and a floating quick-timer button.
+Program name, gear → Settings, a hero card with the suggested day (the one done longest ago or never) and **Start workout** (or **Resume workout** if one is open), the week strip, the last workout, a **"N exercises have no muscle group"** card while any exercise is untagged (not on the "no program" / "no days" screens; it opens a quick tagging sheet and disappears once everything is tagged; tagging changes only the exercise, never logged sets), other days (each opens a **preview sheet** with Start / Cancel), and a floating quick-timer button.
 
 ### Weekly streak ✅
 Mon–Sun dots, "N / goal sessions" and "N weeks in a row at your goal". A **day** counts when it has a session with ≥ 3 logged sets (or all of them, if fewer were planned). Two sessions on one day count once. "Last workout" uses the same rule. Progression and history still use every set.
@@ -71,6 +72,7 @@ Shown only when there are zero programs: **Start with a sample**, **Paste my own
 
 ### Import a plan from text ✅
 Paste a plan in the text format of `user-flows.md` Flow 6, review every line, save as a new active program. Rule-based, offline.
+**Muscle groups:** each **new** exercise gets a suggested muscle from its name (an offline word list, `suggestMuscle` in `plan-import.js`; first match wins, and ambiguous names like a bare "press" get none). The review row shows `New · <Muscle>`, or `New · Pick muscle` when there's no suggestion. Tapping the row opens its sheet, where one tap on a Muscle chip changes it (one muscle per exercise name, across every day). "Pick muscle" is not a question: it never blocks Save, and the exercise saves untagged. An exercise that matches the library keeps its own muscle; import never changes it.
 **Acceptance:** pasting the owner's real 4-day plan reads 31 lines with no question and 3 needing a decision (combo split, two "Light" weights); after answering and saving, Today shows "Muscle-up + Pull"; Weighted pull-up shows "4 × 5 @ +10 kg" with a 2:30 rest; an exercise already in the library (e.g. Back squat) is reused and keeps its history; no existing program, session or set is changed.
 
 ### Quick timer ✅
@@ -82,7 +84,7 @@ Ticks in the last 3 seconds of a hold or rest, and a chime on level-up, via Web 
 ### Settings ✅
 Reached from the gear on Today:
 - **Export data (CSV):** two files, sets and body measurements.
-- **Check my library:** lists bodyweight exercises saved as Weighted and what converting them to ladders would change. To convert: download a full JSON backup first, then confirm. It only adds data and never removes reps/weight. Running it again changes nothing.
+- **Check my library:** first shows how many exercises have no muscle group, with **Tag muscle groups** opening the same tagging sheet as the Today card (or "None — every exercise has a muscle group."). It also lists bodyweight exercises saved as Weighted and what converting them to ladders would change. To convert: download a full JSON backup first, then confirm. It only adds data and never removes reps/weight. Running it again changes nothing.
 - **Erase all my data:** confirm sheet + type ERASE.
 
 ### Program revision stub ✅
