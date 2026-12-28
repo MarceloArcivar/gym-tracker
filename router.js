@@ -28,7 +28,10 @@ const RENDERERS = {
     onPastWorkouts: () => openPastWorkouts('today'),
     justFinished: !!opts.finished
   }),
-  progress: (opts) => renderProgressScreen({ keepPeriod: !!opts.keepPeriod }),
+  progress: (opts) => renderProgressScreen({
+    keepPeriod: !!opts.keepPeriod,
+    onPastWorkouts: () => openPastWorkouts('progress')
+  }),
   program: () => renderProgramScreen({ onGoToday: () => showScreen('today') }),
   exercises: renderExercisesScreen,
   body: renderBodyScreen
@@ -80,7 +83,7 @@ function openPastWorkouts(backTo = 'today') {
   section.hidden = false;
   replayAnimation(section, 'fade-in');
   currentTab = null;
-  renderPastWorkoutsScreen(() => showScreen(backTo));
+  renderPastWorkoutsScreen(() => showScreen(backTo, { keepPeriod: true }), TAB_LABELS[backTo]);
 }
 
 function initTabs() {

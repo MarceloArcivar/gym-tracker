@@ -1,5 +1,5 @@
 // Past workouts: every session, newest first. A full-screen view owned by
-// router.js (like Settings), so Today and later Progress can both open it.
+// router.js (like Settings), so Today and Progress can both open it.
 import { db, lastActivityAt, isSessionOpen, deleteEmptySession } from './db.js';
 import { countsAsWorkout } from './progress.js';
 import { escapeHtml, humanDate, plural, findPrs, buildChunks, formatSet, isAddedLoad, mainItemIndex } from './util.js';
@@ -12,12 +12,14 @@ let view = 'list'; // 'list' | 'session' | 'edit-set'
 let openSessionId = null;
 let editingSetId = null;
 let goBack = () => {};
+let backLabel = 'Today';
 
-export async function renderPastWorkoutsScreen(onBack) {
+export async function renderPastWorkoutsScreen(onBack, label = 'Today') {
   view = 'list';
   openSessionId = null;
   editingSetId = null;
   goBack = onBack;
+  backLabel = label;
   await rerender();
 }
 
@@ -94,7 +96,7 @@ function rowHtml(row) {
 async function renderList() {
   const { rows } = await loadData();
   section().innerHTML = `
-    <button type="button" class="back-btn" id="pw-back">${icon('chevronLeft')}Today</button>
+    <button type="button" class="back-btn" id="pw-back">${icon('chevronLeft')}${escapeHtml(backLabel)}</button>
     <h1 class="h-title">Past workouts</h1>
     ${rows.length === 0
       ? '<div class="empty-state">No workouts yet. Start one from Today and it will show up here.</div>'
