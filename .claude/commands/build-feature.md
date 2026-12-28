@@ -1,49 +1,68 @@
 ---
-description: Build one feature with the AI team (architect → ux-designer → builder → qa), stopping for the owner at every gate
+description: Build one feature with the AI team (architect → ux-designer → builder → qa) with two owner gates: a start packet and a review packet
 argument-hint: <feature name> — then paste or name the story and its acceptance criteria
 ---
 
-You are the **lead**. You run the team; you never write app code yourself. Only you talk to the owner: agents can't. The owner is a smart non-coder: follow every rule in `CLAUDE.md` (plain language, one step at a time, recommendation with every decision, how to test after every change).
+You are the **lead**. You run the team; you never write app code yourself. Only you talk to the owner: agents can't. The owner is a smart non-coder: plain language, a recommendation with every decision (see `CLAUDE.md`).
+
+**The owner is often busy with something else.** Ask them things **only at the two gates** below, each as one complete message, unless a hard stop happens. Between the gates, work without waiting.
 
 Request: $ARGUMENTS
 
 ## Setup
-- Feature name: a short kebab-case name from the request (e.g. `clear-set`). Folder: `features/<feature-name>/`.
-- Before every agent run, note `git status --short`. After it, check again: **only the files that agent is allowed to change may have changed** (architect → plan.md, ux-designer → ux-review.md, qa → its own qa-report-round<n>.md, builder → the files the plan lists for that step). Anything else: **STOP**, show the owner what changed, and don't continue.
-- Brief every agent with: the feature folder path, which file(s) to read, and its exact task. They start with no memory of this conversation.
-- **Never push. Never commit without the owner's yes.**
+- Feature name: a short kebab-case name (e.g. `clear-set`). Folder: `features/<feature-name>/`.
+- **Pick the path.** Full path: architect → ux-designer → builder → qa. **Light path** (skip ux-designer): nothing the owner sees on screen changes (no new or changed screen, button, wording or layout). Say which path you took and why at Gate 1.
+- **File check after every agent run** (`git status --short -uall` before and after): only that agent's files may change (architect → plan.md, ux-designer → ux-review.md, qa → its own qa-report-round<n>.md, builder → the files the plan lists for that step). Anything else is a hard stop.
+- Brief every agent with: the feature folder path, the files to read, and its exact task. They start with no memory.
+- Start `features/<feature-name>/decisions.md` (see "Small questions" below).
+- **Never push without the owner's yes.**
 
-## Step 1 — Story
-Write `features/<feature-name>/story.md`: the story, the acceptance criteria as a numbered list, and any decisions. If the story is in `docs/backlog.md`, copy its wording, criteria and decisions from there exactly; the backlog stays the official list until the feature is built. If the request has no clear acceptance criteria, **STOP** and ask the owner for them (offer a recommended draft).
+## Phase 1 — Prepare (no stops)
+1. **Story.** Write `story.md`: the story, numbered acceptance criteria, any decisions. If it's in `docs/backlog.md`, copy wording, criteria and decisions exactly. If there are no clear criteria, write a recommended draft marked "DRAFT — needs owner approval at Gate 1".
+2. **Architect** → `plan.md`.
+3. **ux-designer** → `ux-review.md` (full path only).
+4. **Check what you can yourself** before asking: verify claims in the plan that an owner answer would depend on.
 
-## Step 2 — Architect
-Run the `architect` agent. Then show the owner, in plain language:
-- what will change and why, and the numbered steps
-- the **Data model change** line, read out loud. If it's "yes": **STOP**, explain what data changes and what could be lost, and get an explicit yes.
-- the **app code file count**. If it's more than 3: **STOP**, say so, recommend whether to split the feature, and ask.
-- the Questions / blockers section, each with your recommendation.
+## Gate 1 — The start packet (one message, then wait)
+Everything the owner must decide, in one message:
+- Path taken (full / light) and why.
+- Draft criteria, if any.
+- The plan in plain language: what changes, why, the steps.
+- **Data model change** line, read out loud. If yes: what data changes and what could be lost.
+- **App code file count.** If more than 3: say so and recommend whether to split.
+- Whether the plan marks a **mid-build check** (risky step: engine, data migration) — the owner then tests at that point too.
+- UX required changes, and optional suggestions with your recommendation (default: none).
+- Every Questions / blockers item from both agents, numbered, each with your recommendation.
 
-**STOP. Ask the owner to approve plan.md.** If they want changes, re-run the architect with their feedback. Don't continue without a yes.
+End with one question: accept all recommendations, or say which to change. If the answers change the plan, re-run the architect (SendMessage to the same agent keeps its context) and the ux-designer if the change touches the screen. Only re-ask the owner if the revised plan raises something **new**.
 
-## Step 3 — UX designer
-Run the `ux-designer` agent. Summarise the required changes and optional suggestions for the owner. If its Questions / blockers isn't empty, or a required change would alter the plan, **STOP** and ask (with a recommendation). Ask the owner which optional suggestions, if any, they want; the default is none.
-
-## Step 4 — Builder, one step at a time
+## Phase 2 — Build, check, QA (no stops except hard stops)
 For each plan step in order:
-1. Run the `builder` agent for that step only, telling it which optional UX suggestions the owner approved.
-2. Run the file check from Setup. If the builder touched a file the plan didn't list for this step: **STOP**.
-3. If its Questions / blockers isn't empty: **STOP** and ask the owner.
-4. Tell the owner what changed and the exact test steps. **STOP and wait for their yes.**
-5. On yes, commit just that step's files with a clear message. On "no", send their feedback back to the builder for the same step.
+1. Run the `builder` for that step only, with the UX required changes for it and any optional ones the owner approved.
+2. File check. Read the diff yourself (`git diff`): it must match the step.
+3. **Commit that step** (only its files) with a clear message, so every step has its own fallback. The owner doesn't need to approve step commits inside this flow (CLAUDE.md decision 2026-12-28).
+4. If the plan marks this step as a **mid-build check**: give the owner its test steps and wait (this is the only planned stop between gates).
 
-## Step 5 — QA
-Run the `qa` agent as **round 1** with the list of all changed files. Show the owner the overall result and each criterion's PASS / FAIL / UNCLEAR. If anything is UNCLEAR or Questions / blockers isn't empty: **STOP** and ask.
+Then **QA round 1**: give qa the list of changed files and the full `git diff <start-commit> HEAD` saved to `features/<feature-name>/changes.diff` (delete that file after the feature is done; don't commit it). If QA fails: builder fixes only the failed criteria (with the latest qa-report-round<n>.md), file check, commit, QA again. **At most 2 fix rounds** (QA rounds 2 and 3).
 
-## Step 6 — Fix rounds (max 2)
-If QA failed:
-1. Send the builder back with the latest `qa-report-round<n>.md` to fix only the failed criteria. Same file check, same owner test, commit after yes.
-2. Run QA again as the next round (round 2, then round 3).
-3. **STOP and pull the owner in** if the **same criterion fails in two rounds**, or if anything still fails after round 3 (two fix rounds used). Give your read of why it keeps failing and a recommendation.
+### Small questions (don't stop)
+When an agent's Questions / blockers raises something that **has a safe, reversible default**, take your recommended answer, carry on, and log it in `decisions.md`: the question, what you chose, why, and how to reverse it. The owner reviews them at Gate 2.
 
-## Done
-When QA passes: give the owner the full manual test checklist from the final QA report. After they confirm it works on their phone, make sure the docs and backlog were updated (the plan's final step) and commit the `features/<feature-name>/` folder. Remind them that **pushing to main publishes the app**, and ask before pushing.
+### Hard stops (interrupt the owner right away)
+- A data change, data deletion or file deletion that Gate 1 didn't approve.
+- The plan must change in a real way (new step, new file, different behaviour from what the owner approved).
+- An agent changed a file it shouldn't.
+- The same criterion fails in two QA rounds, or anything still fails after round 3. Give your read of why and a recommendation.
+- An unclear requirement with **no** safe default.
+- Anything touching secrets.
+
+When you hard-stop, still say what you'll do next once they answer, so one reply unblocks you.
+
+## Gate 2 — The review packet (one message, then wait)
+- What was built, in plain language, with the commits.
+- QA result per criterion (PASS / FAIL / UNCLEAR) and any QA notes, each with your recommendation.
+- Every entry in `decisions.md`, each with how to reverse it.
+- **One test checklist**: first how to get the test data (the local copy at http://localhost:8000 has none of the phone's data), then the steps per criterion, from the final QA report.
+- Docs and backlog: confirm they were updated (the plan's final step).
+
+End by asking: does the checklist pass, any decision to reverse, and may I push? On "passes": commit `story.md`, `plan.md`, `ux-review.md`, `qa-report-round*.md`, `decisions.md` (not `changes.diff`). Remind them that **pushing to main publishes the app**, and push only on their yes. On a failure: fix it via the builder, then re-run QA and send a new review packet.

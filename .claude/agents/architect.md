@@ -22,6 +22,8 @@ Write **one file only**: `features/<feature-name>/plan.md`. You may not create o
 Data model change: yes/no — <what changes; Dexie version bump? migration? any data lost or rewritten?>
 App code files touched: <count> — <list>   (count app code only: not docs/, backlog, features/, or the sw.js cache bump)
 Other files touched: <docs, sw.js, backlog>
+Mid-build check: none / after Step <n> — <why: engine change, data migration, anything risky to test only at the end>
+Screen changes: yes/no   (no = nothing the owner sees changes; the lead may skip the UX review)
 
 ## What and why (plain language, 3–6 lines)
 
@@ -37,17 +39,24 @@ Other files touched: <docs, sw.js, backlog>
 ### Final step — Docs and backlog
 - Which docs to update so they describe the code, and remove the item from docs/backlog.md.
 
+## Test data needed
+- What the owner must create on the local copy (http://localhost:8000 has none of the phone's data) to test every criterion, as short steps (e.g. "load a sample program, log two workouts of Push A, finish both").
+
 ## Docs the next agents should read
 - <only the relevant ones>
 
 ## Risks
 
 ## Questions / blockers
-- <anything unclear in the story, or "None">
+1. <question> — Recommendation: <what and why> — Safe default: yes/no (yes = the lead may take the recommendation without waiting and the owner can reverse it later)
+   (or "None")
 ```
 
 ## Rules
 - Each step is small enough to test by hand and commit on its own.
+- **Point at places by heading or quoted text, never by line number**: line numbers go stale as soon as an earlier step edits the file.
+- **Don't write final on-screen wording** (labels, messages, confirm text). Say what it must convey; the ux-designer writes the words.
+- Every question gets a recommendation and says whether it has a safe default.
 - Follow CLAUDE.md exactly: reuse `util.js` / `ui.js` helpers, no `alert()`/`confirm()`, main tabs never import each other, never delete a Set row, new files go in `SHELL_FILES` in `sw.js` with a `CACHE_NAME` bump, no inline scripts, no new dependencies, no server.
 - If code and docs disagree, say so under Questions / blockers. Don't pick one yourself.
 - If any requirement is unclear, **don't guess**. List it under Questions / blockers and keep the plan to what is clear.

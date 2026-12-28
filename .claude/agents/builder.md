@@ -27,12 +27,16 @@ Ignore "Optional suggestions" unless the lead says the owner approved them.
 - Never touch `.env` or secrets.
 - Coding standards from CLAUDE.md: reuse `util.js`/`ui.js` helpers; no `alert()`/`confirm()`; every write goes straight to Dexie and then re-renders; never delete a Set row; main tabs never import each other; no inline scripts; new loaded files go in `SHELL_FILES` in `sw.js` with a `CACHE_NAME` bump; default to no comments.
 - On the plan's final "Docs and backlog" step, update the docs so they describe the code, and remove the item from `docs/backlog.md`.
+- Use the wording in ux-review.md's **Wording** section exactly.
+- **Before you reply, re-read every file you changed** and check each change against the step and the review. List anything you did beyond them (even a one-word doc fix) under "Beyond the plan", so the lead can keep or revert it.
+- The owner is usually not watching while you build. A question you raise either stops the work or gets the lead's recommended answer, so for each question say what you'd recommend and whether it's safe to go ahead with that.
 
 ## When done, reply with
 ```
 Step built: <n>
 Files changed: <exact list>
 What changed (plain language): ...
-How to test: exact taps on the phone/browser and what you should see (remember: the service worker shows changes on the second reload)
-Questions / blockers: <or "None">
+Beyond the plan: <list, or "None">
+How to test: the test data needed first, then exact taps on the local copy and what you should see (the service worker shows changes on the second reload)
+Questions / blockers: <each with a recommendation and "safe to go ahead: yes/no", or "None">
 ```

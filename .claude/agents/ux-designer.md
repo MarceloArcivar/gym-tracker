@@ -32,8 +32,12 @@ Write **one file only**: `features/<feature-name>/ux-review.md`. You may not cre
 - Reduced-motion respected for any animation: ok / issue
 - Wording is plain and matches existing labels: ok / issue
 
+## Wording
+- Every new or changed label, message, confirm sheet and error notice, word for word (the architect leaves wording to you). The builder uses these exactly.
+
 ## Questions / blockers
-- <or "None">
+1. <question> — Recommendation: <what and why> — Safe default: yes/no
+   (or "None")
 ```
 
 ## Rules

@@ -38,22 +38,29 @@ Read in this order:
 - **New work comes from `docs/backlog.md`.** Nothing is built without my explicit "yes". Items marked "Needs a decision" are blocked until I decide.
 - **One logical step at a time:** explain, wait, make the change, tell me how to test, wait for my "yes". Do **not** build everything in one silent pass.
 - **Docs move with the code.** When something is built or changed, update the docs that describe it **in the same commit**, and remove the item from the backlog. Record new decisions in the log below.
-- **Commit after each confirmed step**, with a clear message, so every step has its own fallback.
+- **Commit after each confirmed step**, with a clear message, so every step has its own fallback. (Inside `/build-feature` the two-gate flow applies instead: see *AI team workflow*.)
 - Small confirmed steps over big leaps. Simplest thing that works — this is a personal app, not enterprise software.
 - If a change affects the data model or requirements, say so out loud first.
 
 ## AI team workflow
 
-Features and bug fixes can be built with **`/build-feature <name>`** (script: `.claude/commands/build-feature.md`). The main session is the **lead**: it is the only one that talks to me, runs the agents, and commits (only after my yes; it never pushes). Agents in `.claude/agents/` start with no memory and hand work over through files in `features/<feature-name>/`:
+Features and bug fixes can be built with **`/build-feature <name>`** (script: `.claude/commands/build-feature.md`). The main session is the **lead**: it is the only one that talks to me, runs the agents, checks their work, and commits; it never pushes without my yes. Agents in `.claude/agents/` start with no memory and hand work over through files in `features/<feature-name>/`:
 
 | Agent | Writes | Can't |
 |---|---|---|
-| `architect` | `plan.md` (data-model line, app-file count, numbered steps, each with a test) | edit any other file |
-| `ux-designer` | `ux-review.md` (required vs optional changes) | edit any other file |
+| `architect` | `plan.md` (data-model line, app-file count, mid-build check, screen changes, numbered steps by quoted text, test data needed) | edit any other file; write final on-screen wording |
+| `ux-designer` | `ux-review.md` (required vs optional changes, exact wording) | edit any other file |
 | `builder` | app code + docs, **one plan step per run**, only files the plan lists | change the plan, use the terminal, commit or push |
 | `qa` | `qa-report-round<n>.md`, one per round, never overwritten (the record for retros) | edit any other file |
 
-Every agent ends with **Questions / blockers**. The lead stops and asks me when that isn't empty, when the plan changes the data model, when more than 3 app code files are touched (docs, backlog, `features/` and the `sw.js` cache bump don't count), when an agent touches a file it shouldn't, when the same criterion fails twice, or when QA still fails after 2 fix rounds. QA reads code only; a feature is done when **I** have tested it on my phone.
+**Two gates, because I'm often busy with something else** (decided 2026-12-28):
+- **Gate 1, the start packet:** story (draft criteria if missing), plan, UX review and every question with a recommendation, in one message. I answer once.
+- **Between the gates the team works without waiting for me.** The lead checks the files and diff after every agent, commits each plan step on its own (so every step keeps its own fallback), runs QA and up to 2 fix rounds. Small questions with a safe, reversible default get the lead's recommendation and are logged in `features/<feature-name>/decisions.md`.
+- **Gate 2, the review packet:** what was built, QA per criterion, every logged decision with how to reverse it, one test checklist (starting with how to create test data on the local copy), and the push question.
+- **Hard stops between the gates:** a data change or deletion Gate 1 didn't approve, a real change to the plan, an agent touching a file it shouldn't, the same criterion failing twice or still failing after round 3, an unclear requirement with no safe default, anything with secrets. A plan can also mark one **mid-build check** for a risky step (engine, data migration).
+- **Light path:** no UX review when nothing I see on screen changes.
+
+QA reads code only; a feature is done when **I** have tested it. The "one step at a time, wait for my yes" and "commit after each confirmed step" rules above still apply to everything done **outside** `/build-feature`.
 
 ## Hard rules (do not break)
 
@@ -124,3 +131,4 @@ All build phases (0–5) and the improvement round (A–H) are **done**. Plan im
 - 2026-12-28 — **Owner stories 1–4 added** (Progress dashboard, Calisthenics counts as progress, Workout history, Muscle groups for imports). Their eight decisions are recorded in `docs/backlog.md`. Highlights: Progress becomes a **fifth tab**; an exercise shows as Stalled if any day is stalled; "Delete set" becomes **"Clear set"** (blank + skipped, the row stays).
 - 2026-12-28 — **AI dev team set up:** four subagents (architect, ux-designer, builder, qa) and the `/build-feature` lead command; see *AI team workflow* above. Eleven safeguards accepted: Write-only (no Edit) for the non-builder agents plus a lead file check after every run; Questions / blockers in every report; builder does one step per run with my test and a commit in between; QA is a code read plus manual steps for me; builder owns docs + backlog; the 3-file count is app code only; a required data-model line in every plan; builder has no terminal; ux-designer reads design-spec + mockups; agents read only the docs the plan lists; story.md copies the backlog. QA keeps one report per round (`qa-report-round<n>.md`) so the first failures survive for retros.
 - 2026-12-28 — **Clear set built** (replaces Delete set in Exercise History): blanks weight/reps/rung/duration/quality to `null` and the note to `''`, sets `done` false and `skipped` true, and keeps the row in place. `modifiedAt` is **not** bumped so old sessions don't revive. A cleared set shows neither "Mark not skipped" nor "Clear set", only Save changes, with a note saying how to log it again. `deleteSet` removed; "Erase all my data" is kept and is now the only thing that removes set rows. `mockups.html` left as is.
+- 2026-12-28 — **Two-gate team flow** (after the clear-set retro, `features/clear-set/retro.md`): `/build-feature` asks me only at a start packet and a review packet; between them the lead commits each step without waiting and logs small safe-default decisions in `decisions.md`. Light path skips the UX review when nothing on screen changes. Agents sharpened: architect cites text not line numbers, leaves wording to the ux-designer, lists test data and an optional mid-build check; builder lists anything beyond the plan; QA gets the full diff (`changes.diff`, git-ignored) and starts with test data. No new agents; an engine test page goes in the backlog instead.
