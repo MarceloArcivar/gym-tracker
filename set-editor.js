@@ -17,6 +17,7 @@ export async function renderSetEditor({ section, setId, backLabel, onDone }) {
   const session = await db.sessions.get(set.sessionId);
 
   const cleared = isClearedSet(set);
+  const unlogged = !set.done && !set.skipped;
   const added = isAddedLoad(session?.targetsSnapshot, set.exerciseId);
 
   const rungSelect = () => `
@@ -53,7 +54,9 @@ export async function renderSetEditor({ section, setId, backLabel, onDone }) {
     </div>`}
     <div class="warn-note">${cleared
       ? 'This set was cleared. To log it again, type what you did and tap Save changes.'
-      : 'Editing this may change the progression note for this exercise.'}</div>
+      : unlogged
+        ? 'This set wasn\'t logged. To log it, type what you did and tap Save changes; this may change the progression note. To leave it out, tap Mark skipped.'
+        : 'Editing this may change the progression note for this exercise.'}</div>
     <button type="button" class="btn" id="es-save">Save changes</button>
   `;
 
@@ -75,7 +78,9 @@ export async function renderSetEditor({ section, setId, backLabel, onDone }) {
       title: 'Clear this set?',
       message: set.done
         ? `${formatSet(exercise, set, { added })} from ${when} will be emptied and kept as a skipped set. Its values and note are removed for good. This can't be undone.`
-        : `This skipped set from ${when} will be emptied. Its values and note are removed for good. This can't be undone.`,
+        : unlogged
+          ? `This set from ${when} was never logged. It will be emptied and kept as a skipped set.${set.comment ? ' Its note is removed for good.' : ''}`
+          : `This skipped set from ${when} will be emptied. Its values and note are removed for good. This can't be undone.`,
       confirmLabel: 'Clear set',
       danger: true
     });

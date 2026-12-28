@@ -2,23 +2,32 @@
 // router.js (like Settings), so Today and later Progress can both open it.
 import { db, lastActivityAt, isSessionOpen } from './db.js';
 import { countsAsWorkout } from './progress.js';
-import { escapeHtml, humanDate, plural, findPrs } from './util.js';
+import { escapeHtml, humanDate, plural, findPrs, buildChunks, formatSet, isAddedLoad, mainItemIndex } from './util.js';
 import { icon } from './ui.js';
+import { renderSetEditor } from './set-editor.js';
 
 const section = () => document.getElementById('screen-past-workouts');
 
 let view = 'list'; // 'list' | 'session' | 'edit-set'
 let openSessionId = null;
 let editingSetId = null;
+let goBack = () => {};
 
 export async function renderPastWorkoutsScreen(onBack) {
   view = 'list';
   openSessionId = null;
   editingSetId = null;
-  await renderList(onBack);
+  goBack = onBack;
+  await rerender();
 }
 
-async function loadRows() {
+async function rerender() {
+  if (view === 'edit-set') await renderEditSet();
+  else if (view === 'session') await renderSession();
+  else await renderList();
+}
+
+async function loadData() {
   const [sessions, sets, workouts, exercises] = await Promise.all([
     db.sessions.toArray(),
     db.sets.toArray(),
@@ -38,6 +47,8 @@ async function loadRows() {
     const prs = prsBySession[session.id] ?? [];
     return {
       session,
+      sets: sessionSets,
+      prs,
       name: workoutById[session.workoutId]?.name ?? 'Workout',
       planned: sessionSets.length,
       done,
@@ -52,7 +63,7 @@ async function loadRows() {
   rows.sort((a, b) => (a.session.date !== b.session.date
     ? (a.session.date < b.session.date ? 1 : -1)
     : b.lastActivity - a.lastActivity));
-  return rows;
+  return { rows, exerciseById };
 }
 
 function pillsHtml(row) {
@@ -72,15 +83,15 @@ function pillsHtml(row) {
 
 function rowHtml(row) {
   return `
-    <button type="button" class="lrow tap">
+    <button type="button" class="lrow tap" data-open-session="${row.session.id}">
       <span class="tt"><span class="a">${escapeHtml(humanDate(row.session.date))} · ${escapeHtml(row.name)}</span><span class="b">${row.done} of ${plural(row.planned, 'set')} logged</span>${pillsHtml(row)}</span>
       <span class="more">${icon('chevronRight')}</span>
     </button>
   `;
 }
 
-async function renderList(onBack) {
-  const rows = await loadRows();
+async function renderList() {
+  const { rows } = await loadData();
   section().innerHTML = `
     <button type="button" class="back-btn" id="pw-back">${icon('chevronLeft')}Today</button>
     <h1 class="h-title">Past workouts</h1>
@@ -91,5 +102,118 @@ async function renderList(onBack) {
         <div class="card list-card">${rows.map(rowHtml).join('')}</div>
       `}
   `;
-  document.getElementById('pw-back').addEventListener('click', () => onBack());
+  document.getElementById('pw-back').addEventListener('click', () => goBack());
+  section().querySelectorAll('[data-open-session]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      openSessionId = btn.dataset.openSession;
+      view = 'session';
+      rerender();
+    });
+  });
+}
+
+function reasonsHtml(row) {
+  const reasons = [];
+  if (row.open) {
+    reasons.push('This workout is still open. It closes when you tap Finish workout, or by itself after 12 hours without a logged set.');
+  } else if (row.done === 0) {
+    reasons.push('No set was logged in this workout. It doesn\'t count toward your week, and you can delete it below.');
+  } else {
+    if (row.autoClosed) {
+      reasons.push(row.counts
+        ? 'It was left with sets not logged, so it closed by itself after 12 hours. It still counts toward your week: 3 or more sets were logged.'
+        : 'It was left with sets not logged, so it closed by itself after 12 hours.');
+    }
+    if (!row.counts) reasons.push('A workout counts toward your week once 3 sets are logged (or every set, if the day has fewer than 3).');
+  }
+  return reasons.map((r) => `<div class="note">${r}</div>`).join('');
+}
+
+function setStateText(exercise, set, added) {
+  if (set.skipped) return 'Skipped';
+  if (!set.done) return 'Not logged';
+  return exercise ? formatSet(exercise, set, { added }) : 'Logged';
+}
+
+function setRowHtml(set, i, plannedId, exerciseById, snapshot) {
+  const exercise = exerciseById[set.exerciseId];
+  const swapped = set.exerciseId !== plannedId;
+  const state = setStateText(exercise, set, isAddedLoad(snapshot, set.exerciseId));
+  const label = swapped ? `${exercise ? exercise.name : 'Removed exercise'}: ${state}` : state;
+  const value = `${escapeHtml(label)}${set.comment ? ` · “${escapeHtml(set.comment)}”` : ''}`;
+  const cls = `hist-set ${set.done && !set.skipped ? '' : 'skipped'}`;
+  // A set whose exercise is gone can't open the edit page (it returns at once), so it isn't tappable.
+  if (!exercise) {
+    return `<div class="${cls}"><span class="sn">${i + 1}</span><span class="hs-val">${value}</span></div>`;
+  }
+  return `
+    <button type="button" class="${cls}" data-edit-set="${set.id}">
+      <span class="sn">${i + 1}</span>
+      <span class="hs-val">${value}</span>
+      <span class="hs-edit">Edit</span>
+    </button>
+  `;
+}
+
+function blockHtml(heading, prPill, sets, plannedId, exerciseById, snapshot) {
+  if (sets.length === 0) return '';
+  return `
+    <div class="section-label">${escapeHtml(heading)}${prPill}</div>
+    <div class="card list-card">${sets.map((s, i) => setRowHtml(s, i, plannedId, exerciseById, snapshot)).join('')}</div>
+  `;
+}
+
+async function renderSession() {
+  const { rows, exerciseById } = await loadData();
+  const row = rows.find((r) => r.session.id === openSessionId);
+  if (!row) { view = 'list'; openSessionId = null; await renderList(); return; }
+
+  const snapshot = row.session.targetsSnapshot || [];
+  const sets = row.sets.slice().sort((a, b) => a.order - b.order);
+  const chunks = buildChunks(snapshot, sets);
+  const plannedCount = snapshot.reduce((n, item) => n + item.sets, 0);
+  const extra = sets.slice(plannedCount);
+
+  const blocks = snapshot.map((item, i) => {
+    const exercise = exerciseById[item.exerciseId];
+    const pr = mainItemIndex(snapshot, item.exerciseId) === i
+      ? row.prs.find((p) => p.exerciseId === item.exerciseId)
+      : null;
+    const prPill = pr ? ` <span class="pill pill-gold">${pr.levelUp ? 'Level-up' : 'PR'}</span>` : '';
+    return blockHtml(exercise ? exercise.name : 'Removed exercise', prPill, chunks[i], item.exerciseId, exerciseById, snapshot);
+  }).join('');
+
+  section().innerHTML = `
+    <button type="button" class="back-btn" id="pw-detail-back">${icon('chevronLeft')}Past workouts</button>
+    <h1 class="h-title">${escapeHtml(row.name)}</h1>
+    <div class="h-sub">${escapeHtml(humanDate(row.session.date))} · ${row.done} of ${plural(row.planned, 'set')} logged</div>
+    ${pillsHtml(row)}
+    ${reasonsHtml(row)}
+    ${blocks}
+    ${blockHtml('Other sets', '', extra, null, exerciseById, snapshot)}
+  `;
+
+  document.getElementById('pw-detail-back').addEventListener('click', () => {
+    view = 'list';
+    openSessionId = null;
+    rerender();
+  });
+  section().querySelectorAll('[data-edit-set]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      editingSetId = btn.dataset.editSet;
+      view = 'edit-set';
+      rerender();
+    });
+  });
+}
+
+async function renderEditSet() {
+  const session = await db.sessions.get(openSessionId);
+  const workout = session ? await db.workouts.get(session.workoutId) : null;
+  await renderSetEditor({
+    section: section(),
+    setId: editingSetId,
+    backLabel: workout?.name ?? 'Workout',
+    onDone: () => { view = 'session'; editingSetId = null; rerender(); }
+  });
 }
