@@ -2,7 +2,7 @@
 // getProgressionState and are never stored.
 import { db, getActiveProgram } from './db.js';
 import { periodStart, countTrainedDays } from './progress.js';
-import { escapeHtml, humanDate, todayString, findPrs } from './util.js';
+import { escapeHtml, humanDate, todayString, findPrs, MUSCLES, isUntagged } from './util.js';
 import { noticeSheet } from './ui.js';
 
 const section = () => document.getElementById('screen-progress');
@@ -60,7 +60,9 @@ async function render() {
       }
     }
 
-    renderFigures({ from, days, goalTotal: goal * weeks, setCount: periodDone.length, prCount, levelUpCount });
+    const muscleRows = countByMuscle(periodDone, exerciseById);
+
+    renderFigures({ from, days, goalTotal: goal * weeks, setCount: periodDone.length, prCount, levelUpCount, muscleRows });
   } catch (err) {
     console.error(err);
     section().innerHTML = `
@@ -85,7 +87,45 @@ function statHtml(num, label) {
   return `<div class="stat"><span class="stat-num">${num}</span><span class="stat-label">${label}</span></div>`;
 }
 
-function renderFigures({ from, days, goalTotal, setCount, prCount, levelUpCount }) {
+function countByMuscle(periodDone, exerciseById) {
+  const counts = Object.fromEntries(MUSCLES.map((m) => [m, 0]));
+  let untagged = 0;
+  for (const set of periodDone) {
+    const ex = exerciseById[set.exerciseId];
+    if (ex && !isUntagged(ex)) counts[ex.muscles[0]]++;
+    else untagged++;
+  }
+  const rows = MUSCLES.map((name) => ({ name, count: counts[name], untagged: false }))
+    .sort((a, b) => b.count - a.count);
+  if (untagged > 0) rows.push({ name: 'Untagged', count: untagged, untagged: true });
+  return rows;
+}
+
+function muscleBarsHtml(rows, setCount) {
+  const heading = '<div class="section-label">Sets per muscle group</div>';
+  if (setCount === 0) {
+    const empty = period === 'week' ? 'No sets logged this week yet.' : 'No sets logged in the last 4 weeks.';
+    return `${heading}<div class="note">${empty}</div>`;
+  }
+  const max = Math.max(...rows.map((r) => r.count));
+  const rowHtml = (r) => {
+    const fill = r.count > 0 ? `<div class="mbar-fill" style="width:${(r.count / max * 100).toFixed(1)}%"></div>` : '';
+    return `
+      <div class="mbar-row${r.untagged ? ' untagged' : ''}${r.count === 0 ? ' zero' : ''}">
+        <span class="mbar-label">${escapeHtml(r.name)}</span>
+        <div class="mbar-track" aria-hidden="true">${fill}</div>
+        <span class="mbar-count">${r.count}</span>
+      </div>`;
+  };
+  const showUntaggedNote = rows.some((r) => r.untagged);
+  return `
+    ${heading}
+    <div class="card mbar-card">${rows.map(rowHtml).join('')}</div>
+    ${showUntaggedNote ? '<div class="note">Untagged counts sets from exercises with no muscle group. Tag them from the card on Today.</div>' : ''}
+  `;
+}
+
+function renderFigures({ from, days, goalTotal, setCount, prCount, levelUpCount, muscleRows }) {
   const since = period === 'week' ? 'Since Monday' : `Since ${humanDate(from)}`;
   section().innerHTML = `
     <h1 class="h-title">Progress</h1>
@@ -100,6 +140,7 @@ function renderFigures({ from, days, goalTotal, setCount, prCount, levelUpCount 
       ${statHtml(levelUpCount, levelUpCount === 1 ? 'level-up' : 'level-ups')}
     </div>
     <div class="note">Days trained counts each day with a workout of 3 or more logged sets, the same as Today's week strip.</div>
+    ${muscleBarsHtml(muscleRows, setCount)}
   `;
 
   section().querySelectorAll('[data-period]').forEach((chip) => {

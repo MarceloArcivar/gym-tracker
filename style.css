@@ -643,6 +643,17 @@ button { background: none; border: none; cursor: pointer; text-align: inherit; f
 .hist-set .hs-edit { font-size: 12px; color: var(--forest); font-weight: 600; }
 .hist-set.skipped .hs-val { color: var(--ink-sub); font-style: italic; }
 
+/* ---------- progress: sets per muscle group ---------- */
+.mbar-card { padding: 8px 16px; }
+.mbar-row { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.mbar-label { width: 84px; flex-shrink: 0; font-size: 13px; font-weight: 500; color: var(--ink); }
+.mbar-row.untagged .mbar-label { color: var(--ink-sub); }
+.mbar-track { flex: 1; min-width: 0; height: 8px; border-radius: 999px; background: var(--surface-sub); overflow: hidden; }
+.mbar-fill { height: 100%; min-width: 4px; border-radius: 999px; background: var(--forest); }
+.mbar-row.untagged .mbar-fill { background: var(--line-strong); }
+.mbar-count { min-width: 28px; text-align: right; font-size: 13px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.mbar-row.zero .mbar-count { color: var(--ink-sub); }
+
 /* ---------- settings / misc ---------- */
 .metric { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .metric:last-child { border: none; }
