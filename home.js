@@ -80,6 +80,17 @@ function untaggedCardHtml(n) {
   `;
 }
 
+function pastWorkoutsCardHtml() {
+  return `
+    <div class="card list-card">
+      <button type="button" class="lrow tap" id="h-past-workouts">
+        <span class="tt"><span class="a">Past workouts</span><span class="b">See and fix any workout</span></span>
+        <span class="more">${icon('chevronRight')}</span>
+      </button>
+    </div>
+  `;
+}
+
 // A look at another day before committing to it — nothing is created until Start.
 async function openDayPreview(workout, lastDate, onStart) {
   const exercises = await db.exercises.bulkGet(workout.exercises.map((it) => it.exerciseId));
@@ -111,18 +122,20 @@ async function openDayPreview(workout, lastDate, onStart) {
 // The callbacks are supplied by router.js — home.js never navigates itself.
 export async function renderTodayScreen(args) {
   lastArgs = args;
-  const { onStartWorkout, onQuickTimer, onSettings, justFinished = false } = args;
+  const { onStartWorkout, onQuickTimer, onSettings, onPastWorkouts, justFinished = false } = args;
   const program = await getActiveProgram();
 
   const wireCommon = () => {
     document.getElementById('h-quick-timer').addEventListener('click', () => onQuickTimer());
     document.getElementById('h-settings').addEventListener('click', () => onSettings());
+    document.getElementById('h-past-workouts').addEventListener('click', () => onPastWorkouts());
   };
 
   if (!program) {
     section().innerHTML = `
       ${headerHtml(null)}
       <div class="empty-state">No active program yet. Set one up in the Program tab.</div>
+      ${pastWorkoutsCardHtml()}
       ${quickTimerButtonHtml()}
     `;
     wireCommon();
@@ -134,6 +147,7 @@ export async function renderTodayScreen(args) {
     section().innerHTML = `
       ${headerHtml(program.name)}
       <div class="empty-state">This program has no days yet. Add some in the Program tab.</div>
+      ${pastWorkoutsCardHtml()}
       ${quickTimerButtonHtml()}
     `;
     wireCommon();
@@ -170,6 +184,7 @@ export async function renderTodayScreen(args) {
     </div>
     ${weekStripHtml(week, justFinished)}
     ${lastWorkoutHtml(last)}
+    ${pastWorkoutsCardHtml()}
     ${untaggedCardHtml(untagged.length)}
     ${rest.length > 0 ? `
       <div class="section-label">Or pick another day</div>

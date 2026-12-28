@@ -12,17 +12,19 @@ import { getOrCreateSessionForWorkout, renderSessionScreen } from './session.js'
 import { renderBodyScreen } from './body.js';
 import { renderQuickTimerScreen } from './quick-timer.js';
 import { renderSettingsScreen } from './settings.js';
+import { renderPastWorkoutsScreen } from './past-workouts.js';
 import { icon, replayAnimation } from './ui.js';
 
 const TABS = ['today', 'program', 'exercises', 'body'];
 const TAB_LABELS = { today: 'Today', program: 'Program', exercises: 'Exercises', body: 'Body' };
-const FULL_SCREENS = ['onboarding', 'session', 'settings'];
+const FULL_SCREENS = ['onboarding', 'session', 'settings', 'past-workouts'];
 
 const RENDERERS = {
   today: (opts) => renderTodayScreen({
     onStartWorkout: startWorkout,
     onQuickTimer: startQuickTimer,
     onSettings: openSettings,
+    onPastWorkouts: () => openPastWorkouts('today'),
     justFinished: !!opts.finished
   }),
   program: () => renderProgramScreen({ onGoToday: () => showScreen('today') }),
@@ -67,6 +69,16 @@ function openSettings() {
   replayAnimation(section, 'fade-in');
   currentTab = null;
   renderSettingsScreen(() => showScreen('today'));
+}
+
+function openPastWorkouts(backTo = 'today') {
+  for (const tab of TABS) document.getElementById(`screen-${tab}`).hidden = true;
+  for (const s of FULL_SCREENS) document.getElementById(`screen-${s}`).hidden = true;
+  const section = document.getElementById('screen-past-workouts');
+  section.hidden = false;
+  replayAnimation(section, 'fade-in');
+  currentTab = null;
+  renderPastWorkoutsScreen(() => showScreen(backTo));
 }
 
 function initTabs() {
