@@ -10,7 +10,7 @@ import { getProgressionState, applyProgression } from './progression.js';
 import {
   MODES, escapeHtml, modeLabel, newId, now, todayString, humanDate,
   formatKg, formatSetsSummary, formatSet, compareSets, bestSet, titleHtml,
-  buildChunks, targetRepsFor, targetText
+  buildChunks, targetRepsFor, targetText, isAddedLoad
 } from './util.js';
 import { primeSound, tickHoldEnding, tickRestEnding, chimeLevelUp, soundToggleHtml, wireSoundToggle } from './sound.js';
 import { icon, openSheet, confirmSheet, noticeSheet, closeActiveSheet, modeIconHtml, wait, replayAnimation, countUp, prefersReducedMotion } from './ui.js';
@@ -316,7 +316,7 @@ async function renderCurrent() {
 async function lastTimeHtml(exercise) {
   const previous = await getPreviousExerciseSets(exercise.id, ctx.sessionId);
   if (!previous) return '<div class="sess-last">First time logging this one</div>';
-  return `<div class="sess-last"><span class="sess-last-label">Last time · ${escapeHtml(humanDate(previous.session.date))}</span> ${escapeHtml(formatSetsSummary(exercise, previous.sets))}</div>`;
+  return `<div class="sess-last"><span class="sess-last-label">Last time · ${escapeHtml(humanDate(previous.session.date))}</span> ${escapeHtml(formatSetsSummary(exercise, previous.sets, { added: isAddedLoad(previous.session.targetsSnapshot, exercise.id) }))}</div>`;
 }
 
 async function headerInfoHtml(exercise, item, chunks, index) {
@@ -1255,8 +1255,20 @@ async function previousSessionOfDay(session) {
   return withSets.find((x) => x.session.date < session.date || lastActivityAt(x.session, x.sets) < session.modifiedAt) ?? null;
 }
 
-function weightedVolume(sets, exerciseById) {
-  return sets.reduce((sum, s) => (exerciseById[s.exerciseId]?.mode === MODES.WEIGHTED ? sum + (s.weight || 0) * (s.reps || 0) : sum), 0);
+function workoutTotals(sets, exerciseById) {
+  const totals = { kg: 0, reps: 0, seconds: 0 };
+  for (const s of sets) {
+    const mode = exerciseById[s.exerciseId]?.mode;
+    if (mode === MODES.WEIGHTED) {
+      if (s.weight > 0) totals.kg += s.weight * (s.reps || 0);
+      else totals.reps += s.reps || 0;
+    } else if (mode === MODES.BODYWEIGHT_PROGRESSION) {
+      totals.reps += s.reps || 0;
+    } else if (mode === MODES.SKILL_HOLD) {
+      totals.seconds += s.duration || 0;
+    }
+  }
+  return totals;
 }
 
 async function renderCompletion(session, sets, items) {
@@ -1280,7 +1292,8 @@ async function renderCompletion(session, sets, items) {
     }
   });
 
-  const volume = weightedVolume(doneSets, exerciseById);
+  const totals = workoutTotals(doneSets, exerciseById);
+  const volume = totals.kg;
   const prev = await previousSessionOfDay(session);
   let volumeDelta = null;
   const improved = [];
@@ -1289,7 +1302,7 @@ async function renderCompletion(session, sets, items) {
     for (const id of prevExerciseIds) {
       if (!exerciseById[id]) exerciseById[id] = await db.exercises.get(id);
     }
-    const prevVolume = weightedVolume(prev.sets, exerciseById);
+    const prevVolume = workoutTotals(prev.sets, exerciseById).kg;
     if (prevVolume > 0 || volume > 0) volumeDelta = volume - prevVolume;
     for (const ex of exerciseList) {
       const thisTime = bestSet(ex, doneSets.filter((s) => s.exerciseId === ex.id));
@@ -1306,7 +1319,7 @@ async function renderCompletion(session, sets, items) {
     if (earlier.length === 0) continue;
     const thisTime = bestSet(ex, doneSets.filter((s) => s.exerciseId === ex.id));
     const allTime = bestSet(ex, earlier);
-    if (thisTime && compareSets(ex, thisTime, allTime) > 0) prs.push({ name: ex.name, text: formatSet(ex, thisTime) });
+    if (thisTime && compareSets(ex, thisTime, allTime) > 0) prs.push({ name: ex.name, text: formatSet(ex, thisTime, { added: isAddedLoad(items, ex.id) }) });
   }
 
   const times = doneSets.map((s) => s.modifiedAt).filter(Boolean);
@@ -1318,6 +1331,7 @@ async function renderCompletion(session, sets, items) {
     : Math.round(volumeDelta) === 0
       ? '<span class="delta same">Same as last time</span>'
       : `<span class="delta ${volumeDelta > 0 ? 'up' : 'down'}">${volumeDelta > 0 ? '▲' : '▼'} ${Math.abs(Math.round(volumeDelta)).toLocaleString()} kg vs last time</span>`;
+  const calisthenicsTileClass = totals.reps > 0 && totals.seconds > 0 ? 'stat' : 'stat stat-wide';
 
   section().classList.remove('flush');
   section().innerHTML = `
@@ -1330,7 +1344,9 @@ async function renderCompletion(session, sets, items) {
       <div class="stat-grid">
         <div class="stat"><span class="stat-num" id="c-sets">${doneSets.length}</span><span class="stat-label">sets logged</span></div>
         <div class="stat"><span class="stat-num" id="c-target">${atTarget}</span><span class="stat-label">of ${comparable} on target</span></div>
-        <div class="stat stat-wide"><span class="stat-num" id="c-volume">${Math.round(volume).toLocaleString()}</span><span class="stat-label">kg total volume ${deltaHtml}</span></div>
+        ${volume > 0 ? `<div class="stat stat-wide"><span class="stat-num" id="c-volume">${Math.round(volume).toLocaleString()}</span><span class="stat-label">kg total volume ${deltaHtml}</span></div>` : ''}
+        ${totals.reps > 0 ? `<div class="${calisthenicsTileClass}"><span class="stat-num" id="c-reps">${totals.reps.toLocaleString()}</span><span class="stat-label">bodyweight reps</span></div>` : ''}
+        ${totals.seconds > 0 ? `<div class="${calisthenicsTileClass}"><span class="stat-num" id="c-hold">${Math.round(totals.seconds).toLocaleString()}</span><span class="stat-label">seconds held</span></div>` : ''}
       </div>
 
       ${prs.length > 0 ? `
@@ -1353,5 +1369,7 @@ async function renderCompletion(session, sets, items) {
   countUp(document.getElementById('c-sets'), doneSets.length);
   countUp(document.getElementById('c-target'), atTarget);
   countUp(document.getElementById('c-volume'), Math.round(volume));
+  countUp(document.getElementById('c-reps'), totals.reps);
+  countUp(document.getElementById('c-hold'), Math.round(totals.seconds));
   document.getElementById('s-done').addEventListener('click', () => exitSession({ finished: true }));
 }
