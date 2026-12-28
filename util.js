@@ -180,6 +180,14 @@ export function compareSets(exercise, a, b) {
     : (a.duration || 0) - (b.duration || 0);
 }
 
+// A logged set on a harder rung than the best set before it. Ladders and holds only;
+// a rung missing from the ladder never counts.
+export function isLevelUp(exercise, set, previousBest) {
+  if (exercise.mode === MODES.WEIGHTED || !set || !previousBest) return false;
+  const pos = rungPos(exercise, set.rung);
+  return pos >= 0 && pos > rungPos(exercise, previousBest.rung);
+}
+
 // Positive when session A (one exercise's done sets) beats session B. Mirrors the
 // engine's measure (sessionPerformance in progression.js): keep the two in step.
 // Weighted: kg × reps (total reps when both are all 0 kg). Ladder/hold: the

@@ -10,7 +10,7 @@ import { getProgressionState, applyProgression } from './progression.js';
 import {
   MODES, escapeHtml, modeLabel, newId, now, todayString, humanDate,
   formatKg, formatSetsSummary, formatSet, compareSets, bestSet, titleHtml,
-  buildChunks, targetRepsFor, targetText, isAddedLoad, compareSessions
+  buildChunks, targetRepsFor, targetText, isAddedLoad, compareSessions, isLevelUp
 } from './util.js';
 import { primeSound, tickHoldEnding, tickRestEnding, chimeLevelUp, soundToggleHtml, wireSoundToggle } from './sound.js';
 import { icon, openSheet, confirmSheet, noticeSheet, closeActiveSheet, modeIconHtml, wait, replayAnimation, countUp, prefersReducedMotion } from './ui.js';
@@ -1319,7 +1319,13 @@ async function renderCompletion(session, sets, items) {
     if (earlier.length === 0) continue;
     const thisTime = bestSet(ex, doneSets.filter((s) => s.exerciseId === ex.id));
     const allTime = bestSet(ex, earlier);
-    if (thisTime && compareSets(ex, thisTime, allTime) > 0) prs.push({ name: ex.name, text: formatSet(ex, thisTime, { added: isAddedLoad(items, ex.id) }) });
+    if (thisTime && compareSets(ex, thisTime, allTime) > 0) {
+      prs.push({
+        name: ex.name,
+        text: formatSet(ex, thisTime, { added: isAddedLoad(items, ex.id) }),
+        levelUp: isLevelUp(ex, thisTime, allTime)
+      });
+    }
   }
 
   const times = doneSets.map((s) => s.modifiedAt).filter(Boolean);
@@ -1352,7 +1358,7 @@ async function renderCompletion(session, sets, items) {
       ${prs.length > 0 ? `
         <div class="card complete-card">
           <div class="eyebrow eyebrow-gold">Personal records</div>
-          ${prs.map((p, i) => `<div class="pr-row" style="--i:${i}"><span class="pill pill-gold">PR</span><span class="pr-name">${escapeHtml(p.name)}</span><span class="pr-val">${escapeHtml(p.text)}</span></div>`).join('')}
+          ${prs.map((p, i) => `<div class="pr-row" style="--i:${i}"><span class="pill pill-gold">${p.levelUp ? 'Level-up' : 'PR'}</span><span class="pr-name">${escapeHtml(p.name)}</span><span class="pr-val">${escapeHtml(p.text)}</span></div>`).join('')}
         </div>
       ` : ''}
       ${improved.length > 0 ? `

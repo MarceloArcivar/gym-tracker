@@ -6,7 +6,7 @@ import { db, updateSet, clearSet } from './db.js';
 import { getProgressionState, applyProgression } from './progression.js';
 import {
   MODES, escapeHtml, modeLabel, humanDate, formatKg, formatSet, formatSetsSummary,
-  bestSet, compareSets, setScore, titleHtml, plural, isAddedLoad
+  bestSet, compareSets, setScore, titleHtml, plural, isAddedLoad, isLevelUp
 } from './util.js';
 import { icon, confirmSheet, noticeSheet, modeIconHtml } from './ui.js';
 
@@ -79,6 +79,7 @@ async function loadHistory(exerciseId) {
   for (const g of groups) {
     g.best = bestSet(exercise, g.done);
     g.isPR = !!(g.best && runningBest && compareSets(exercise, g.best, runningBest) > 0);
+    g.isLevelUp = g.isPR && isLevelUp(exercise, g.best, runningBest);
     if (g.best && (!runningBest || compareSets(exercise, g.best, runningBest) > 0)) {
       runningBest = g.best;
       bestAdded = g.added;
@@ -199,7 +200,7 @@ function sessionGroupHtml(g, exercise) {
       <button type="button" class="hist-session" data-toggle-session="${g.session.id}" aria-expanded="${open}">
         <span class="hist-top">
           <span class="hist-date">${escapeHtml(humanDate(g.session.date))}${g.workout ? ` · ${escapeHtml(g.workout.name)}` : ''}</span>
-          ${g.isPR ? '<span class="pill pill-gold">PR</span>' : ''}
+          ${g.isPR ? `<span class="pill pill-gold">${g.isLevelUp ? 'Level-up' : 'PR'}</span>` : ''}
           <span class="hist-chev">${icon('chevronRight')}</span>
         </span>
         <span class="hist-val">${escapeHtml(summary)}${skipped ? ` <span class="unit">· ${skipped} skipped</span>` : ''}</span>
