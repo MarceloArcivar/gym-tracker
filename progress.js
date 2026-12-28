@@ -62,6 +62,17 @@ export async function getWeekProgress(goal) {
   return { days, thisWeek, goal, weeksInRow };
 }
 
+export function periodStart(weeks) {
+  return dateString(addDays(mondayOf(parseDate(todayString())), -7 * (weeks - 1)));
+}
+
+// Same rule as the week strip (getWeekProgress), so Today and Progress never disagree.
+export async function countTrainedDays(fromDate) {
+  const today = todayString();
+  const dates = new Set((await loggedSessions()).map((x) => x.session.date));
+  return [...dates].filter((d) => d >= fromDate && d <= today).length;
+}
+
 export async function getLastWorkout() {
   const logged = await loggedSessions();
   if (logged.length === 0) return null;

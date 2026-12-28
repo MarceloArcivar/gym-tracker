@@ -39,6 +39,7 @@ export function countUp(el, to, { ms = 600, decimals = 0, suffix = '' } = {}) {
 
 const PATHS = {
   today: '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.6"/>',
+  progress: '<path d="M3.5 20h17"/><path d="M5 15.5l4.5-4.5 3.5 3.5L19 8.5"/><path d="M14.5 8.5H19V13"/>',
   program: '<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3h6v1.5M8.5 10h7M8.5 14h7M8.5 18h4"/>',
   exercises: '<path d="M6.5 8v8M17.5 8v8M3.5 10v4M20.5 10v4M6.5 12h11"/>',
   body: '<circle cx="12" cy="5" r="2.2"/><path d="M5 9.5l7 1.5 7-1.5M12 11v4.5M12 15.5l-3 5.5M12 15.5l3 5.5"/>',
