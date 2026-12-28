@@ -1,9 +1,10 @@
 // Progress tab: reads only, writes nothing. Engine states come from
 // getProgressionState and are never stored.
-import { db, getActiveProgram } from './db.js';
+import { db, getActiveProgram, getWorkoutsForProgram } from './db.js';
 import { periodStart, countTrainedDays } from './progress.js';
-import { escapeHtml, humanDate, todayString, findPrs, MUSCLES, isUntagged } from './util.js';
-import { noticeSheet } from './ui.js';
+import { getProgressionState } from './progression.js';
+import { escapeHtml, humanDate, todayString, findPrs, MUSCLES, isUntagged, plural } from './util.js';
+import { noticeSheet, icon, modeIconHtml } from './ui.js';
 
 const section = () => document.getElementById('screen-progress');
 
@@ -11,32 +12,69 @@ const PERIODS = { week: 'This week', '4weeks': 'Last 4 weeks' };
 
 let period = 'week'; // 'week' | '4weeks'
 let lastArgs = {};
+let cachedStates = null; // { [exerciseId]: [{ workoutId, dayName, state }] }, in day order
 
 export async function renderProgressScreen(args = {}) {
   lastArgs = args;
   if (!args.keepPeriod) period = 'week';
+  cachedStates = null;
   await render();
 }
 
 async function loadData() {
-  const [sessions, sets, exercises, program] = await Promise.all([
+  const [sessions, sets, exercises, workouts, program] = await Promise.all([
     db.sessions.toArray(),
     db.sets.toArray(),
     db.exercises.toArray(),
+    db.workouts.toArray(),
     getActiveProgram()
   ]);
+  const programDays = program ? await getWorkoutsForProgram(program.id) : [];
   return {
     sessions,
     exerciseById: Object.fromEntries(exercises.map((e) => [e.id, e])),
     sessionById: Object.fromEntries(sessions.map((s) => [s.id, s])),
+    workoutById: Object.fromEntries(workouts.map((w) => [w.id, w])),
+    programDays,
     allDone: sets.filter((s) => s.done),
     goal: program?.sessionsPerWeekGoal || 3
   };
 }
 
+// Judged days: every active-program day that plans the exercise, plus any
+// still-existing day it was logged on in the last 4 weeks (same for both periods).
+async function loadStates({ exerciseById, sessionById, workoutById, programDays, allDone }) {
+  const dayOrder = new Map(programDays.map((w, i) => [w.id, i]));
+  const pairs = new Map();
+  const addPair = (exerciseId, workoutId) => {
+    if (!exerciseById[exerciseId] || !workoutById[workoutId]) return;
+    pairs.set(`${exerciseId}|${workoutId}`, [exerciseId, workoutId]);
+  };
+  for (const day of programDays) {
+    for (const item of day.exercises) addPair(item.exerciseId, day.id);
+  }
+  const from = periodStart(4);
+  const to = todayString();
+  for (const set of allDone) {
+    const session = sessionById[set.sessionId];
+    if (session && session.date >= from && session.date <= to) addPair(set.exerciseId, session.workoutId);
+  }
+
+  const list = [...pairs.values()];
+  const states = await Promise.all(list.map(([exId, wId]) => getProgressionState(exId, wId)));
+  const byExercise = {};
+  list.forEach(([exId, wId], i) => {
+    (byExercise[exId] ??= []).push({ workoutId: wId, dayName: workoutById[wId].name, state: states[i] });
+  });
+  const orderOf = (wId) => (dayOrder.has(wId) ? dayOrder.get(wId) : programDays.length + (workoutById[wId].order ?? 0));
+  for (const entries of Object.values(byExercise)) entries.sort((a, b) => orderOf(a.workoutId) - orderOf(b.workoutId));
+  return byExercise;
+}
+
 async function render() {
   try {
-    const { sessions, exerciseById, sessionById, allDone, goal } = await loadData();
+    const data = await loadData();
+    const { sessions, exerciseById, sessionById, programDays, allDone, goal } = data;
     if (allDone.length === 0) {
       renderEmpty();
       return;
@@ -52,17 +90,21 @@ async function render() {
     const prs = findPrs(exerciseById, sessions, allDone);
     let prCount = 0;
     let levelUpCount = 0;
+    const prsByExercise = {};
     for (const session of sessions) {
       if (!inPeriod(session)) continue;
       for (const p of prs[session.id] ?? []) {
-        if (p.levelUp) levelUpCount++;
-        else prCount++;
+        const own = (prsByExercise[p.exerciseId] ??= { prs: 0, levelUps: 0 });
+        if (p.levelUp) { levelUpCount++; own.levelUps++; } else { prCount++; own.prs++; }
       }
     }
 
+    if (!cachedStates) cachedStates = await loadStates(data);
+    const groups = groupExercises({ programDays, periodDone, exerciseById, prsByExercise });
+
     const muscleRows = countByMuscle(periodDone, exerciseById);
 
-    renderFigures({ from, days, goalTotal: goal * weeks, setCount: periodDone.length, prCount, levelUpCount, muscleRows });
+    renderFigures({ from, days, goalTotal: goal * weeks, setCount: periodDone.length, prCount, levelUpCount, groups, muscleRows });
   } catch (err) {
     console.error(err);
     section().innerHTML = `
@@ -85,6 +127,89 @@ function renderEmpty() {
 
 function statHtml(num, label) {
   return `<div class="stat"><span class="stat-num">${num}</span><span class="stat-label">${label}</span></div>`;
+}
+
+const STALLED_STATES = ['plateau', 'regression'];
+
+function daysWith(entries, stateName) {
+  return entries.filter((e) => e.state.state === stateName).map((e) => e.dayName).join(', ');
+}
+
+function prText({ prs, levelUps }) {
+  const when = period === 'week' ? 'this week' : 'in the last 4 weeks';
+  if (prs > 0 && levelUps > 0) return `Level-up and PR ${when}`;
+  if (levelUps > 0) return levelUps === 1 ? `Level-up ${when}` : `${plural(levelUps, 'level-up')} ${when}`;
+  return prs === 1 ? `PR ${when}` : `${plural(prs, 'PR')} ${when}`;
+}
+
+function holdingText(entries) {
+  if (entries.length === 0) return 'Not in your current program';
+  let pick = entries[0];
+  for (const e of entries) if ((e.state.cleanStreak ?? 0) > (pick.state.cleanStreak ?? 0)) pick = e;
+  const { state } = pick;
+  return state.level != null && state.needed
+    ? `${state.cleanStreak ?? 0} of ${state.needed} clean sessions · ${pick.dayName}`
+    : `No completed sessions yet · ${pick.dayName}`;
+}
+
+// The owner's rule: Stalled if any judged day is stalled (problems are never
+// hidden), else Progressing if any day is Ready or it hit a PR or level-up in
+// the period, else Holding.
+function groupExercises({ programDays, periodDone, exerciseById, prsByExercise }) {
+  const ids = new Set();
+  for (const day of programDays) for (const item of day.exercises) ids.add(item.exerciseId);
+  for (const set of periodDone) ids.add(set.exerciseId);
+
+  const groups = { progressing: [], stalled: [], holding: [] };
+  for (const id of ids) {
+    const ex = exerciseById[id];
+    if (!ex) continue;
+    const entries = cachedStates[id] ?? [];
+    const pr = prsByExercise[id];
+    let group;
+    let reason;
+    if (entries.some((e) => STALLED_STATES.includes(e.state.state))) {
+      group = 'stalled';
+      const plateau = daysWith(entries, 'plateau');
+      const dipped = daysWith(entries, 'regression');
+      reason = [plateau && `Plateau · ${plateau}`, dipped && `Performance dipped · ${dipped}`].filter(Boolean).join('; ');
+    } else if (entries.some((e) => e.state.state === 'ready') || pr) {
+      group = 'progressing';
+      const ready = daysWith(entries, 'ready');
+      reason = [ready && `Ready to progress · ${ready}`, pr && prText(pr)].filter(Boolean).join(' · ');
+    } else {
+      group = 'holding';
+      reason = holdingText(entries);
+    }
+    groups[group].push({ ex, reason });
+  }
+  for (const list of Object.values(groups)) list.sort((a, b) => a.ex.name.localeCompare(b.ex.name));
+  return groups;
+}
+
+const GROUPS = [
+  { key: 'progressing', label: 'Progressing', empty: 'None right now. An exercise shows here when it\'s ready to move up or hits a PR.' },
+  { key: 'stalled', label: 'Stalled', empty: 'None. Nothing has stalled.' },
+  { key: 'holding', label: 'Holding', empty: 'None right now.' }
+];
+
+function groupsHtml(groups) {
+  return GROUPS.map(({ key, label, empty }) => {
+    const rows = groups[key];
+    const heading = `<div class="section-label">${label} · ${rows.length}</div>`;
+    if (rows.length === 0) return `${heading}<div class="note">${escapeHtml(empty)}</div>`;
+    return `
+      ${heading}
+      <div class="card list-card">
+        ${rows.map(({ ex, reason }) => `
+          <button type="button" class="lrow tap" data-exercise-id="${ex.id}">
+            ${modeIconHtml(ex.mode)}
+            <span class="tt"><span class="a">${escapeHtml(ex.name)}</span><span class="b">${escapeHtml(reason)}</span></span>
+            <span class="more">${icon('chevronRight')}</span>
+          </button>
+        `).join('')}
+      </div>`;
+  }).join('');
 }
 
 function countByMuscle(periodDone, exerciseById) {
@@ -125,7 +250,7 @@ function muscleBarsHtml(rows, setCount) {
   `;
 }
 
-function renderFigures({ from, days, goalTotal, setCount, prCount, levelUpCount, muscleRows }) {
+function renderFigures({ from, days, goalTotal, setCount, prCount, levelUpCount, groups, muscleRows }) {
   const since = period === 'week' ? 'Since Monday' : `Since ${humanDate(from)}`;
   section().innerHTML = `
     <h1 class="h-title">Progress</h1>
@@ -140,10 +265,14 @@ function renderFigures({ from, days, goalTotal, setCount, prCount, levelUpCount,
       ${statHtml(levelUpCount, levelUpCount === 1 ? 'level-up' : 'level-ups')}
     </div>
     <div class="note">Days trained counts each day with a workout of 3 or more logged sets, the same as Today's week strip.</div>
+    ${groupsHtml(groups)}
     ${muscleBarsHtml(muscleRows, setCount)}
   `;
 
   section().querySelectorAll('[data-period]').forEach((chip) => {
     chip.addEventListener('click', () => { period = chip.dataset.period; render(); });
+  });
+  section().querySelectorAll('[data-exercise-id]').forEach((row) => {
+    row.addEventListener('click', () => lastArgs.onOpenExercise?.(row.dataset.exerciseId));
   });
 }
