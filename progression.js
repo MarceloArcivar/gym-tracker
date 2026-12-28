@@ -18,10 +18,19 @@ function sessionPerformance(sets, exercise) {
   return sets.reduce((sum, s) => sum + (s.duration || 0), 0);
 }
 
-function sessionHitsTarget(sets, exercise, targetReps, targetDuration) {
-  if (exercise.mode === MODES.WEIGHTED) return sets.every((s) => (s.reps || 0) >= targetReps);
-  if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) return sets.every((s) => (s.reps || 0) >= targetReps);
-  return sets.every((s) => (s.duration || 0) >= targetDuration);
+// Heavier weight or a harder rung than the level counts as at the level (§1).
+// A rung missing from the ladder can't be ranked, so only an exact match counts.
+function atOrAboveLevel(set, exercise, level) {
+  if (exercise.mode === MODES.WEIGHTED) return (set.weight || 0) >= (level || 0);
+  const levelIdx = rungIndex(exercise, level);
+  if (levelIdx === -1) return set.rung === level;
+  return rungIndex(exercise, set.rung) >= levelIdx;
+}
+
+function sessionHitsTarget(sets, exercise, level, targetReps, targetDuration) {
+  return sets.every((s) => atOrAboveLevel(s, exercise, level) && (exercise.mode === MODES.SKILL_HOLD
+    ? (s.duration || 0) >= targetDuration
+    : (s.reps || 0) >= targetReps));
 }
 
 function levelOf(sets, exercise) {
@@ -104,11 +113,12 @@ export async function getProgressionState(exerciseId, workoutId) {
     ? (exercise.mode === MODES.WEIGHTED ? currentItem.weight : currentItem.targetRung)
     : levelOf(series[0], exercise);
 
-  // The comparison window: the contiguous run of most-recent sessions at
-  // this exact level. Changing weight/rung starts a fresh window.
+  // The comparison window: the contiguous run of most-recent sessions that
+  // reached this level with at least one set. A session entirely below it
+  // belongs to an earlier, lighter level and closes the window.
   const windowSessions = [];
   for (const sets of series) {
-    if (levelOf(sets, exercise) === level) windowSessions.push(sets);
+    if (sets.some((s) => atOrAboveLevel(s, exercise, level))) windowSessions.push(sets);
     else break;
   }
 
@@ -122,7 +132,7 @@ export async function getProgressionState(exerciseId, workoutId) {
     ? currentItem.targetDuration
     : baselineSets.reduce((m, s) => Math.min(m, s.duration || 0), Infinity);
 
-  const hits = windowSessions.map((sets) => sessionHitsTarget(sets, exercise, targetReps, targetDuration));
+  const hits = windowSessions.map((sets) => sessionHitsTarget(sets, exercise, level, targetReps, targetDuration));
   const perf = windowSessions.map((sets) => sessionPerformance(sets, exercise));
 
   let cleanStreak = 0;

@@ -15,7 +15,9 @@
 
 **Rep ranges (decided 2026-12-27):** when a target is a range (e.g. 8–10, stored as `reps`/`targetReps` = 8 and `repsMax` = 10), "target reps" above means the **top** of the range. A session is on target only if every set reaches 10; 3 such sessions → Ready (add weight / next rung). Reps inside the range are honest work but not "on target". The same meaning is used by the session screen's "sets at target" count and summary.
 
-**"Current level"** = the current `weight` (weighted) or `rung` (laddered) the exercise is being worked at. The engine only compares sessions *at the same level*. Changing weight/rung starts a fresh comparison window at the new level.
+**Heavier or harder counts (decided 2026-12-28):** "at or above" is checked on **every** set. A set done heavier than planned, or at a harder rung, counts as at the level. One set below the level (lighter weight, easier rung) means the session missed target. A rung that isn't on the exercise's ladder can't be ranked, so only an exact match counts.
+
+**"Current level"** = the planned `weight` (weighted) or `targetRung` (laddered) for this exercise on this day. When the exercise isn't planned on the day (swapped in), it's the first set's weight or rung from its most recent session there. The engine only compares sessions **that reached the current level**: the comparison window is the run of most-recent sessions in which at least one set was at or above it. The first older session done **entirely below** the level (from before a level-up) closes the window, so raising the weight or rung starts a fresh window.
 
 ---
 
@@ -102,5 +104,9 @@ Build data that reproduces each, then confirm the state:
 9. **Re-fire guard:** after a level-up, the celebration does not fire again until 3 fresh clean sessions at the new level.
 10. **Edit re-feeds:** edit a past set so a session flips from miss→hit; the state recomputes (e.g. Holding → Ready) on next view.
 11. **Beating target isn't a dip:** sessions 9,8,8 then 8,8,8 then 8,8,8 reps (target 8) → **Ready**, not Regression.
-12. **Rep range:** target 3 × 8–10 @ 20 kg; sessions 10,10,10 ×3 → **Ready**. Sessions 10,9,10 → not on target (holding).
+12. **Rep range:** target 3 × 8–10 @ 20 kg; sessions 10,10,10 ×3 → **Ready**. A 10,9,10 session is not on target. Straight after a 10,10,10 session it is **Regression** (less total work *and* missed target, §2 rule 1). As the first session at the level, it is Holding.
 13. **Twice in a day:** Planche lean 1 × 10s then 2 × 20s on one day; 3 sessions with both 20s holds done → **Ready**, whatever the check set did.
+14. **Heavier counts:** target 3 × 8 @ 60 kg; sessions at 60, then 62.5, then 60 kg, all sets 8 reps → **Ready** (the 62.5 kg session counts).
+15. **One lighter set misses:** after two clean 60 kg sessions, a session of 60, 60, 50 kg × 8 → not on target (here **Regression**: less total work and missed).
+16. **Harder rung counts:** hold target 2 × 20s @ Straddle; sessions Straddle, Full, Straddle, all ≥ 20s → **Ready**. One Tuck hold in a session → not on target.
+17. **Old level closes the window:** two clean sessions at 57.5 kg, then the plan goes to 60 kg and two clean 60 kg sessions → **Holding, 2 of 3** (the 57.5 kg sessions don't count).
