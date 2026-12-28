@@ -262,10 +262,6 @@ export async function clearSet(id) {
   });
 }
 
-export async function deleteSet(id) {
-  await db.sets.delete(id);
-}
-
 // ---------- Body metrics ----------
 
 export async function getBodyMetrics() {
