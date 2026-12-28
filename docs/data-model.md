@@ -41,7 +41,7 @@ rungs         string[]           // ordered easiest→hardest, e.g. ['Tuck','Adv
 ```
 Indexed on `id, name, mode`.
 - `MUSCLES` (in `util.js`): Chest, Back, Shoulders, Arms, Legs, Core, Full body. The exercise form saves the picked muscle, or keeps `[]` when left on "Pick muscle". An exercise is untagged when `isUntagged()` in `util.js` is true (empty, missing, or not one of `MUSCLES`). Only the first entry is ever read.
-- **Muscle suggestion:** Import from text suggests a muscle from the name (`suggestMuscle` in `plan-import.js`) for **new** exercises only; library matches keep theirs and are never re-tagged by import. Tagging later (Today card, Library check, Edit exercise) writes only the exercise's `muscles` (and its `modifiedAt`); no session or set is touched.
+- **Muscle suggestion:** Import from text suggests a muscle from the name (`suggestMuscle` in `plan-import.js`) for **new** exercises only; library matches keep theirs and are never re-tagged by import. Tagging later from the quick tagging sheet (Today card, Library check) writes only the exercise's `muscles` (and its `modifiedAt`), while Edit exercise saves the exercise form as before; either way only the exercise is written, never a session or set.
 - **Deletion guard:** deleting is blocked if the exercise is used in any Workout or has any Sets (`getExerciseUsage`).
 - **Mode lock:** the form won't change `mode` once the exercise has any Sets.
 - **Leftover fields:** an exercise converted by Settings → Check my library (weighted → ladder) keeps its old `increment`. Fields of the "other" mode can exist on a record; code must read by `mode`, not by which fields are present.
