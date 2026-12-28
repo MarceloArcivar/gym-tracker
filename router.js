@@ -1,7 +1,7 @@
 // Shows/hides <section class="screen"> elements based on the active tab,
 // and calls each screen module's render function. No history/back-stack —
 // this is a single-level tab app. Also owns the full-screen moments that
-// cross screens (live session, quick timer, settings), since screens never
+// cross screens (live session, quick timer, settings, past workouts), since screens never
 // import each other for navigation.
 import { db } from './db.js';
 import { renderTodayScreen } from './home.js';

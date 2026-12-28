@@ -21,16 +21,13 @@ None open right now.
 
 ## Bugs
 
-### Editing an old set can reopen an abandoned workout
-- **Where:** Exercise History → tap a set → **Save changes** or **Mark skipped** (`exercise-history.js`, via `updateSet` in `db.js`).
-- **What goes wrong:** `updateSet` always sets `modifiedAt` to now. A workout counts as open when it still has an unlogged, unskipped set **and** its latest set change is under 12 h old. So editing a set in an old workout that was never closed with "Finish workout" makes Today offer to **Resume** it for 12 hours.
-- **Known so far:** found while planning Clear set (2026-12-28), which avoids it by not bumping `modifiedAt`. The same approach would likely fit here, but it needs its own plan and the owner's yes.
+None open right now.
 
 ---
 
 ## Owner stories (added 2026-12-28)
 
-Written by the owner. The acceptance criteria are the owner's; the **Notes from the code** and the **Decisions** were added after checking the code; every decision was proposed as a recommendation and accepted by the owner on 2026-12-28. Story 4 (muscle groups for imported exercises) and Story 2 (calisthenics counts as progress) are built (2026-12-28). Build the rest in this order: **3 → 1**. Story 1 links to the history list (3); it can reuse the per-mode helpers from Story 2 in `util.js` (`compareSessions`, `isLevelUp`, `isAddedLoad`) and read muscle tags with `isUntagged`.
+Written by the owner. The acceptance criteria are the owner's; the **Notes from the code** and the **Decisions** were added after checking the code; every decision was proposed as a recommendation and accepted by the owner on 2026-12-28. Story 4 (muscle groups for imported exercises), Story 2 (calisthenics counts as progress) and Story 3 (workout history, the Past workouts list) are built (2026-12-28). Only **Story 1** is left. It can reuse the per-mode helpers from Story 2 in `util.js` (`compareSessions`, `isLevelUp`, `isAddedLoad`), read muscle tags with `isUntagged`, count workouts with `countsAsWorkout` (`progress.js`), find PRs at the time with `findPrs` (`util.js`), and open the Past workouts list with the router's `openPastWorkouts('progress')` (its back button reads "Today" today; Story 1 adds a back label so it reads "Progress").
 
 ### Story 1 — Progress dashboard
 *As a lifter, I want a progress screen that sums up my training at a glance after a workout, so that I know in 10 seconds whether I'm getting stronger and what to focus on next.*
@@ -41,6 +38,7 @@ Acceptance criteria
 - It lists my exercises in three groups: **Progressing**, **Holding** and **Stalled**. Stalled means the engine's plateau or regression state. Tapping one opens its history.
 - It shows sets per muscle group for the period as a simple bar list. Exercises without a muscle group appear as "Untagged," so the numbers never quietly hide work.
 - With no sessions yet, it says what will appear after the first workout, never a blank or broken chart.
+- Progress links to the **Past workouts** list (moved here from Story 3, which built the list and its entry from Today; owner confirmed 2026-12-28).
 
 Notes from the code
 - **Today screen counting:** `progress.js` already counts sessions against the weekly goal (weeks run Monday → Sunday; a session counts with ≥ 3 logged sets). Reuse it so Today and Progress never disagree.
@@ -52,25 +50,6 @@ Decisions (owner, 2026-12-28)
 - **A fifth tab?** The 2026-12-21 decision ("no 5th tab") was about where Settings goes, not a ban. **Decided:** add Progress as the fifth tab, as written. Five tabs still fit a phone screen, and progress deserves one-tap access.
 - **Exercise with different states on different days.** **Decided:** show it once. It goes in **Stalled** if any day is stalled, so problems are never hidden. Otherwise it goes in **Progressing** if any day is Ready, or it hit a PR or level-up in the period. Otherwise it goes in **Holding**. Its history already shows each day separately.
 - **What "Progressing" means.** **Decided:** Ready on any day, **or** a PR / level-up in the selected period. Ready alone would leave the group nearly empty right after you level up.
-
-### Story 3 — Workout history
-*As a lifter, I want a list of all my past workouts, so that I can see what I did on any day and fix mistakes afterwards.*
-
-Acceptance criteria
-- A "Past workouts" list (reachable from Today and from Progress) shows one row per session, newest first. Each row has the date, day name, sets logged and a highlight such as "2 PRs."
-- Tapping a row opens that session: every exercise with its sets, including skipped and unfinished ones.
-- I can edit or delete a set from there, and progression recalculates the same way it does when editing from an exercise's history.
-- Sessions that closed automatically or have under 3 logged sets are visibly marked, so I understand why they don't count toward my week.
-
-Notes from the code
-- **Editing a set exists:** in Exercise History, reuse that sheet.
-- **"Closed automatically" isn't stored:** it's worked out on reading. A session is auto-closed when it still has unlogged sets **and** 12 h have passed since its last write (`isSessionOpen` in `db.js`). The list can label it without writing anything.
-- **Clearing a set exists:** Exercise History's **Clear set** keeps the row (values blanked, marked skipped), so the rest of the session never shifts. Reuse it.
-- **Sessions with nothing logged:** a session can exist with zero logged sets (started, then left).
-
-Decisions (owner, 2026-12-28)
-- **Show sessions with zero logged sets?** **Decided:** yes, but marked "Nothing logged", with a way to delete the whole session (with confirmation). Hiding them would make the list disagree with the database. Deleting an empty session loses nothing.
-- **"Delete a set" in this screen.** **Decided:** use the same **Clear set** behaviour as Exercise History, so the rest of the session never shifts.
 
 ---
 

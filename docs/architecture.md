@@ -9,7 +9,7 @@ Plain static site, **no build step**. `index.html` is a single shell holding eve
 ### File layout
 
 ```
-index.html              shell: 7 hidden <section>s + tab bar; loads router.js and sw-register.js; sets the CSP
+index.html              shell: 8 hidden <section>s + tab bar; loads router.js and sw-register.js; sets the CSP
 style.css               all styling (tokens, components, motion) — see design-spec.md
 manifest.json           bookmark metadata (installing is not a goal)
 sw.js                   service worker: caches the app shell for cold offline loads
@@ -22,15 +22,17 @@ db.js                   the Dexie `db`, the schema, and all shared read/write he
 util.js                 constants (MUSCLES, MODES, WEIGHT_INCREMENTS) + isUntagged + pure helpers: ids/dates
                         (newId, now, todayString, humanDate…), target/set text (targetText, restText,
                         formatSet, formatSetsSummary, isAddedLoad), set ranking (compareSets, bestSet,
-                        setScore, isLevelUp), session comparison (compareSessions: mirrors the engine's
+                        setScore, isLevelUp, findPrs: PRs at the time per session, mirrors Exercise
+                        History's PR tag, keep the two in step), session comparison (compareSessions: mirrors the engine's
                         sessionPerformance in progression.js, keep the two in step),
                         session blocks (buildChunks, mainItemIndex, targetRepsFor), escapeHtml
 ui.js                   shared UI: line icons, bottom sheet (openSheet), confirmSheet, noticeSheet,
                         mode icons, motion helpers (replayAnimation, countUp, prefersReducedMotion)
 router.js               entry point: opens the DB, shows onboarding or Today, switches tabs, opens
-                        full-screen views (session, quick timer, settings)
+                        full-screen views (session, quick timer, settings, past workouts)
 progression.js          the progression engine (pure reads of the sets log) + applyProgression()
-progress.js             weekly consistency + "last workout" figures for Today
+progress.js             weekly consistency + "last workout" figures for Today; exports countsAsWorkout
+                        (the ≥ 3 logged sets rule, also used by Past workouts)
 sound.js                Web Audio countdown ticks + level-up chime; on/off toggle (not saved)
 
 — screens (one render<Screen>Screen() each) —
@@ -38,11 +40,13 @@ home.js                 Today tab
 programs.js             Program tab (overview, create-program form; hosts import + day editor)
 workouts.js             day editor — sub-view of Program
 exercises.js            Exercises tab (library list, add/edit form; hosts history)
-exercise-history.js     exercise detail + history + edit past sets — sub-view of Exercises
+exercise-history.js     exercise detail + history — sub-view of Exercises; edits sets via set-editor.js
 body.js                 Body tab (measurements)
 session.js              live logging session, skill-hold auto-cycle, rest bar, level-up, summary
 quick-timer.js          standalone interval timer (writes nothing)
 settings.js             Settings (CSV export, library check, erase all)
+past-workouts.js        Past workouts list + workout detail (markers, PR pills, delete an empty
+                        workout); full-screen view opened by router.js; edits sets via set-editor.js
 onboarding.js           first-run welcome, sample picker, review
 plan-import-screen.js   import-from-text paste + review screens (Program tab and onboarding)
 
@@ -54,6 +58,9 @@ library-check.js        Settings → Check my library: preview, JSON backup, cal
 plan-import.js          pure text → plan parser + suggestMuscle word list (no DB, no DOM)
 muscle-tagging.js       shared Tag muscle groups sheet: untagged list + quick tagging (used by Today
                         and Settings → Check my library; writes only an exercise's muscles)
+set-editor.js           shared Edit set page (renderSetEditor): edit, mark skipped / not skipped, Clear
+                        set; renders into the caller's section (Exercise History, Past workouts); its
+                        writes don't bump modifiedAt
 
 — dev / reference (not loaded by the app) —
 plan-import-test.html   dev check page: runs plan-import.js against sample text
@@ -63,10 +70,12 @@ docs/                   these documents (architecture-explainer.html = plain-lan
 
 ### Screens and navigation
 
-`index.html` has seven sections: four tabs (`today`, `program`, `exercises`, `body`) and three full-screen views (`onboarding`, `session`, `settings`). The **quick timer reuses the `session` section** (it is never open at the same time as a workout). The tab bar is hidden during onboarding, the session and the quick timer.
+`index.html` has eight sections: four tabs (`today`, `program`, `exercises`, `body`) and four full-screen views (`onboarding`, `session`, `settings`, `past-workouts`). The **quick timer reuses the `session` section** (it is never open at the same time as a workout). The tab bar is hidden during onboarding, the session and the quick timer; it stays visible on Settings and Past workouts, and tapping a tab leaves them.
 
-- `router.js` is the only module that moves between tabs and full-screen views. It passes callbacks (e.g. `onStartWorkout`, `onSettings`) into the screens. **Main tab modules never import each other.**
+- `router.js` is the only module that moves between tabs and full-screen views. It passes callbacks (e.g. `onStartWorkout`, `onSettings`, `onPastWorkouts`) into the screens. **Main tab modules never import each other.**
+- **Past workouts** is opened from Today with `openPastWorkouts(backTo)` in `router.js`; its back button returns to the screen that opened it (`showScreen(backTo)`, today `'today'`). Story 1's Progress tab is meant to open it the same way.
 - **Sub-views are nested** inside their parent tab: `programs.js` renders `workouts.js` (day editor) and `plan-import-screen.js`. `exercises.js` renders `exercise-history.js`. Onboarding also renders `plan-import-screen.js` into its own section.
+- **Shared page:** `set-editor.js` (`renderSetEditor({ section, setId, backLabel, onDone })`) is the Edit set page. Exercise History and Past workouts both render it into their own section; `onDone` returns to the caller's view.
 - There is no history/back-stack. Back buttons are plain buttons that re-render the parent view.
 
 **Pattern per screen module:** it exports one `render<Screen>Screen()` that owns its `<section>`, does its own Dexie reads/writes through `db.js` helpers, builds its DOM from template strings, and re-attaches its listeners.
@@ -100,12 +109,12 @@ Files leave the device only when the owner taps a download: CSV export (two `.cs
 
 - **Explicit imports only.** No globals, no `typeof fn === 'function'` guards.
 - **Write straight to Dexie, then re-read** (exception above).
-- **Never delete a Set row from a session.** `buildChunks()` matches a session's sets to its `targetsSnapshot` by **counting** them in `order`. A missing row shifts every later set into the wrong exercise. To remove a set's content, blank it and mark it skipped. Exercise History's Clear set does exactly this.
+- **Never delete a Set row from a session.** `buildChunks()` matches a session's sets to its `targetsSnapshot` by **counting** them in `order`. A missing row shifts every later set into the wrong exercise. To remove a set's content, blank it and mark it skipped. Clear set on the shared edit page does exactly this. **One exception:** `deleteEmptySession` in `db.js` removes a whole session with all its set rows, and only when none of its sets is logged (it checks this itself, in one transaction); nothing can shift because the whole session goes. Apart from it, only "Erase all my data" removes set rows.
 - **No `alert()` / `confirm()`.** Use `noticeSheet` for errors (technical detail to `console.error` only) and `confirmSheet` for confirmations. Destructive confirms say what will be lost; erase-all also requires typing ERASE.
 - **Wrap writes the user triggers** in try/catch and show a `noticeSheet` that says what did or didn't change.
 - **Reuse `util.js` and `ui.js`** rather than writing parallel helpers.
 - **Security rule (Content-Security-Policy, in `index.html`):** `default-src 'self'`; scripts from this site only and never inline (no `<script>` blocks, no `on…=""` attributes); styles may be inline; images from self or `data:`; no outside connections. So: no CDNs, no external fonts or APIs. New scripts get their own `.js` file.
-- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v5`) whenever that list changes. A missing file breaks the app offline.
+- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v7`) whenever that list changes. A missing file breaks the app offline.
 
 ## Offline
 
