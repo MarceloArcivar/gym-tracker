@@ -31,6 +31,10 @@ function resetState() {
   openSessionId = null;
 }
 
+function isClearedSet(set) {
+  return set.skipped && set.weight == null && set.reps == null && set.rung == null && set.duration == null;
+}
+
 function sparklineSvg(values) {
   if (values.length < 2) return '';
   const w = 300, h = 48, pad = 5;
@@ -215,6 +219,7 @@ async function renderEditSet(exerciseId, onBack, onEdit) {
   const rerender = () => renderExerciseHistoryScreen(exerciseId, onBack, onEdit);
 
   if (!set) { view = 'list'; editingSetId = null; await renderList(exerciseId, onBack, onEdit); return; }
+  const cleared = isClearedSet(set);
 
   const rungSelect = () => `
     <div class="field">
@@ -243,21 +248,24 @@ async function renderEditSet(exerciseId, onBack, onEdit) {
       </div>
     `}
     <div class="field"><label class="fl" for="es-note">Note</label><input type="text" id="es-note" value="${escapeHtml(set.comment || '')}"></div>
+    ${cleared ? '' : `
     <div class="card-actions">
       <button type="button" class="pill pill-line pill-btn" id="es-toggle-skip">${set.skipped ? 'Mark not skipped' : 'Mark skipped'}</button>
       <button type="button" class="pill pill-line pill-btn danger" id="es-clear">Clear set</button>
-    </div>
-    <div class="warn-note">Editing this may change the progression note for this exercise.</div>
+    </div>`}
+    <div class="warn-note">${cleared
+      ? 'This set was cleared. To log it again, type what you did and tap Save changes.'
+      : 'Editing this may change the progression note for this exercise.'}</div>
     <button type="button" class="btn" id="es-save">Save changes</button>
   `;
 
   document.getElementById('es-back').addEventListener('click', () => { view = 'list'; editingSetId = null; rerender(); });
-  document.getElementById('es-toggle-skip').addEventListener('click', async () => {
+  document.getElementById('es-toggle-skip')?.addEventListener('click', async () => {
     await updateSet(set.id, { skipped: !set.skipped });
     view = 'list';
     rerender();
   });
-  document.getElementById('es-clear').addEventListener('click', async () => {
+  document.getElementById('es-clear')?.addEventListener('click', async () => {
     const when = humanDate(session?.date);
     const ok = await confirmSheet({
       title: 'Clear this set?',
