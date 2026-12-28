@@ -3,7 +3,7 @@
 import { db, createExercise, updateExercise, deleteExercise, getExerciseUsage } from './db.js';
 import { listLadderPresets, saveLadderPreset } from './presets.js';
 import { renderExerciseHistoryScreen } from './exercise-history.js';
-import { MUSCLES, MODES, WEIGHT_INCREMENTS, escapeHtml, modeLabel, plural } from './util.js';
+import { MUSCLES, MODES, WEIGHT_INCREMENTS, escapeHtml, modeLabel, plural, isUntagged } from './util.js';
 import { icon, modeIconHtml, confirmSheet } from './ui.js';
 
 const section = () => document.getElementById('screen-exercises');
@@ -93,7 +93,7 @@ async function renderList() {
 
 function exerciseRowHtml(ex) {
   const sub = ex.mode === MODES.WEIGHTED
-    ? `Weighted · ${escapeHtml(ex.muscles?.[0] ?? '')}`
+    ? (isUntagged(ex) ? 'Weighted' : `Weighted · ${escapeHtml(ex.muscles[0])}`)
     : `${modeLabel(ex.mode)} · ${escapeHtml((ex.rungs || []).join(' → '))}`;
   return `
     <button type="button" class="lrow tap" data-history-id="${ex.id}">
@@ -168,6 +168,7 @@ async function renderForm() {
   // Changing mode would leave past sets unreadable (a weighted set has no rung), so lock it once logged.
   const setCount = existing ? (await getExerciseUsage(existing.id)).setCount : 0;
   const modeLocked = setCount > 0;
+  const pickMuscle = !existing || isUntagged(existing);
   const modeChip = (mode, label) => `<button type="button" class="chip ${formMode === mode ? 'on' : ''}" data-mode="${mode}" ${modeLocked && formMode !== mode ? 'disabled' : ''}>${label}</button>`;
 
   section().innerHTML = `
@@ -187,6 +188,7 @@ async function renderForm() {
     <div class="field">
       <label class="fl" for="f-muscle">Primary muscle</label>
       <select id="f-muscle">
+        ${pickMuscle ? '<option value="" selected>Pick muscle</option>' : ''}
         ${MUSCLES.map((m) => `<option value="${m}" ${existing?.muscles?.[0] === m ? 'selected' : ''}>${m}</option>`).join('')}
       </select>
     </div>
@@ -313,7 +315,7 @@ async function handleSave(existing) {
   if (!name) return;
   const muscle = document.getElementById('f-muscle').value;
 
-  const data = { name, mode: formMode, muscles: [muscle] };
+  const data = { name, mode: formMode, muscles: muscle ? [muscle] : [] };
   if (formMode === MODES.WEIGHTED) {
     data.increment = Number(document.getElementById('f-increment').value);
   } else {

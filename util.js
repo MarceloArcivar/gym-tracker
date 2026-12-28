@@ -4,6 +4,10 @@ export const MUSCLES = [
   'Chest', 'Back', 'Shoulders', 'Arms', 'Legs', 'Core', 'Full body'
 ];
 
+export function isUntagged(ex) {
+  return !MUSCLES.includes(ex?.muscles?.[0]);
+}
+
 export const MODES = {
   WEIGHTED: 'weighted',
   BODYWEIGHT_PROGRESSION: 'bodyweight-progression',
