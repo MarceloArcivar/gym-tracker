@@ -42,6 +42,19 @@ Read in this order:
 - Small confirmed steps over big leaps. Simplest thing that works — this is a personal app, not enterprise software.
 - If a change affects the data model or requirements, say so out loud first.
 
+## AI team workflow
+
+Features and bug fixes can be built with **`/build-feature <name>`** (script: `.claude/commands/build-feature.md`). The main session is the **lead**: it is the only one that talks to me, runs the agents, and commits (only after my yes; it never pushes). Agents in `.claude/agents/` start with no memory and hand work over through files in `features/<feature-name>/`:
+
+| Agent | Writes | Can't |
+|---|---|---|
+| `architect` | `plan.md` (data-model line, app-file count, numbered steps, each with a test) | edit any other file |
+| `ux-designer` | `ux-review.md` (required vs optional changes) | edit any other file |
+| `builder` | app code + docs, **one plan step per run**, only files the plan lists | change the plan, use the terminal, commit or push |
+| `qa` | `qa-report-round<n>.md`, one per round, never overwritten (the record for retros) | edit any other file |
+
+Every agent ends with **Questions / blockers**. The lead stops and asks me when that isn't empty, when the plan changes the data model, when more than 3 app code files are touched (docs, backlog, `features/` and the `sw.js` cache bump don't count), when an agent touches a file it shouldn't, when the same criterion fails twice, or when QA still fails after 2 fix rounds. QA reads code only; a feature is done when **I** have tested it on my phone.
+
 ## Hard rules (do not break)
 
 - **NEVER** read aloud, print, or commit `.env` or any secret. If code needs a secret, tell me to add it myself.
@@ -109,3 +122,4 @@ All build phases (0–5) and the improvement round (A–H) are **done**. Plan im
 - 2026-12-28 — **Exercise merge** = joining duplicate library exercises (not supersets). Kept as low priority; blocked when the two modes differ. **Supersets** are a separate backlog idea.
 - 2026-12-28 — **Samples vs. import matching stays as is:** samples reuse a library exercise only on name **and** mode; import matches on name only. Samples can only load from the welcome screen (zero programs), so duplicates can't happen in practice — don't "fix" it.
 - 2026-12-28 — **Owner stories 1–4 added** (Progress dashboard, Calisthenics counts as progress, Workout history, Muscle groups for imports). Their eight decisions are recorded in `docs/backlog.md`. Highlights: Progress becomes a **fifth tab**; an exercise shows as Stalled if any day is stalled; "Delete set" becomes **"Clear set"** (blank + skipped, the row stays).
+- 2026-12-28 — **AI dev team set up:** four subagents (architect, ux-designer, builder, qa) and the `/build-feature` lead command; see *AI team workflow* above. Eleven safeguards accepted: Write-only (no Edit) for the non-builder agents plus a lead file check after every run; Questions / blockers in every report; builder does one step per run with my test and a commit in between; QA is a code read plus manual steps for me; builder owns docs + backlog; the 3-file count is app code only; a required data-model line in every plan; builder has no terminal; ux-designer reads design-spec + mockups; agents read only the docs the plan lists; story.md copies the backlog. QA keeps one report per round (`qa-report-round<n>.md`) so the first failures survive for retros.

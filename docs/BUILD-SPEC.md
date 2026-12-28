@@ -74,6 +74,8 @@ The full decision log is in `CLAUDE.md` → *Decisions made*.
 | files, modules, imports, offline cache | `architecture.md`, `sw.js` `SHELL_FILES` + `CACHE_NAME` |
 | a new question or decision | `open-questions.md` / `CLAUDE.md` decision log |
 
+**With the AI team:** `/build-feature <name>` runs these same five rules through four agents (architect → ux-designer → builder → qa), with hand-off files in `features/<feature-name>/`. How it works and when it stops for the owner: `CLAUDE.md` → *AI team workflow*.
+
 ---
 
 ## 5. How to verify a change

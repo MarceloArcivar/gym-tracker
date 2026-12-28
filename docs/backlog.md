@@ -26,6 +26,11 @@ None open right now.
 - **What goes wrong:** a session's sets are grouped into exercises by **counting** them in order against the session's plan (`buildChunks` in `util.js`). Deleting a set removes a row, so every later set in that session slides into the wrong exercise. The session then drops out of progression for that exercise **and every exercise after it**, and any screen that shows the whole session groups its sets wrongly.
 - **Decided:** never remove the row. Turn **Delete set** into **Clear set**: the row stays, its values are blanked, and it's marked skipped. Only that one exercise is affected, exactly as with any skipped set (`progression-engine.md` §4). Fix this **before** Story 3 (Workout history), which adds more ways to delete a set.
 
+### Editing an old set can reopen an abandoned workout
+- **Where:** Exercise History → tap a set → **Save changes** or **Mark skipped** (`exercise-history.js`, via `updateSet` in `db.js`).
+- **What goes wrong:** `updateSet` always sets `modifiedAt` to now. A workout counts as open when it still has an unlogged, unskipped set **and** its latest set change is under 12 h old. So editing a set in an old workout that was never closed with "Finish workout" makes Today offer to **Resume** it for 12 hours.
+- **Known so far:** found while planning Clear set (2026-12-28), which avoids it by not bumping `modifiedAt`. The same approach would likely fit here, but it needs its own plan and the owner's yes.
+
 ---
 
 ## Owner stories (added 2026-12-28)
@@ -167,3 +172,6 @@ Left out when import was built (2026-12-27):
 
 ### Finish moving inline styles to `style.css`
 - Two `style="…"` attributes remain in `session.js` (the gradual migration agreed on 2026-12-21).
+
+### Fix a wrong code comment in `db.js`
+- The comment above `eraseAllData()` says the erase button is in `body.js`; it is in `settings.js`. One-line fix.
