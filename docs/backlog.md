@@ -15,21 +15,101 @@ Status tags: **⚠ Needs a decision** (owner must choose first) · **Ready** (ag
 
 ## ⚠ Needs a decision
 
-### Exercise merge — still wanted?
-- **What it is:** cleaning up **duplicates** in the library. Two entries for the same movement (e.g. "Body row" and "Bodyweight row") get joined into one, with all the history; the spare is removed. It was accepted scope (decisions log 2026-07-08) but **never built**. It is **not** a superset (see *Supersets* below).
-- **Known requirements if built:** move every Set and every WorkoutItem reference from the source to the target, then delete the source. Show what will move and get confirmation first (hard rule: warn before deleting data). **Block** the merge when the two exercises have different modes (decided 2026-12-28), because past sets would be unreadable. This is the same reason the mode is locked once sets are logged.
-- **Decide:** keep it in the backlog, or drop it.
-- **Recommendation:** keep it, but at low priority. Duplicates are rare now (import matches names regardless of capitals and punctuation), so it can wait behind supersets and program switching.
+None open right now.
+
+---
+
+## Bugs
+
+### Deleting a past set scrambles that workout
+- **Where:** Exercise History → tap a set → **Delete set** (`exercise-history.js`).
+- **What goes wrong:** a session's sets are grouped into exercises by **counting** them in order against the session's plan (`buildChunks` in `util.js`). Deleting a set removes a row, so every later set in that session slides into the wrong exercise. The session then drops out of progression for that exercise **and every exercise after it**, and any screen that shows the whole session groups its sets wrongly.
+- **Recommendation:** never remove the row. Turn **Delete set** into **Clear set**: the row stays, its values are blanked, and it's marked skipped. Only that one exercise is affected, exactly as with any skipped set (`progression-engine.md` §4). Fix this **before** Story 3 (Workout history), which adds more ways to delete a set.
+
+---
+
+## Owner stories (added 2026-12-28)
+
+Written by the owner. The acceptance criteria are the owner's; the **Notes from the code** and the **Open questions** were added after checking the code. Each open question has a recommendation. Build in this order: **4 → 2 → 3 → 1**. Story 1 needs muscle tags (4) and the per-mode measures (2), and links to the history list (3).
+
+### Story 1 — Progress dashboard
+*As a lifter, I want a progress screen that sums up my training at a glance after a workout, so that I know in 10 seconds whether I'm getting stronger and what to focus on next.*
+
+Acceptance criteria
+- A new **Progress** tab opens to "This week" by default, and I can switch to "Last 4 weeks."
+- It shows sessions done against my weekly goal, total sets, and PRs hit in the selected period.
+- It lists my exercises in three groups: **Progressing**, **Holding** and **Stalled**. Stalled means the engine's plateau or regression state. Tapping one opens its history.
+- It shows sets per muscle group for the period as a simple bar list. Exercises without a muscle group appear as "Untagged," so the numbers never quietly hide work.
+- With no sessions yet, it says what will appear after the first workout, never a blank or broken chart.
+
+Notes from the code
+- **Today screen counting:** `progress.js` already counts sessions against the weekly goal (weeks run Monday → Sunday; a session counts with ≥ 3 logged sets). Reuse it so Today and Progress never disagree.
+- **Engine works per day:** the engine gives a state **per exercise per workout day**, so one exercise can be Ready on Pull A and Plateau on Pull B.
+- **PR logic exists:** `compareSets` / `bestSet` in `util.js`, also used by the session summary.
+- **Muscle list:** Chest, Back, Shoulders, Arms, Legs, Core, Full body (`MUSCLES` in `util.js`).
+
+Open questions
+- **A fifth tab?** The 2026-12-21 decision ("no 5th tab") was about where Settings goes, not a ban. **Recommendation:** add Progress as the fifth tab, as written. Five tabs still fit a phone screen, and progress deserves one-tap access.
+- **Exercise with different states on different days.** **Recommendation:** show it once. It goes in **Stalled** if any day is stalled, so problems are never hidden. Otherwise it goes in **Progressing** if any day is Ready, or it hit a PR or level-up in the period. Otherwise it goes in **Holding**. Its history already shows each day separately.
+- **What "Progressing" means.** **Recommendation:** Ready on any day, **or** a PR / level-up in the selected period. Ready alone would leave the group nearly empty right after you level up.
+
+### Story 2 — Calisthenics counts as progress
+*As a calisthenics lifter, I want my summary and progress to measure reps, hold time and level-ups, not just kilos, so that a hard skill day doesn't look like nothing happened.*
+
+Acceptance criteria
+- The workout summary shows weighted volume (kg), bodyweight reps and total hold time as separate figures. Each appears only if that workout had any.
+- Moving up a ladder level (e.g. Medium band → Light band) counts as a PR and is labelled as a level-up.
+- Added weight ("+10 kg") is shown as "+10 kg" in history and the summary, and is never mixed up with a full barbell weight.
+- "Better than last time" uses the right measure for each mode: kg × reps, reps at the same level, or seconds at the same level.
+
+Notes from the code
+- **Summary today:** the summary (`session.js`) shows sets, sets on target, **kg volume only** (with "vs last time"), PRs, and exercises that improved. No reps or hold-time totals.
+- **Level-ups already rank as PRs:** `compareSets` ranks a harder rung above any reps or seconds, so a higher rung already counts as a PR. Only the "level-up" label is missing.
+- **"+10 kg" is only partly done:** program targets and the session show it (`targetText` in `util.js`), but Exercise History and the summary show plain "10 kg". The "added" flag lives on the **plan entry** (`loadNote`), not on the set, so history has to read it from the session's `targetsSnapshot`.
+
+Open questions
+- **"Same level" when you changed level mid-workout.** **Recommendation:** compare like the engine does. A session counts as better if it reached a higher level, or the same level with more reps or seconds. That way the summary and the nudges never disagree.
+
+### Story 3 — Workout history
+*As a lifter, I want a list of all my past workouts, so that I can see what I did on any day and fix mistakes afterwards.*
+
+Acceptance criteria
+- A "Past workouts" list (reachable from Today and from Progress) shows one row per session, newest first. Each row has the date, day name, sets logged and a highlight such as "2 PRs."
+- Tapping a row opens that session: every exercise with its sets, including skipped and unfinished ones.
+- I can edit or delete a set from there, and progression recalculates the same way it does when editing from an exercise's history.
+- Sessions that closed automatically or have under 3 logged sets are visibly marked, so I understand why they don't count toward my week.
+
+Notes from the code
+- **Editing a set exists:** in Exercise History, reuse that sheet.
+- **"Closed automatically" isn't stored:** it's worked out on reading. A session is auto-closed when it still has unlogged sets **and** 12 h have passed since its last write (`isSessionOpen` in `db.js`). The list can label it without writing anything.
+- **Deleting a set is broken today:** see *Bugs* above. Fix that first.
+- **Sessions with nothing logged:** a session can exist with zero logged sets (started, then left).
+
+Open questions
+- **Show sessions with zero logged sets?** **Recommendation:** yes, but marked "Nothing logged", with a way to delete the whole session (with confirmation). Hiding them would make the list disagree with the database. Deleting an empty session loses nothing.
+- **"Delete a set" in this screen.** **Recommendation:** use the same **Clear set** behaviour as the bug fix above, so the rest of the session never shifts.
+
+### Story 4 — Muscle groups for imported exercises
+*As a lifter importing my plan, I want each exercise tagged with its muscle group automatically, with a chance to correct it, so that my progress screen can show where my training volume goes.*
+
+Acceptance criteria
+- On the import review screen, each new exercise shows a suggested muscle group based on its name (e.g. "Weighted pull-up" → Back, "Back squat" → Legs). Exercises it can't place show "Pick muscle."
+- I can change the suggestion in one tap, choosing from the app's existing muscle list.
+- Exercises already imported without a muscle group get a one-time prompt to tag them. Their logged history is untouched.
+- Untagged exercises still save; they just show as "Untagged" in Story 1.
+
+Notes from the code
+- **Imports have no muscle today:** `createProgramFromPlan` in `db.js` saves new exercises with `muscles: []`. Exercises made by hand or from samples have one.
+- **Rule-based suggestion:** it can be a word list in `plan-import.js` (pull/row → Back, squat/lunge → Legs, …), offline with no AI, which matches how the importer already works.
+- **No data-model change:** `muscles` is already an array on every exercise, so there's no schema change and no Dexie bump.
+
+Open questions
+- **Where the one-time prompt lives.** **Recommendation:** a card on Today ("3 exercises have no muscle group — tag them") that opens a quick tagging sheet and disappears once none are left. Also add a line in Settings → Check my library so it can be found later. "One-time" then simply means it stops once everything is tagged, with nothing extra to remember.
+- **Tagging the 2nd muscle of a compound lift.** **Recommendation:** one primary muscle only, as the rest of the app does today (`open-questions.md` #17).
 
 ---
 
 ## Ready
-
-### Engine: going heavier or harder counts as on target (decided 2026-12-28)
-- **Decision:** a session is on target when **every** set is **at or above** the planned weight or rung, and reaches the target reps or seconds. This is what `progression-engine.md` §1 already says, and what the session screen's "sets at target" count already does.
-- **Today (code, to be fixed):** `progression.js` checks weight or rung on the **first set only**, and requires it to **equal** the planned level exactly. Only reps or seconds are checked on each set. So a session done heavier, or at a harder rung, drops out of the streak, and a lighter later set isn't caught.
-- **Why:** lifting more than planned is progress and must not erase a streak. With this fix, the engine and the session screen agree.
-- **When building:** add test scenarios to `progression-engine.md` §7 (heavier session counts; one lighter set = miss). Nudges for past sessions may change, and that is the correct result.
 
 ### Switch back to an older program
 - Creating or importing a program makes it active and leaves the old one **inactive**, but there is **no screen to make an old program active again**. Its data is kept; it just can't be reached.
@@ -48,6 +128,11 @@ Status tags: **⚠ Needs a decision** (owner must choose first) · **Ready** (ag
 ---
 
 ## Idea
+
+### Exercise merge (low priority — decided 2026-12-28)
+- **What it is:** cleaning up **duplicates** in the library. Two entries for the same movement (e.g. "Body row" and "Bodyweight row") get joined into one, with all the history; the spare is removed. It was accepted scope (decisions log 2026-07-08) but **never built**. It is **not** a superset (see *Supersets*).
+- **Why low priority:** duplicates are rare now, since import matches names regardless of capitals and punctuation. It waits behind supersets and program switching.
+- **Known requirements:** move every Set and every WorkoutItem reference from the source to the target, then delete the source. Show what will move and get confirmation first (hard rule: warn before deleting data). **Block** the merge when the two exercises have different modes, because past sets would be unreadable. This is the same reason the mode is locked once sets are logged.
 
 ### Supersets
 - Two (or more) different exercises done back to back, with rest only after the group. Example: a 10 s hollow body hold, straight into 10 body rows, then rest.
@@ -69,14 +154,11 @@ Left out when import was built (2026-12-27):
 - `user-flows.md` Flow 3 promised "current rung + level-up history … as a small ladder indicator". Exercise History currently shows the ladder only as text ("Tuck → Straddle → Full") and the current state per day.
 - Note: level-ups are not stored anywhere. A history would have to be rebuilt from past sets or targets, or the data model would need a change. Say so before building.
 
-### Analytics beyond the weekly streak
-- Overload trends, weekly volume, estimated 1RM charts, etc. Deferred since the original plan.
+### Analytics beyond Story 1
+- Overload trends, estimated 1RM charts, etc. Deferred since the original plan. Story 1 (Progress dashboard) covers the first part.
 
 ### Remember the sound on/off choice
 - The sound toggle resets to "on" on every visit. It could be saved on the device.
-
-### A muscle for imported exercises
-- Exercises created by Import from text are saved with **no muscle** (`muscles: []`). The import review could ask for one, or the library could flag exercises that have none.
 
 ---
 
