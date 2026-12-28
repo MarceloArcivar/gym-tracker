@@ -25,7 +25,7 @@
 
 Evaluate in this order; the first match wins. All counts are in **qualifying sessions of this exercise on this workout day, at the current level, most recent first.**
 
-1. **Regression** — if the completed performance (the achieved weight×reps for weighted, or reps/duration at rung for laddered) **dropped across the last 2 sessions** at the current level (session N lower than session N-1) **and the most recent session missed target**. → Quiet flag: "Performance dipped — last session was below the one before and missed target." *(A session that is lower than the one before but still on target — e.g. 9, 8, 8 reps then 8, 8, 8 — is not a dip: it hit target.)*
+1. **Regression** — if the completed performance (the achieved weight×reps for weighted, or reps/duration at rung for laddered) **dropped across the last 2 sessions** at the current level (session N lower than session N-1) **and the most recent session missed target**. → Quiet flag on Exercise History: "**Performance dipped · <day>.** Last session was below the one before and missed target." *(A session that is lower than the one before but still on target — e.g. 9, 8, 8 reps then 8, 8, 8 — is not a dip: it hit target.)*
 
 2. **Ready to progress** — if the **last 3 sessions** at the current level were all "hitting target" (per §1). → **Loud celebratory nudge.** Suggest: weighted → add one `increment`; laddered → advance to the next rung on the ladder.
 

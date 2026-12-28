@@ -144,7 +144,7 @@ export async function getProgressionState(exerciseId, workoutId) {
     return {
       state: 'regression',
       level,
-      justification: 'Performance dipped — last session was below the one before and missed target.'
+      justification: 'Last session was below the one before and missed target.'
     };
   }
 
