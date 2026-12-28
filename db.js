@@ -262,6 +262,17 @@ export async function clearSet(id) {
   });
 }
 
+// The only delete of set rows besides eraseAllData. Safe because no set is logged
+// and the whole session goes with them, so no counting inside a session can shift.
+export async function deleteEmptySession(sessionId) {
+  await db.transaction('rw', db.sessions, db.sets, async () => {
+    const sets = await db.sets.where('sessionId').equals(sessionId).toArray();
+    if (sets.some((s) => s.done)) throw new Error('Session has logged sets; not deleted.');
+    await db.sets.bulkDelete(sets.map((s) => s.id));
+    await db.sessions.delete(sessionId);
+  });
+}
+
 // ---------- Body metrics ----------
 
 export async function getBodyMetrics() {

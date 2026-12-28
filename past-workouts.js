@@ -1,9 +1,9 @@
 // Past workouts: every session, newest first. A full-screen view owned by
 // router.js (like Settings), so Today and later Progress can both open it.
-import { db, lastActivityAt, isSessionOpen } from './db.js';
+import { db, lastActivityAt, isSessionOpen, deleteEmptySession } from './db.js';
 import { countsAsWorkout } from './progress.js';
 import { escapeHtml, humanDate, plural, findPrs, buildChunks, formatSet, isAddedLoad, mainItemIndex } from './util.js';
-import { icon } from './ui.js';
+import { icon, confirmSheet, noticeSheet } from './ui.js';
 import { renderSetEditor } from './set-editor.js';
 
 const section = () => document.getElementById('screen-past-workouts');
@@ -50,6 +50,7 @@ async function loadData() {
       sets: sessionSets,
       prs,
       name: workoutById[session.workoutId]?.name ?? 'Workout',
+      dayExists: Boolean(workoutById[session.workoutId]),
       planned: sessionSets.length,
       done,
       lastActivity: lastActivityAt(session, sessionSets),
@@ -191,7 +192,10 @@ async function renderSession() {
     ${reasonsHtml(row)}
     ${blocks}
     ${blockHtml('Other sets', '', extra, null, exerciseById, snapshot)}
+    ${row.done === 0 ? '<button type="button" class="btn-text ex-delete" id="pw-delete">Delete this workout</button>' : ''}
   `;
+
+  document.getElementById('pw-delete')?.addEventListener('click', () => confirmDelete(row));
 
   document.getElementById('pw-detail-back').addEventListener('click', () => {
     view = 'list';
@@ -205,6 +209,37 @@ async function renderSession() {
       rerender();
     });
   });
+}
+
+async function confirmDelete(row) {
+  const notes = row.sets.filter((s) => s.comment).length;
+  const parts = [
+    'Nothing was logged, so no progress is lost.',
+    notes > 0
+      ? `This workout, its ${plural(row.planned, 'planned set')} and ${plural(notes, 'note')} are removed for good.`
+      : `This workout and its ${plural(row.planned, 'planned set')} are removed for good.`
+  ];
+  if (row.dayExists) parts.push(`Your ${row.name} day stays in your program.`);
+  parts.push('This can\'t be undone.');
+
+  const ok = await confirmSheet({
+    title: 'Delete this workout?',
+    message: parts.join(' '),
+    confirmLabel: 'Delete workout',
+    cancelLabel: 'Cancel',
+    danger: true
+  });
+  if (!ok) return;
+  try {
+    await deleteEmptySession(row.session.id);
+  } catch (err) {
+    console.error(err);
+    await noticeSheet({ title: 'Couldn\'t delete this workout', message: 'Nothing was changed. Please try again.' });
+    return;
+  }
+  view = 'list';
+  openSessionId = null;
+  rerender();
 }
 
 async function renderEditSet() {
