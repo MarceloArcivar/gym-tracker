@@ -26,7 +26,7 @@
 <div id="out"></div>
 
 <script type="module">
-import { parsePlan, summarizePlan, normalizeName } from './plan-import.js';
+import { parsePlan, summarizePlan, normalizeName, suggestMuscle } from './plan-import.js';
 import { targetText, modeLabel } from './util.js';
 
 const MY_PLAN = `MONDAY – Muscle-up + Pull
@@ -77,7 +77,7 @@ const rest = (s) => (s === null ? 'default' : s === 0 ? 'no timer' : `${Math.flo
 function itemCells(it) {
   const extras = [it.repsMax && `range ${it.reps ?? it.targetReps}–${it.repsMax}`, it.perSide && `per ${it.perSide}`, it.loadNote && `load: ${it.loadNote}`, it.note && `note: ${it.note}`].filter(Boolean).join(' · ');
   const target = it.mode === 'weighted' && it.weight === null ? `${it.sets} × ${it.reps} @ ? kg` : targetText(it, it.mode);
-  return `<td>${esc(it.name)}</td><td>${esc(modeLabel(it.mode))}</td><td>${esc(target)}</td><td>${rest(it.restSeconds)}</td><td>${esc(extras)}</td>`;
+  return `<td>${esc(it.name)}</td><td>${esc(modeLabel(it.mode))}</td><td>${esc(suggestMuscle(it.name) ?? '—')}</td><td>${esc(target)}</td><td>${rest(it.restSeconds)}</td><td>${esc(extras)}</td>`;
 }
 
 function render() {
@@ -87,10 +87,10 @@ function render() {
   let html = `<div class="summary">${counts.ok} ok · ${counts.question} need a decision · ${counts.unreadable} unreadable</div>`;
   for (const day of parsed.days) {
     html += `<h2>${esc(day.name)} <span class="src">from “${esc(day.header ?? '(no header)')}”</span></h2>
-      <table><tr><th>#</th><th>Exercise</th><th>Mode</th><th>Target</th><th>Rest</th><th>Labels</th><th>Status</th></tr>`;
+      <table><tr><th>#</th><th>Exercise</th><th>Mode</th><th>Muscle</th><th>Target</th><th>Rest</th><th>Labels</th><th>Status</th></tr>`;
     for (const e of day.entries) {
       if (e.status === 'unreadable') {
-        html += `<tr class="unreadable"><td>${e.lineNo}</td><td colspan="5">${esc(e.line)}</td><td>${esc(e.reason)}</td></tr>`;
+        html += `<tr class="unreadable"><td>${e.lineNo}</td><td colspan="6">${esc(e.line)}</td><td>${esc(e.reason)}</td></tr>`;
       } else if (e.kind === 'combo') {
         e.parts.forEach((p, k) => {
           names.add(normalizeName(p.name));

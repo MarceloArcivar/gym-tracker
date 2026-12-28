@@ -6,7 +6,7 @@
 //
 // Anything it isn't sure of is returned with status 'question' (needs a
 // decision on the review screen) or 'unreadable' (couldn't be read at all).
-import { MODES } from './util.js';
+import { MODES, MUSCLES } from './util.js';
 
 export const DEFAULT_RUNG = 'Bodyweight';
 
@@ -234,6 +234,47 @@ export function parsePlan(text) {
   });
 
   return { days };
+}
+
+// Checked in order, first match wins: specific phrases and skills come before
+// generic words, so "Chest-to-wall handstand" is Shoulders and "Back squat" is Legs.
+const MUSCLE_RULES = [
+  ['Full body', ['burpee', 'thruster', 'clean', 'snatch', 'swing', 'turkish get up', 'farmer carry', 'farmer walk']],
+  ['Back', ['muscle up', 'front lever', 'back lever']],
+  ['Shoulders', ['handstand', 'kick up', 'pike', 'planche']],
+  ['Core', ['l sit', 'v sit', 'hollow', 'plank', 'dragon flag', 'ab wheel', 'rollout', 'crunch', 'sit up', 'leg raise', 'knee raise', 'toes to bar', 'dead bug', 'pallof', 'russian twist', 'wood chop']],
+  ['Legs', ['leg press', 'leg curl', 'leg extension', 'nordic', 'calf', 'squat', 'lunge', 'pistol', 'step up', 'hip thrust', 'glute bridge', 'deadlift', 'rdl', 'good morning', 'pull through', 'box jump']],
+  ['Back', ['back extension', 'hyperextension']],
+  ['Shoulders', ['overhead press', 'ohp', 'military press', 'shoulder press', 'push press', 'arnold', 'lateral raise', 'side raise', 'front raise', 'rear delt', 'reverse fly', 'face pull', 'upright row', 'shrug']],
+  ['Arms', ['curl', 'tricep', 'triceps', 'skull crusher', 'pushdown', 'push down', 'kickback', 'hammer', 'wrist']],
+  ['Back', ['pull up', 'pullup', 'chin up', 'chinup', 'pulldown', 'pull down', 'lat', 'row']],
+  ['Chest', ['bench', 'push up', 'pushup', 'press up', 'dip', 'fly', 'flye', 'pec', 'chest press', 'incline', 'decline', 'floor press']],
+  ['Chest', ['chest']],
+  ['Back', ['back']],
+  ['Shoulders', ['shoulder']],
+  ['Arms', ['arm', 'bicep', 'forearm']],
+  ['Legs', ['leg', 'glute', 'hamstring', 'quad']],
+  ['Core', ['ab', 'abs', 'core', 'oblique']]
+].map(([muscle, keywords]) => ({ muscle, keywords: keywords.map((k) => k.split(' ')) }));
+
+// Whole words only; the last word may take a plural "s" or "es".
+function hasPhrase(words, phrase) {
+  const last = phrase.length - 1;
+  for (let i = 0; i + last < words.length; i++) {
+    let same = true;
+    for (let j = 0; j < last && same; j++) same = words[i + j] === phrase[j];
+    if (!same) continue;
+    const w = words[i + last];
+    if (w === phrase[last] || w === `${phrase[last]}s` || w === `${phrase[last]}es`) return true;
+  }
+  return false;
+}
+
+// "Back squat" → 'Legs'. null when the name doesn't say (e.g. "DB press", "Pullover").
+export function suggestMuscle(name) {
+  const words = (name || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const rule = MUSCLE_RULES.find((r) => r.keywords.some((k) => hasPhrase(words, k)));
+  return rule && MUSCLES.includes(rule.muscle) ? rule.muscle : null;
 }
 
 // Counts for a quick sanity check (and the test page).
