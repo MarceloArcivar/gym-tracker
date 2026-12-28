@@ -24,13 +24,13 @@ None open right now.
 ### Deleting a past set scrambles that workout
 - **Where:** Exercise History → tap a set → **Delete set** (`exercise-history.js`).
 - **What goes wrong:** a session's sets are grouped into exercises by **counting** them in order against the session's plan (`buildChunks` in `util.js`). Deleting a set removes a row, so every later set in that session slides into the wrong exercise. The session then drops out of progression for that exercise **and every exercise after it**, and any screen that shows the whole session groups its sets wrongly.
-- **Recommendation:** never remove the row. Turn **Delete set** into **Clear set**: the row stays, its values are blanked, and it's marked skipped. Only that one exercise is affected, exactly as with any skipped set (`progression-engine.md` §4). Fix this **before** Story 3 (Workout history), which adds more ways to delete a set.
+- **Decided:** never remove the row. Turn **Delete set** into **Clear set**: the row stays, its values are blanked, and it's marked skipped. Only that one exercise is affected, exactly as with any skipped set (`progression-engine.md` §4). Fix this **before** Story 3 (Workout history), which adds more ways to delete a set.
 
 ---
 
 ## Owner stories (added 2026-12-28)
 
-Written by the owner. The acceptance criteria are the owner's; the **Notes from the code** and the **Open questions** were added after checking the code. Each open question has a recommendation. Build in this order: **4 → 2 → 3 → 1**. Story 1 needs muscle tags (4) and the per-mode measures (2), and links to the history list (3).
+Written by the owner. The acceptance criteria are the owner's; the **Notes from the code** and the **Decisions** were added after checking the code; every decision was proposed as a recommendation and accepted by the owner on 2026-12-28. Build in this order: **4 → 2 → 3 → 1**. Story 1 needs muscle tags (4) and the per-mode measures (2), and links to the history list (3).
 
 ### Story 1 — Progress dashboard
 *As a lifter, I want a progress screen that sums up my training at a glance after a workout, so that I know in 10 seconds whether I'm getting stronger and what to focus on next.*
@@ -48,10 +48,10 @@ Notes from the code
 - **PR logic exists:** `compareSets` / `bestSet` in `util.js`, also used by the session summary.
 - **Muscle list:** Chest, Back, Shoulders, Arms, Legs, Core, Full body (`MUSCLES` in `util.js`).
 
-Open questions
-- **A fifth tab?** The 2026-12-21 decision ("no 5th tab") was about where Settings goes, not a ban. **Recommendation:** add Progress as the fifth tab, as written. Five tabs still fit a phone screen, and progress deserves one-tap access.
-- **Exercise with different states on different days.** **Recommendation:** show it once. It goes in **Stalled** if any day is stalled, so problems are never hidden. Otherwise it goes in **Progressing** if any day is Ready, or it hit a PR or level-up in the period. Otherwise it goes in **Holding**. Its history already shows each day separately.
-- **What "Progressing" means.** **Recommendation:** Ready on any day, **or** a PR / level-up in the selected period. Ready alone would leave the group nearly empty right after you level up.
+Decisions (owner, 2026-12-28)
+- **A fifth tab?** The 2026-12-21 decision ("no 5th tab") was about where Settings goes, not a ban. **Decided:** add Progress as the fifth tab, as written. Five tabs still fit a phone screen, and progress deserves one-tap access.
+- **Exercise with different states on different days.** **Decided:** show it once. It goes in **Stalled** if any day is stalled, so problems are never hidden. Otherwise it goes in **Progressing** if any day is Ready, or it hit a PR or level-up in the period. Otherwise it goes in **Holding**. Its history already shows each day separately.
+- **What "Progressing" means.** **Decided:** Ready on any day, **or** a PR / level-up in the selected period. Ready alone would leave the group nearly empty right after you level up.
 
 ### Story 2 — Calisthenics counts as progress
 *As a calisthenics lifter, I want my summary and progress to measure reps, hold time and level-ups, not just kilos, so that a hard skill day doesn't look like nothing happened.*
@@ -67,8 +67,8 @@ Notes from the code
 - **Level-ups already rank as PRs:** `compareSets` ranks a harder rung above any reps or seconds, so a higher rung already counts as a PR. Only the "level-up" label is missing.
 - **"+10 kg" is only partly done:** program targets and the session show it (`targetText` in `util.js`), but Exercise History and the summary show plain "10 kg". The "added" flag lives on the **plan entry** (`loadNote`), not on the set, so history has to read it from the session's `targetsSnapshot`.
 
-Open questions
-- **"Same level" when you changed level mid-workout.** **Recommendation:** compare like the engine does. A session counts as better if it reached a higher level, or the same level with more reps or seconds. That way the summary and the nudges never disagree.
+Decisions (owner, 2026-12-28)
+- **"Same level" when you changed level mid-workout.** **Decided:** compare like the engine does. A session counts as better if it reached a higher level, or the same level with more reps or seconds. That way the summary and the nudges never disagree.
 
 ### Story 3 — Workout history
 *As a lifter, I want a list of all my past workouts, so that I can see what I did on any day and fix mistakes afterwards.*
@@ -85,9 +85,9 @@ Notes from the code
 - **Deleting a set is broken today:** see *Bugs* above. Fix that first.
 - **Sessions with nothing logged:** a session can exist with zero logged sets (started, then left).
 
-Open questions
-- **Show sessions with zero logged sets?** **Recommendation:** yes, but marked "Nothing logged", with a way to delete the whole session (with confirmation). Hiding them would make the list disagree with the database. Deleting an empty session loses nothing.
-- **"Delete a set" in this screen.** **Recommendation:** use the same **Clear set** behaviour as the bug fix above, so the rest of the session never shifts.
+Decisions (owner, 2026-12-28)
+- **Show sessions with zero logged sets?** **Decided:** yes, but marked "Nothing logged", with a way to delete the whole session (with confirmation). Hiding them would make the list disagree with the database. Deleting an empty session loses nothing.
+- **"Delete a set" in this screen.** **Decided:** use the same **Clear set** behaviour as the bug fix above, so the rest of the session never shifts.
 
 ### Story 4 — Muscle groups for imported exercises
 *As a lifter importing my plan, I want each exercise tagged with its muscle group automatically, with a chance to correct it, so that my progress screen can show where my training volume goes.*
@@ -103,9 +103,9 @@ Notes from the code
 - **Rule-based suggestion:** it can be a word list in `plan-import.js` (pull/row → Back, squat/lunge → Legs, …), offline with no AI, which matches how the importer already works.
 - **No data-model change:** `muscles` is already an array on every exercise, so there's no schema change and no Dexie bump.
 
-Open questions
-- **Where the one-time prompt lives.** **Recommendation:** a card on Today ("3 exercises have no muscle group — tag them") that opens a quick tagging sheet and disappears once none are left. Also add a line in Settings → Check my library so it can be found later. "One-time" then simply means it stops once everything is tagged, with nothing extra to remember.
-- **Tagging the 2nd muscle of a compound lift.** **Recommendation:** one primary muscle only, as the rest of the app does today (`open-questions.md` #17).
+Decisions (owner, 2026-12-28)
+- **Where the one-time prompt lives.** **Decided:** a card on Today ("3 exercises have no muscle group — tag them") that opens a quick tagging sheet and disappears once none are left. Also add a line in Settings → Check my library so it can be found later. "One-time" then simply means it stops once everything is tagged, with nothing extra to remember.
+- **Tagging the 2nd muscle of a compound lift.** **Decided:** one primary muscle only, as the rest of the app does today (`open-questions.md` #17).
 
 ---
 
