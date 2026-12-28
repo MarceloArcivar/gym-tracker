@@ -19,16 +19,27 @@ let formName = '';
 let blockedMessage = null; // set when a delete is blocked; shown once, then cleared
 let historyExerciseId = null;
 let formReturnsTo = 'list'; // 'list' | 'history' — where Cancel/Save go back to
+let historyReturn = null; // { label, onBack } when history was opened from another tab (Progress)
+
+export function openExerciseHistory(exerciseId, { backLabel, onBack }) {
+  view = 'history';
+  historyExerciseId = exerciseId;
+  editingId = null;
+  historyReturn = { label: backLabel, onBack };
+}
 
 export async function renderExercisesScreen() {
   if (view === 'form') {
     await renderForm();
   } else if (view === 'history') {
     await renderExerciseHistoryScreen(historyExerciseId, () => {
+      const ret = historyReturn;
+      historyReturn = null;
       view = 'list';
       historyExerciseId = null;
-      renderList();
-    }, (id) => openForm(id, 'history'));
+      if (ret) ret.onBack();
+      else renderList();
+    }, (id) => openForm(id, 'history'), historyReturn?.label);
   } else {
     await renderList();
   }
@@ -84,6 +95,7 @@ async function renderList() {
   section().querySelectorAll('[data-history-id]').forEach((row) => {
     row.addEventListener('click', () => {
       historyExerciseId = row.dataset.historyId;
+      historyReturn = null;
       view = 'history';
       renderExercisesScreen();
     });
@@ -121,6 +133,7 @@ async function handleDelete(id) {
     view = 'list';
     editingId = null;
     historyExerciseId = null;
+    historyReturn = null;
     renderList();
   } catch {
     const { usedInWorkouts, setCount } = await getExerciseUsage(id);

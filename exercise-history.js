@@ -17,15 +17,15 @@ let view = 'list'; // 'list' | 'edit-set'
 let editingSetId = null;
 let openSessionId = null;
 
-export async function renderExerciseHistoryScreen(exerciseId, onBack, onEdit) {
+export async function renderExerciseHistoryScreen(exerciseId, onBack, onEdit, backLabel = 'Exercises') {
   if (view === 'edit-set') {
     await renderSetEditor({
       section: section(),
       setId: editingSetId,
-      onDone: () => { view = 'list'; editingSetId = null; renderExerciseHistoryScreen(exerciseId, onBack, onEdit); }
+      onDone: () => { view = 'list'; editingSetId = null; renderExerciseHistoryScreen(exerciseId, onBack, onEdit, backLabel); }
     });
   } else {
-    await renderList(exerciseId, onBack, onEdit);
+    await renderList(exerciseId, onBack, onEdit, backLabel);
   }
 }
 
@@ -88,7 +88,7 @@ async function loadHistory(exerciseId) {
   return { exercise, groups, workoutIds, workoutById, best: runningBest, bestAdded };
 }
 
-async function renderList(exerciseId, onBack, onEdit) {
+async function renderList(exerciseId, onBack, onEdit, backLabel) {
   const { exercise, groups, workoutIds, workoutById, best, bestAdded } = await loadHistory(exerciseId);
   if (!exercise) { resetState(); onBack(); return; }
 
@@ -103,7 +103,7 @@ async function renderList(exerciseId, onBack, onEdit) {
   const newestFirst = groups.slice().reverse();
 
   section().innerHTML = `
-    <button type="button" class="back-btn" id="eh-back">${icon('chevronLeft')}Exercises</button>
+    <button type="button" class="back-btn" id="eh-back">${icon('chevronLeft')}${escapeHtml(backLabel)}</button>
     <div class="ex-title-row">
       ${modeIconHtml(exercise.mode)}
       <div>
@@ -146,20 +146,20 @@ async function renderList(exerciseId, onBack, onEdit) {
       if (state.state === 'ready' && state.suggestion?.to != null) {
         await applyProgression(exerciseId, workoutId, state.suggestion);
       }
-      renderExerciseHistoryScreen(exerciseId, onBack, onEdit);
+      renderExerciseHistoryScreen(exerciseId, onBack, onEdit, backLabel);
     });
   });
   section().querySelectorAll('[data-toggle-session]').forEach((btn) => {
     btn.addEventListener('click', () => {
       openSessionId = openSessionId === btn.dataset.toggleSession ? null : btn.dataset.toggleSession;
-      renderExerciseHistoryScreen(exerciseId, onBack, onEdit);
+      renderExerciseHistoryScreen(exerciseId, onBack, onEdit, backLabel);
     });
   });
   section().querySelectorAll('[data-edit-set]').forEach((row) => {
     row.addEventListener('click', () => {
       editingSetId = row.dataset.editSet;
       view = 'edit-set';
-      renderExerciseHistoryScreen(exerciseId, onBack, onEdit);
+      renderExerciseHistoryScreen(exerciseId, onBack, onEdit, backLabel);
     });
   });
 }

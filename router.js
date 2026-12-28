@@ -7,7 +7,7 @@ import { db } from './db.js';
 import { renderTodayScreen } from './home.js';
 import { renderProgressScreen } from './progress-screen.js';
 import { renderProgramScreen, openCreateForm } from './programs.js';
-import { renderExercisesScreen } from './exercises.js';
+import { renderExercisesScreen, openExerciseHistory } from './exercises.js';
 import { renderOnboardingScreen } from './onboarding.js';
 import { getOrCreateSessionForWorkout, renderSessionScreen } from './session.js';
 import { renderBodyScreen } from './body.js';
@@ -30,7 +30,11 @@ const RENDERERS = {
   }),
   progress: (opts) => renderProgressScreen({
     keepPeriod: !!opts.keepPeriod,
-    onPastWorkouts: () => openPastWorkouts('progress')
+    onPastWorkouts: () => openPastWorkouts('progress'),
+    onOpenExercise: (id) => {
+      openExerciseHistory(id, { backLabel: TAB_LABELS.progress, onBack: () => showScreen('progress', { keepPeriod: true }) });
+      showScreen('exercises');
+    }
   }),
   program: () => renderProgramScreen({ onGoToday: () => showScreen('today') }),
   exercises: renderExercisesScreen,
