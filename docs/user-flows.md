@@ -119,10 +119,17 @@ Weighted pull-up | 4x5 | +10 kg | 150s         ← name | sets x target | load |
 
 ## Flow 7: Settings
 
-Reached from the gear on Today; back returns to Today.
-1. **Export data (CSV)** → downloads two files (sets, body measurements).
-2. **Check my library** → opening it changes nothing. First, "No muscle group · N" with **Tag muscle groups**, which opens the same tagging sheet as the Today card (Flow 1); closing it refreshes the count ("None — every exercise has a muscle group." when 0, with no button). Then a preview of bodyweight exercises saved as Weighted that would become ladders (new ladder, new target per day, how many past sets get a rung label, a warning if any were logged with added weight), "Maybe bodyweight too" (Weighted, but always 0 kg), "Already correct", and plan exercises missing from this device. If there is something to convert: **1. Download a backup** (JSON of everything) → **2. Convert** (enabled only after the backup) → confirm sheet → done note naming the backup file.
-3. **Erase all my data** → confirm sheet that requires typing ERASE → everything deleted → the app reloads to the welcome screen.
+Reached from the gear on Today; back returns to Today. Sections: Backup (items 1–3), Library (4), Danger zone (5).
+1. **Download a full backup** → downloads `gym-tracker-backup-YYYY-MM-DD.json` (every table). If it fails: "Couldn't create the backup" notice, nothing changed.
+2. **Restore from a backup** → opens the phone's file picker (Cancel does nothing).
+   - The picked file is checked first. If it is refused, one notice says why and that nothing was changed: "That isn't a backup file" (over 50 MB, or not valid JSON), "That isn't a gym tracker backup" (made by something else), "This backup can't be read" (a different version, `schema` isn't 1), "This backup is incomplete" (a table missing), "This backup is damaged" (a record without an id), "Couldn't open that file" (the file can't be read). If this phone's counts can't be read: "Couldn't open the backup". You stay on Settings.
+   - A valid file opens **Restore a backup** (back → Settings): "In the file" (Saved date and time, or "Unknown"; Active program or "None"; Programs, Days, Exercises, Workouts, Logged sets, Measurements, Ladder presets), then "On this phone now" (the same rows without Saved), then a warning that everything on this phone is replaced and nothing is merged (plus a line that the app will open on the welcome screen when the file has no programs).
+   - **When this phone has any data:** **1. Back up this phone first** downloads a backup of the phone and names the file; only then does **2. Replace everything on this phone** unlock. Going back to Settings (and so picking another file) locks it again. **When the phone is empty:** a single **Restore this backup** button, no backup step.
+   - Replace → confirm sheet "Replace everything on this phone?" that requires typing RESTORE → all 7 tables replaced in one go → "Backup restored" notice → closing it reloads the app (to Today, or to the welcome screen if the file had no programs).
+   - If the write fails: "Couldn't restore the backup" notice, everything on the phone is exactly as before, and you stay on the review page.
+3. **Export data (CSV)** → downloads two files (sets, body measurements).
+4. **Check my library** → opening it changes nothing. First, "No muscle group · N" with **Tag muscle groups**, which opens the same tagging sheet as the Today card (Flow 1); closing it refreshes the count ("None — every exercise has a muscle group." when 0, with no button). Then a preview of bodyweight exercises saved as Weighted that would become ladders (new ladder, new target per day, how many past sets get a rung label, a warning if any were logged with added weight), "Maybe bodyweight too" (Weighted, but always 0 kg), "Already correct", and plan exercises missing from this device. If there is something to convert: **1. Download a backup** (JSON of everything) → **2. Convert** (enabled only after the backup) → confirm sheet → done note naming the backup file.
+5. **Erase all my data** → confirm sheet that requires typing ERASE → everything deleted → the app reloads to the welcome screen.
 
 ## Flow 8: Quick timer
 

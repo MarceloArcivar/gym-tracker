@@ -50,7 +50,7 @@ exercise-history.js     exercise detail + history — sub-view of Exercises; edi
 body.js                 Body tab (measurements)
 session.js              live logging session, skill-hold auto-cycle, rest bar, level-up, summary
 quick-timer.js          standalone interval timer (writes nothing)
-settings.js             Settings (CSV export, library check, erase all)
+settings.js             Settings (full backup + restore review, CSV export, library check, erase all)
 past-workouts.js        Past workouts list + workout detail (markers, PR pills, delete an empty
                         workout); full-screen view opened by router.js; edits sets via set-editor.js
 onboarding.js           first-run welcome, sample picker, review
@@ -60,7 +60,9 @@ plan-import-screen.js   import-from-text paste + review screens (Program tab and
 seed.js                 the 4 sample programs + loadSampleProgram()
 presets.js              ladder presets (list / save)
 export.js               CSV export (two files: sets, body metrics)
-library-check.js        Settings → Check my library: preview, JSON backup, calisthenics conversion
+backup.js               the JSON backup file: BACKUP_TABLES, downloadFullBackup, readBackupFile (checks a
+                        picked file), countBackupData / countPhoneData (the restore review's counts)
+library-check.js        Settings → Check my library: preview + calisthenics conversion
 plan-import.js          pure text → plan parser + suggestMuscle word list (no DB, no DOM)
 muscle-tagging.js       shared Tag muscle groups sheet: untagged list + quick tagging (used by Today
                         and Settings → Check my library; writes only an exercise's muscles)
@@ -114,18 +116,18 @@ Entirely local: IndexedDB via Dexie (database name `gymTracker`, schema version 
 
 Every record's `id` (UUID) + `modifiedAt` exist so a future sync layer *could* be added — **sync is not built**.
 
-Files leave the device only when the owner taps a download: CSV export (two `.csv` files) and the JSON backup in Library check.
+Files leave the device only when the owner taps a download: CSV export (two `.csv` files) and the JSON backup (Settings → Download a full backup, the restore review's "Back up this phone first", and Library check). A backup file comes back in only when the owner picks one in Settings → Restore from a backup; it is read from the phone with the file picker, still with no network.
 
 ## Rules every change must follow
 
 - **Explicit imports only.** No globals, no `typeof fn === 'function'` guards.
 - **Write straight to Dexie, then re-read** (exception above).
-- **Never delete a Set row from a session.** `buildChunks()` matches a session's sets to its `targetsSnapshot` by **counting** them in `order`. A missing row shifts every later set into the wrong exercise. To remove a set's content, blank it and mark it skipped. Clear set on the shared edit page does exactly this. **One exception:** `deleteEmptySession` in `db.js` removes a whole session with all its set rows, and only when none of its sets is logged (it checks this itself, in one transaction); nothing can shift because the whole session goes. Apart from it, only "Erase all my data" removes set rows.
-- **No `alert()` / `confirm()`.** Use `noticeSheet` for errors (technical detail to `console.error` only) and `confirmSheet` for confirmations. Destructive confirms say what will be lost; erase-all also requires typing ERASE.
+- **Never delete a Set row from a session.** `buildChunks()` matches a session's sets to its `targetsSnapshot` by **counting** them in `order`. A missing row shifts every later set into the wrong exercise. To remove a set's content, blank it and mark it skipped. Clear set on the shared edit page does exactly this. **One exception:** `deleteEmptySession` in `db.js` removes a whole session with all its set rows, and only when none of its sets is logged (it checks this itself, in one transaction); nothing can shift because the whole session goes. Apart from it, only two whole-database actions remove set rows: "Erase all my data" (`eraseAllData`) and Restore from a backup (`replaceAllData`, which replaces every table with the file's records in one transaction).
+- **No `alert()` / `confirm()`.** Use `noticeSheet` for errors (technical detail to `console.error` only) and `confirmSheet` for confirmations. Destructive confirms say what will be lost; erase-all also requires typing ERASE, and restore typing RESTORE.
 - **Wrap writes the user triggers** in try/catch and show a `noticeSheet` that says what did or didn't change.
 - **Reuse `util.js` and `ui.js`** rather than writing parallel helpers.
 - **Security rule (Content-Security-Policy, in `index.html`):** `default-src 'self'`; scripts from this site only and never inline (no `<script>` blocks, no `on…=""` attributes); styles may be inline; images from self or `data:`; no outside connections. So: no CDNs, no external fonts or APIs. New scripts get their own `.js` file.
-- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v9`) whenever that list changes. A missing file breaks the app offline.
+- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v10`) whenever that list changes. A missing file breaks the app offline.
 
 ## Offline
 

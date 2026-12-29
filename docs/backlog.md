@@ -35,10 +35,6 @@ None open right now.
 
 ## Ready
 
-### Restore from a backup file
-- Settings → Check my library can download a full JSON backup (`{ app: 'gym-tracker', schema: 1, savedAt, data: { <table>: [...] } }`), but there is **no way to load it back**. Today the file is only a safety net.
-- Known requirements: show what the file contains and what will be replaced, require an explicit typed confirmation (it overwrites everything on the device), and check `app` / `schema` before loading.
-
 ### Copy my plan as text
 - Export the active program in the same text format the importer reads (`user-flows.md` Flow 6), copied to the clipboard. This makes import ↔ export a round trip.
 
@@ -48,6 +44,10 @@ None open right now.
 ---
 
 ## Idea
+
+### Restore from the welcome screen (high value — added 2026-12-29)
+- With 0 programs the app shows the welcome screen, which has no gear, so Settings (and Restore from a backup) can't be reached. Yet a new or erased phone is the likeliest time to restore. Left out of restore-backup (Gate 1 answer 9, 2026-12-29) because it touches `onboarding.js`, the router and the welcome screen's design.
+- **Today's workaround** (creates nothing): welcome → **Build my own** → tap the **Today** tab → gear → Settings → **Restore from a backup**.
 
 ### Show "Skipped" on the edit-past-set page
 - In Exercise History, the edit page for a skipped set gives no sign that it's skipped, except the "Mark not skipped" button. Idea: subtitle "<date> · Skipped". Suggested by the ux-designer during clear-set (2026-12-28) and kept out of that fix because it changes every skipped set.
@@ -89,12 +89,6 @@ Left out when import was built (2026-12-27):
 
 ### Finish moving inline styles to `style.css`
 - Two `style="…"` attributes remain in `session.js` (the gradual migration agreed on 2026-12-21).
-
-### Fix a wrong code comment in `db.js`
-- The comment above `eraseAllData()` says the erase button is in `body.js`; it is in `settings.js`. One-line fix.
-
-### Fix a wrong code comment in `library-check.js`
-- The header comment says "Nothing in this file writes to the database", but `convertLibrary()` in the same file writes. Found while planning muscle groups (2026-12-28). One-line fix.
 
 ### Fix an out-of-date code comment in `programs.js`
 - The header comment says "Program screen: active program header, its days, create-program form." but doesn't mention the **Other programs** list with **Make active** (added 2026-12-29, switch-program). One-line fix.
