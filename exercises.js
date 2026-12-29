@@ -16,6 +16,7 @@ let editingId = null; // exercise id being edited, or null for "new"
 let formMode = MODES.WEIGHTED;
 let formRungs = [];
 let formName = '';
+let formMuscle = ''; // '' = "Pick muscle"
 let blockedMessage = null; // set when a delete is blocked; shown once, then cleared
 let historyExerciseId = null;
 let formReturnsTo = 'list'; // 'list' | 'history' — where Cancel/Save go back to
@@ -165,10 +166,12 @@ async function openForm(id, returnTo = 'list') {
     formMode = ex.mode;
     formRungs = ex.rungs ? [...ex.rungs] : [];
     formName = ex.name;
+    formMuscle = isUntagged(ex) ? '' : ex.muscles[0];
   } else {
     formMode = MODES.WEIGHTED;
     formRungs = [];
     formName = '';
+    formMuscle = '';
   }
   view = 'form';
   renderForm();
@@ -207,8 +210,8 @@ async function renderForm() {
     <div class="field">
       <label class="fl" for="f-muscle">Primary muscle</label>
       <select id="f-muscle">
-        ${pickMuscle ? '<option value="" selected>Pick muscle</option>' : ''}
-        ${MUSCLES.map((m) => `<option value="${m}" ${existing?.muscles?.[0] === m ? 'selected' : ''}>${m}</option>`).join('')}
+        ${pickMuscle ? `<option value="" ${formMuscle === '' ? 'selected' : ''}>Pick muscle</option>` : ''}
+        ${MUSCLES.map((m) => `<option value="${m}" ${formMuscle === m ? 'selected' : ''}>${m}</option>`).join('')}
       </select>
     </div>
     ${formMode === MODES.WEIGHTED ? weightedFieldsHtml(existing) : ladderFieldsHtml(presets)}
@@ -223,6 +226,7 @@ async function renderForm() {
   blockedMessage = null;
 
   document.getElementById('f-name').addEventListener('input', (e) => { formName = e.target.value; });
+  document.getElementById('f-muscle').addEventListener('change', (e) => { formMuscle = e.target.value; });
   document.getElementById('f-back').addEventListener('click', leaveForm);
   document.getElementById('f-cancel').addEventListener('click', leaveForm);
   const deleteBtn = document.getElementById('f-delete');
