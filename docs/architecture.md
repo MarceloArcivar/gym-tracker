@@ -43,7 +43,7 @@ sound.js                Web Audio countdown ticks + level-up chime; on/off toggl
 — screens (one render<Screen>Screen() each) —
 home.js                 Today tab
 progress-screen.js      Progress tab: period figures, exercise groups from the engine, muscle bars; reads only
-programs.js             Program tab (overview, create-program form; hosts import + day editor)
+programs.js             Program tab (overview with the Other programs list + Make active, create-program form; hosts import + day editor)
 workouts.js             day editor — sub-view of Program
 exercises.js            Exercises tab (library list, add/edit form; hosts history)
 exercise-history.js     exercise detail + history — sub-view of Exercises; edits sets via set-editor.js

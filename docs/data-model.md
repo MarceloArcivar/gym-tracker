@@ -11,7 +11,7 @@ Describes the Dexie schema in `db.js` as it is today (database `gymTracker`, **v
 | Term | Means |
 |---|---|
 | **Exercise** | One movement in the personal library (e.g. "Weighted Pull-up"). Has a fixed **mode**. |
-| **Program** | A ~3-month container of Workouts. Exactly one `isActive` at a time. |
+| **Program** | A ~3-month container of Workouts. At most one `isActive` at a time. |
 | **Workout** | A named **template** day within a Program (e.g. "Pull A"). Lists exercises with targets. Intent only — never actual performance. |
 | **Session** | One dated, real occurrence of a Workout — created when "Start" is tapped. Snapshots the Workout's targets so later template edits don't rewrite history. |
 | **Set** | One performed unit within a Session, in the Exercise's mode's shape. |
@@ -65,7 +65,7 @@ previousVersionId   UUID | null
 modifiedAt          number
 ```
 Indexed on `id` only.
-- Creating a program by hand or importing one makes it active; any other program becomes inactive but is **kept**. There is no screen to re-activate an old program, and no way to delete one (see `backlog.md`).
+- Creating a program by hand or importing one makes it active; any other program becomes inactive but is **kept**. The Program tab's **Other programs** list can make an old program active again (`setActiveProgram` in `db.js`): it writes only `isActive` and `modifiedAt` on the programs that change, never a day, session or set. There is no way to delete a program.
 - `version` is always 1; revision is a backlog idea.
 
 ### Workout (`db.workouts`)

@@ -35,10 +35,6 @@ None open right now.
 
 ## Ready
 
-### Switch back to an older program
-- Creating or importing a program makes it active and leaves the old one **inactive**, but there is **no screen to make an old program active again**. Its data is kept; it just can't be reached.
-- Wanted: a list of the other programs on the Program tab, each with a "Make active" action (`setActiveProgram()` already exists in `db.js`).
-
 ### Restore from a backup file
 - Settings → Check my library can download a full JSON backup (`{ app: 'gym-tracker', schema: 1, savedAt, data: { <table>: [...] } }`), but there is **no way to load it back**. Today the file is only a safety net.
 - Known requirements: show what the file contains and what will be replaced, require an explicit typed confirmation (it overwrites everything on the device), and check `app` / `schema` before loading.
