@@ -48,6 +48,19 @@ None open right now.
 ### Restore from the welcome screen (high value — added 2026-12-29)
 - With 0 programs the app shows the welcome screen, which has no gear, so Settings (and Restore from a backup) can't be reached. Yet a new or erased phone is the likeliest time to restore. Left out of restore-backup (Gate 1 answer 9, 2026-12-29) because it touches `onboarding.js`, the router and the welcome screen's design.
 - **Today's workaround** (creates nothing): welcome → **Build my own** → tap the **Today** tab → gear → Settings → **Restore from a backup**.
+- **Friend-relevant** (noted 2026-12-29, starter library): a new phone is where a friend restores. A fresh phone now has the starter list of 76 exercises, which counts as data, so restore asks for "Back up this phone first" before it unlocks (accepted at the starter library's Gate 1).
+
+### Keep the phone's data on iPhone (added 2026-12-29)
+- Ask the browser for persistent storage (`navigator.storage.persist()`). Safari can clear a website's stored data after 7 days without a visit unless the site has been added to the Home Screen. Matters for friends, whose only copy is on the phone.
+
+### First-workout "how to use it" hint (added 2026-12-29)
+- A one-time short explanation the first time a workout is opened: logging a set, levels, and what the progression nudge means.
+
+### Search also matches level names (added 2026-12-29)
+- The Exercises search, the day-editor picker and Swap match exercise names only. A search for "pike", "diamond", "archer", "ring dip", "toes-to-bar" or "tuck planche" finds nothing although the level exists inside a ladder, so a friend may create a near-duplicate. From the starter library's UX review (optional 1).
+
+### New exercise pre-filled from the search text (added 2026-12-29)
+- When a search finds nothing, "New exercise" starts with the search text as the name. From the starter library's UX review (optional 2).
 
 ### Show "Skipped" on the edit-past-set page
 - In Exercise History, the edit page for a skipped set gives no sign that it's skipped, except the "Mark not skipped" button. Idea: subtitle "<date> · Skipped". Suggested by the ux-designer during clear-set (2026-12-28) and kept out of that fix because it changes every skipped set.

@@ -1,4 +1,5 @@
 // Sample-program data + the loader that instantiates one into Dexie for onboarding.
+// Names shared with starter-exercises.js must stay identical there (name, mode, rungs): keep the two in step.
 import { db, createExercise, createProgram, createWorkout, setActiveProgram } from './db.js';
 import { MODES, todayString } from './util.js';
 
