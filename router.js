@@ -9,6 +9,7 @@ import { renderProgressScreen } from './progress-screen.js';
 import { renderProgramScreen, openCreateForm } from './programs.js';
 import { renderExercisesScreen, openExerciseHistory } from './exercises.js';
 import { renderOnboardingScreen } from './onboarding.js';
+import { addStarterLibraryIfNewPhone } from './starter-exercises.js';
 import { getOrCreateSessionForWorkout, renderSessionScreen } from './session.js';
 import { renderBodyScreen } from './body.js';
 import { renderQuickTimerScreen } from './quick-timer.js';
@@ -108,6 +109,11 @@ async function start() {
   const programCount = await db.programs.count();
 
   if (programCount === 0) {
+    try {
+      await addStarterLibraryIfNewPhone();
+    } catch (err) {
+      console.error('Failed to add the starter exercises:', err);
+    }
     document.getElementById('screen-onboarding').hidden = false;
     renderOnboardingScreen(async ({ jumpTo }) => {
       if (jumpTo === 'program-create') {

@@ -96,6 +96,7 @@ Bodyweight + 5 measurements (Upper arm, Chest, Waist, Belly, Thigh — labels on
 
 ### Onboarding + 4 sample programs ✅
 Shown only when there are zero programs: **Start with a sample**, **Paste my own plan** (import), or **Build my own**. Samples: 3-Day Full Body (recommended), 4-Day Push / Pull / Legs + Skill, 5-Day Body-part Split, 4-Day Pull / Push / Legs / Upper (advanced — the owner's routine). A sample loads everything at once, then a review screen offers "Looks good — start training" / "Edit before starting".
+**Starter list:** a new phone (0 exercises, 0 programs) starts with 76 common exercises (52 weighted, 24 calisthenics with levels), each with a muscle group, added before the welcome screen shows. "Build my own" picks from them; a sample reuses the ones it shares (same name, mode and levels), so no movement appears twice. If adding them fails, the welcome screen still works (the error goes to the console only).
 
 ### Import a plan from text ✅
 Paste a plan in the text format of `user-flows.md` Flow 6, review every line, save as a new active program. Rule-based, offline.

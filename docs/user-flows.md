@@ -78,7 +78,7 @@ This is the emotional heart of the app. Built, not deferred.
 
 ## Flow 5: First-run onboarding
 
-1. On first launch with zero programs, show a welcome screen instead of Today: **"Build my own program"** or **"Start with a sample."**
+1. On first launch with zero programs, show a welcome screen instead of Today. If the phone also has zero exercises, the 76-exercise starter list is added first (before the welcome screen shows; a failure goes to the console only and the welcome screen still shows).
 1a. The welcome has three buttons: **Start with a sample**, **Paste my own plan**, **Build my own**.
 2. **Sample path:** pick from 4 programs — 3-Day Full Body (tagged Recommended), 4-Day Push / Pull / Legs + Skill, 5-Day Body-part Split, 4-Day Pull / Push / Legs / Upper (tagged Advanced) → the whole program (exercises, ladders, workouts, targets) loads at once → a review screen lists every day/exercise with "tap to edit," plus "Looks good — start training" or "Edit before starting" (→ Program tab).
 3. **Build-your-own path:** jumps straight into the Program tab with the create-program form open.
@@ -129,7 +129,7 @@ Reached from the gear on Today; back returns to Today. Sections: Backup (items 1
    - If the write fails: "Couldn't restore the backup" notice, everything on the phone is exactly as before, and you stay on the review page.
 3. **Export data (CSV)** → downloads two files (sets, body measurements).
 4. **Check my library** → opening it changes nothing. First, "No muscle group · N" with **Tag muscle groups**, which opens the same tagging sheet as the Today card (Flow 1); closing it refreshes the count ("None — every exercise has a muscle group." when 0, with no button). Then a preview of bodyweight exercises saved as Weighted that would become ladders (new ladder, new target per day, how many past sets get a rung label, a warning if any were logged with added weight), "Maybe bodyweight too" (Weighted, but always 0 kg), "Already correct", and plan exercises missing from this device. If there is something to convert: **1. Download a backup** (JSON of everything) → **2. Convert** (enabled only after the backup) → confirm sheet → done note naming the backup file.
-5. **Erase all my data** → confirm sheet that requires typing ERASE → everything deleted → the app reloads to the welcome screen. If the erase fails, a notice "Couldn't erase your data" says "Nothing was erased. Everything on this phone is exactly as it was." and the app stays on Settings.
+5. **Erase all my data** → confirm sheet that requires typing ERASE → everything deleted → the app reloads to the welcome screen, and the starter list of 76 exercises is added again (Flow 5). If the erase fails, a notice "Couldn't erase your data" says "Nothing was erased. Everything on this phone is exactly as it was." and the app stays on Settings.
 
 ## Flow 8: Quick timer
 

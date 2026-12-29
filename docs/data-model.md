@@ -46,6 +46,7 @@ Indexed on `id, name, mode`.
 - **Mode lock:** the form won't change `mode` once the exercise has any Sets.
 - **Leftover fields:** an exercise converted by Settings → Check my library (weighted → ladder) keeps its old `increment`. Fields of the "other" mode can exist on a record; code must read by `mode`, not by which fields are present.
 - **Name matching:** Import from text matches library exercises by name, ignoring case and punctuation, and the library's mode wins. Loading a sample reuses a library exercise only when name **and** mode match. Both rules are deliberate (decided 2026-12-28).
+- **Starter list:** `starter-exercises.js` holds 76 common exercises (52 weighted, 24 bodyweight ladders and skill-holds), each with one muscle and an `increment` or `rungs`. When the app opens on a phone with **0 exercises and 0 programs**, all 76 are added in one transaction before the welcome screen shows (also after Erase all). It only adds ordinary Exercise records; it never changes or removes one. A starter name counts as already there when a library exercise has the same `normalizeName` (name only, mode ignored, like import). Names it shares with a sample in `seed.js` have the same name, mode and rungs, so loading a sample reuses them.
 
 ### LadderPreset (`db.ladderPresets`)
 ```

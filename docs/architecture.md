@@ -28,8 +28,9 @@ util.js                 constants (MUSCLES, MODES, WEIGHT_INCREMENTS) + isUntagg
                         session blocks (buildChunks, mainItemIndex, targetRepsFor), escapeHtml
 ui.js                   shared UI: line icons, bottom sheet (openSheet), confirmSheet, noticeSheet,
                         mode icons, motion helpers (replayAnimation, countUp, prefersReducedMotion)
-router.js               entry point: opens the DB, shows onboarding or Today, switches tabs, opens
-                        full-screen views (session, quick timer, settings, past workouts)
+router.js               entry point: opens the DB, shows onboarding or Today (on a phone with 0
+                        programs it first adds the starter list, addStarterLibraryIfNewPhone), switches
+                        tabs, opens full-screen views (session, quick timer, settings, past workouts)
 progression.js          the progression engine's loader: getProgressionState() reads an exercise's sessions
                         and sets from Dexie and hands them to the rules; + applyProgression()
 progression-rules.js    the progression engine's rules, pure: judgeProgression, READY_STREAK,
@@ -58,6 +59,9 @@ plan-import-screen.js   import-from-text paste + review screens (Program tab and
 
 — data helpers without a screen —
 seed.js                 the 4 sample programs + loadSampleProgram()
+starter-exercises.js    the 76-exercise starter list + addStarterLibraryIfNewPhone (0 exercises and 0
+                        programs), listMissingStarterExercises, addMissingStarterExercises (name match
+                        by normalizeName; only adds). Names shared with seed.js must stay identical
 presets.js              ladder presets (list / save)
 export.js               CSV export (two files: sets, body metrics)
 backup.js               the JSON backup file: BACKUP_TABLES, downloadFullBackup, readBackupFile (checks a
@@ -128,7 +132,7 @@ Files leave the device only when the owner taps a download: CSV export (two `.cs
 - **Reuse `util.js` and `ui.js`** rather than writing parallel helpers.
 - **Styling lives in `style.css`.** A `style="…"` attribute is allowed only for a value worked out while the app runs, never for fixed styling. Three do this on purpose: the level-up particles' direction, colour and delay (`session.js`), the PR rows' slide-in order (`session.js`), and each muscle bar's length (`progress-screen.js`).
 - **Security rule (Content-Security-Policy, in `index.html`):** `default-src 'self'`; scripts from this site only and never inline (no `<script>` blocks, no `on…=""` attributes); styles may be inline; images from self or `data:`; no outside connections. So: no CDNs, no external fonts or APIs. New scripts get their own `.js` file.
-- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v10`) whenever that list changes. A missing file breaks the app offline.
+- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v11`) whenever that list changes. A missing file breaks the app offline.
 
 ## Offline
 
