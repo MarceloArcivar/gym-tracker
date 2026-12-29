@@ -60,6 +60,11 @@ async function renderOverview() {
   }
 
   const workouts = await getWorkoutsForProgram(program.id);
+  const others = (await db.programs.toArray())
+    .filter((p) => p.id !== program.id)
+    .sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || '') || (b.modifiedAt || 0) - (a.modifiedAt || 0));
+  const dayCounts = {};
+  for (const w of await db.workouts.toArray()) dayCounts[w.programId] = (dayCounts[w.programId] || 0) + 1;
 
   section().innerHTML = `
     <div class="eyebrow">Active program</div>
@@ -77,6 +82,14 @@ async function renderOverview() {
     }
     <button type="button" class="btn btn-ghost p-add-day" id="p-add-day">${icon('plus')}Add a day</button>
     <button type="button" class="btn btn-soft" id="p-import">${icon('note')}Import a new program from text</button>
+    ${others.length === 0 ? '' : `
+      <div class="section-label">Other programs</div>
+      <div class="card list-card">${others.map((p) => `
+        <div class="lrow">
+          <span class="tt"><span class="a">${escapeHtml(p.name)}</span><span class="b">Started ${escapeHtml(humanDate(p.startedAt))} · ${plural(dayCounts[p.id] || 0, 'day')}</span></span>
+        </div>
+      `).join('')}</div>
+    `}
     <div class="card soon-card" aria-disabled="true">
       <div><div class="soon-title">Revise program</div><div class="soon-sub">Coming later</div></div>
       <span class="pill pill-line">Soon</span>
