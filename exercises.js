@@ -4,7 +4,8 @@ import { db, createExercise, updateExercise, deleteExercise, getExerciseUsage } 
 import { listLadderPresets, saveLadderPreset } from './presets.js';
 import { renderExerciseHistoryScreen, resetExerciseHistory } from './exercise-history.js';
 import { MUSCLES, MODES, WEIGHT_INCREMENTS, escapeHtml, modeLabel, plural, isUntagged } from './util.js';
-import { icon, modeIconHtml, confirmSheet } from './ui.js';
+import { icon, modeIconHtml, confirmSheet, noticeSheet } from './ui.js';
+import { listMissingStarterExercises, addMissingStarterExercises } from './starter-exercises.js';
 
 const section = () => document.getElementById('screen-exercises');
 
@@ -21,6 +22,7 @@ let blockedMessage = null; // set when a delete is blocked; shown once, then cle
 let historyExerciseId = null;
 let formReturnsTo = 'list'; // 'list' | 'history' — where Cancel/Save go back to
 let historyReturn = null; // { label, onBack } when history was opened from another tab (Progress)
+let addingCommon = false;
 
 export function openExerciseHistory(exerciseId, { backLabel, onBack }) {
   view = 'history';
@@ -80,6 +82,7 @@ async function renderList() {
       : `<div class="card list-card" id="ex-list">${filtered.map(exerciseRowHtml).join('')}</div>`
     }
     <button type="button" class="btn ex-new" id="ex-new">${icon('plus')}New exercise</button>
+    <button type="button" class="btn btn-soft" id="ex-add-common">Add common exercises</button>
   `;
 
   blockedMessage = null;
@@ -108,6 +111,57 @@ async function renderList() {
     });
   });
   document.getElementById('ex-new').addEventListener('click', () => openForm(null, 'list'));
+  document.getElementById('ex-add-common').addEventListener('click', handleAddCommon);
+}
+
+const NOTHING_TO_ADD = {
+  title: 'Nothing to add',
+  message: 'Your library already has every common exercise. Nothing was changed.'
+};
+
+async function handleAddCommon() {
+  if (addingCommon) return;
+  addingCommon = true;
+  try {
+    let missing;
+    try {
+      missing = await listMissingStarterExercises();
+    } catch (err) {
+      console.error(err);
+      await noticeSheet({ title: 'Couldn\'t check your library', message: 'Nothing was changed. Please try again.' });
+      return;
+    }
+    if (missing.length === 0) {
+      await noticeSheet(NOTHING_TO_ADD);
+      return;
+    }
+    const n = missing.length;
+    const names = missing.map((s) => s.name);
+    const nameText = n <= 10 ? names.join(', ') : `${names.slice(0, 8).join(', ')} and ${n - 8} more`;
+    const ok = await confirmSheet({
+      title: `Add ${plural(n, 'common exercise')}?`,
+      message: `${nameText}. Exercises you already have are skipped (capitals and punctuation don't matter, but a different spelling counts as new). Nothing you already have is changed, and your workouts and history aren't touched.`,
+      confirmLabel: `Add ${plural(n, 'exercise')}`,
+      cancelLabel: 'Cancel'
+    });
+    if (!ok) return;
+    let added;
+    try {
+      added = await addMissingStarterExercises();
+    } catch (err) {
+      console.error(err);
+      await noticeSheet({ title: 'Couldn\'t add the exercises', message: 'Nothing was added. Your library is exactly as it was. Please try again.' });
+      return;
+    }
+    await renderList();
+    if (added === 0) {
+      await noticeSheet(NOTHING_TO_ADD);
+    } else {
+      await noticeSheet({ title: `Added ${plural(added, 'exercise')}`, message: 'They\'re in your library now, ready to add to a day. Nothing else was changed.' });
+    }
+  } finally {
+    addingCommon = false;
+  }
 }
 
 function exerciseRowHtml(ex) {
