@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progression engine — scenario check</title>
+<style>
+  body { font: 14px/1.4 -apple-system, system-ui, sans-serif; margin: 16px; color: #1d2a24; }
+  h1 { font-size: 18px; }
+  .summary { font-size: 16px; font-weight: 600; padding: 8px 12px; background: #eef4ef; border-radius: 8px; display: inline-block; }
+  .summary:empty { display: none; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 8px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #e2e6e3; vertical-align: top; }
+  th { font-size: 12px; color: #5b6b62; font-weight: 600; }
+  tr.pass td { background: #e6f4ea; }
+  tr.pass td.verdict { color: #1e6b34; font-weight: 600; }
+  tr.fail td { background: #fde8e8; color: #9b1c1c; }
+  tr.fail td.verdict { font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Progression engine — scenario check</h1>
+<p>Dev-only page. Runs the test scenarios from <code>progression-engine.md</code> §7 through the app's real judging code (<code>progression-rules.js</code>), using made-up workouts kept in memory. It never opens or changes the app's data.</p>
+<p><button id="run" type="button">Run all scenarios</button></p>
+<div id="summary" class="summary"></div>
+<div id="out"></div>
+<script type="module" src="./engine-test.js"></script>
+</body>
+</html>
