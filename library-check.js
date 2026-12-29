@@ -1,7 +1,7 @@
-// Read-only check of the user's library against the proposed calisthenics conversion.
-// Nothing in this file writes to the database.
+// Checks the user's library against the proposed calisthenics conversion.
+// checkLibrary only reads; convertLibrary writes the conversion.
 import { db } from './db.js';
-import { MODES, todayString } from './util.js';
+import { MODES } from './util.js';
 
 const PUSH_UP_RUNGS = ['Incline', 'Knee', 'Standard', 'Diamond', 'Archer', 'Pseudo-planche'];
 
@@ -56,24 +56,6 @@ export async function checkLibrary() {
   const found = new Set(exercises.map((e) => key(e.name)));
   const missing = CONVERSION_PLAN.filter((p) => !found.has(key(p.name))).map((p) => p.name);
   return { toConvert, alreadyDone, maybe, missing, total: exercises.length };
-}
-
-export async function downloadFullBackup() {
-  const tables = ['programs', 'workouts', 'exercises', 'ladderPresets', 'sessions', 'sets', 'bodyMetrics'];
-  const data = {};
-  for (const t of tables) data[t] = await db[t].toArray();
-  const stamp = todayString();
-  const filename = `gym-tracker-backup-${stamp}.json`;
-  const blob = new Blob([JSON.stringify({ app: 'gym-tracker', schema: 1, savedAt: Date.now(), data })], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-  return filename;
 }
 
 // Adds ladder information alongside what's there; never removes a field, so the

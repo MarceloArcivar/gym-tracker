@@ -3,7 +3,8 @@
 import { eraseAllData } from './db.js';
 import { exportAllDataAsCsv } from './export.js';
 import { icon, confirmSheet, noticeSheet, modeIconHtml } from './ui.js';
-import { checkLibrary, downloadFullBackup, convertLibrary } from './library-check.js';
+import { checkLibrary, convertLibrary } from './library-check.js';
+import { downloadFullBackup } from './backup.js';
 import { getUntaggedExercises, openMuscleTaggingSheet } from './muscle-tagging.js';
 import { escapeHtml, plural, modeLabel } from './util.js';
 
@@ -29,6 +30,10 @@ function render(onBack) {
 
     <div class="section-label">Backup</div>
     <div class="card">
+      <button type="button" class="btn btn-soft" id="st-backup">Download a full backup</button>
+      <div class="note">Saves everything on this phone as one file that you can restore later.</div>
+    </div>
+    <div class="card">
       <button type="button" class="btn btn-soft" id="st-export">Export data (CSV)</button>
       <div class="note">Downloads your full workout log and body measurements as two CSV files.</div>
     </div>
@@ -42,12 +47,20 @@ function render(onBack) {
     <div class="section-label">Danger zone</div>
     <div class="card">
       <button type="button" class="btn btn-ghost btn-clay" id="st-erase">Erase all my data</button>
-      <div class="note">Permanently deletes every program, workout, exercise, logged set and measurement on this device. Export a backup first if you want to keep it.</div>
+      <div class="note">Permanently deletes every program, workout, exercise, logged set and measurement on this device. Download a full backup first if you want to keep it.</div>
     </div>
   `;
 
   document.getElementById('st-back').addEventListener('click', () => onBack());
   document.getElementById('st-check').addEventListener('click', () => { view = 'check'; render(onBack); });
+  document.getElementById('st-backup').addEventListener('click', async () => {
+    try {
+      await downloadFullBackup();
+    } catch (err) {
+      console.error('Backup failed:', err);
+      noticeSheet({ title: "Couldn't create the backup", message: 'Nothing was changed. Please try again.' });
+    }
+  });
   document.getElementById('st-export').addEventListener('click', async () => {
     try {
       await exportAllDataAsCsv();
