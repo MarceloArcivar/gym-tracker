@@ -29,8 +29,9 @@ util.js                 constants (MUSCLES, MODES, WEIGHT_INCREMENTS) + isUntagg
 ui.js                   shared UI: line icons, bottom sheet (openSheet), confirmSheet, noticeSheet,
                         mode icons, motion helpers (replayAnimation, countUp, prefersReducedMotion)
 router.js               entry point: opens the DB, shows onboarding or Today (on a phone with 0
-                        programs it first adds the starter list, addStarterLibraryIfNewPhone), switches
-                        tabs, opens full-screen views (session, quick timer, settings, past workouts)
+                        programs and 0 exercises it first adds the starter list,
+                        addStarterLibraryIfNewPhone), switches tabs, opens full-screen views
+                        (session, quick timer, settings, past workouts)
 progression.js          the progression engine's loader: getProgressionState() reads an exercise's sessions
                         and sets from Dexie and hands them to the rules; + applyProgression()
 progression-rules.js    the progression engine's rules, pure: judgeProgression, READY_STREAK,
