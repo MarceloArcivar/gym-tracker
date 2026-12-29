@@ -96,6 +96,9 @@ Left out when import was built (2026-12-27):
 ### Fix a wrong code comment in `library-check.js`
 - The header comment says "Nothing in this file writes to the database", but `convertLibrary()` in the same file writes. Found while planning muscle groups (2026-12-28). One-line fix.
 
+### Fix an out-of-date code comment in `programs.js`
+- The header comment says "Program screen: active program header, its days, create-program form." but doesn't mention the **Other programs** list with **Make active** (added 2026-12-29, switch-program). One-line fix.
+
 ### Exercise form forgets a just-picked muscle
 - In New / Edit exercise, tapping a Mode chip, adding/removing a rung or loading a ladder preset redraws the form from the saved exercise, so a muscle you just picked in **Primary muscle** (but haven't saved) goes back to the saved one, or to "Pick muscle". Old behaviour (it used to snap to Chest); nothing is saved wrongly, you just re-pick it. Found during muscle groups (2026-12-28). Likely fix: keep the picked muscle in a module-scoped variable in `exercises.js`, like the form's name.
 
