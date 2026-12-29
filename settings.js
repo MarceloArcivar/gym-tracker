@@ -142,7 +142,13 @@ function render(onBack) {
       requireText: 'ERASE'
     });
     if (!ok) return;
-    await eraseAllData();
+    try {
+      await eraseAllData();
+    } catch (err) {
+      console.error('Erase failed:', err);
+      noticeSheet({ title: "Couldn't erase your data", message: 'Nothing was erased. Everything on this phone is exactly as it was.' });
+      return;
+    }
     location.reload();
   });
 }

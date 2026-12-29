@@ -90,9 +90,6 @@ Left out when import was built (2026-12-27):
 ### Finish moving inline styles to `style.css`
 - Two `style="…"` attributes remain in `session.js` (the gradual migration agreed on 2026-12-21).
 
-### Erase all has no error notice
-- In `settings.js`, "Erase all my data" calls `eraseAllData()` with no try/catch, so if it ever fails nothing tells you (every other weighty action shows a `noticeSheet`). Older than restore-backup; found by QA there (2026-12-29). Small fix: wrap it like Restore's failure notice.
-
 ### Fix an out-of-date code comment in `programs.js`
 - The header comment says "Program screen: active program header, its days, create-program form." but doesn't mention the **Other programs** list with **Make active** (added 2026-12-29, switch-program). One-line fix.
 
