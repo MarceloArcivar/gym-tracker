@@ -1,4 +1,4 @@
-// Program screen: active program header, its days, create-program form.
+// Program screen: active program header, its days, import-a-plan button, Other programs list (Make active), create-program form.
 import { db, getActiveProgram, createProgram, setActiveProgram, getWorkoutsForProgram, createWorkout, getInProgressSession } from './db.js';
 import { renderWorkoutEditor } from './workouts.js';
 import { renderPlanImportScreen } from './plan-import-screen.js';
