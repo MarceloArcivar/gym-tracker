@@ -3,7 +3,7 @@ import { db, getActiveProgram, createProgram, setActiveProgram, getWorkoutsForPr
 import { renderWorkoutEditor } from './workouts.js';
 import { renderPlanImportScreen } from './plan-import-screen.js';
 import { escapeHtml, todayString, humanDate, plural } from './util.js';
-import { icon } from './ui.js';
+import { icon, confirmSheet, noticeSheet } from './ui.js';
 
 const section = () => document.getElementById('screen-program');
 
@@ -87,6 +87,7 @@ async function renderOverview() {
       <div class="card list-card">${others.map((p) => `
         <div class="lrow">
           <span class="tt"><span class="a">${escapeHtml(p.name)}</span><span class="b">Started ${escapeHtml(humanDate(p.startedAt))} · ${plural(dayCounts[p.id] || 0, 'day')}</span></span>
+          <button type="button" class="btn btn-soft btn-small" data-make-active="${p.id}">Make active</button>
         </div>
       `).join('')}</div>
     `}
@@ -103,6 +104,12 @@ async function renderOverview() {
       renderProgramScreen();
     });
   });
+  section().querySelectorAll('[data-make-active]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = others.find((p) => p.id === btn.dataset.makeActive);
+      if (next) switchTo(next, program);
+    });
+  });
   document.getElementById('p-import').addEventListener('click', openImport);
   document.getElementById('p-add-day').addEventListener('click', async () => {
     const workout = await createWorkout({ programId: program.id, name: `Day ${workouts.length + 1}` });
@@ -110,6 +117,25 @@ async function renderOverview() {
     view = 'day';
     renderProgramScreen();
   });
+}
+
+async function switchTo(next, current) {
+  const currentName = next.name === current.name ? 'Your current program' : current.name;
+  const ok = await confirmSheet({
+    title: `Switch to ${next.name}?`,
+    message: `${next.name} becomes your active program, so Today and Progress use its days and weekly goal. ${currentName} is kept, and you can switch back to it from this list any time. No workouts are changed.`,
+    confirmLabel: 'Switch program',
+    cancelLabel: 'Cancel'
+  });
+  if (!ok) return;
+  try {
+    await setActiveProgram(next.id);
+  } catch (err) {
+    console.error(err);
+    await noticeSheet({ title: "Couldn't switch program", message: 'Nothing was changed. Please try again.' });
+  }
+  window.scrollTo(0, 0);
+  renderProgramScreen();
 }
 
 function openImport() {
