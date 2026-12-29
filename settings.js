@@ -1,6 +1,7 @@
 // Settings: reached from the gear on Today. Holds the rare, weighty actions
-// (CSV export, erase everything) so they aren't on an everyday tab.
-import { eraseAllData } from './db.js';
+// (full backup and restore, CSV export, library check, erase everything) so
+// they aren't on an everyday tab.
+import { eraseAllData, replaceAllData } from './db.js';
 import { exportAllDataAsCsv } from './export.js';
 import { icon, confirmSheet, noticeSheet, modeIconHtml } from './ui.js';
 import { checkLibrary, convertLibrary } from './library-check.js';
@@ -208,9 +209,29 @@ function renderRestore(onBack) {
     renderRestore(onBack);
   });
 
-  document.getElementById('rs-replace').addEventListener('click', () => {
+  document.getElementById('rs-replace').addEventListener('click', async () => {
     if (phoneHasData && !phoneBackupFile) return;
-    noticeSheet({ title: 'Not built yet', message: 'Restoring is added in the next step. Nothing was changed.' });
+    const saved = savedText(backup.savedAt);
+    const what = `${plural(fileCounts.programs, 'program')}, ${plural(fileCounts.workouts, 'workout')} and ${plural(fileCounts.loggedSets, 'logged set')}`;
+    const ok = await confirmSheet({
+      title: 'Replace everything on this phone?',
+      message: saved === 'Unknown'
+        ? `Everything on this phone will be deleted and replaced with this backup: ${what}. This can't be undone.`
+        : `Everything on this phone will be deleted and replaced with the backup saved ${saved}: ${what}. This can't be undone.`,
+      confirmLabel: 'Replace everything',
+      danger: true,
+      requireText: 'RESTORE'
+    });
+    if (!ok) return;
+    try {
+      await replaceAllData(backup.data);
+    } catch (err) {
+      console.error('Restore failed:', err);
+      noticeSheet({ title: "Couldn't restore the backup", message: 'Nothing was changed. Everything on this phone is exactly as it was.' });
+      return;
+    }
+    await noticeSheet({ title: 'Backup restored', message: 'This phone now has exactly what was in the backup. The app reloads when you close this.' });
+    location.reload();
   });
 }
 

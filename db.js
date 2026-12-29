@@ -262,8 +262,9 @@ export async function clearSet(id) {
   });
 }
 
-// The only delete of set rows besides eraseAllData. Safe because no set is logged
-// and the whole session goes with them, so no counting inside a session can shift.
+// The only delete of set rows besides eraseAllData and replaceAllData. Safe because
+// no set is logged and the whole session goes with them, so no counting inside a
+// session can shift.
 export async function deleteEmptySession(sessionId) {
   await db.transaction('rw', db.sessions, db.sets, async () => {
     const sets = await db.sets.where('sessionId').equals(sessionId).toArray();
@@ -310,7 +311,7 @@ export async function deleteBodyMetric(id) {
 // ---------- Erase everything ----------
 
 // Wipes every table. Used only behind an explicit, typed confirmation in the
-// UI — see body.js. Irreversible; there is no soft-delete anywhere in this app.
+// UI — see settings.js. Irreversible; there is no soft-delete anywhere in this app.
 export async function eraseAllData() {
   await db.transaction('rw', db.programs, db.workouts, db.exercises, db.ladderPresets, db.sessions, db.sets, db.bodyMetrics, async () => {
     await Promise.all([
@@ -322,5 +323,18 @@ export async function eraseAllData() {
       db.sets.clear(),
       db.bodyMetrics.clear()
     ]);
+  });
+}
+
+// Restore: replaces every table with a backup's records, written exactly as
+// saved. One transaction, so any failure rolls back and leaves the device as it
+// was. That only holds with no try/catch and no non-Dexie await in here.
+export async function replaceAllData(data) {
+  const tables = ['programs', 'workouts', 'exercises', 'ladderPresets', 'sessions', 'sets', 'bodyMetrics'];
+  await db.transaction('rw', db.programs, db.workouts, db.exercises, db.ladderPresets, db.sessions, db.sets, db.bodyMetrics, async () => {
+    for (const t of tables) {
+      await db[t].clear();
+      await db[t].bulkPut(data[t]);
+    }
   });
 }
