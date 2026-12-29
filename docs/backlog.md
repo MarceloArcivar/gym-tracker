@@ -87,6 +87,4 @@ Left out when import was built (2026-12-27):
 
 ## Housekeeping
 
-### Finish moving inline styles to `style.css`
-- Two `style="…"` attributes remain in `session.js` (the gradual migration agreed on 2026-12-21).
-
+None open right now.
