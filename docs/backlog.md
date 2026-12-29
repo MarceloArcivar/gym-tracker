@@ -35,11 +35,6 @@ None open right now.
 
 ## Ready
 
-### Engine test page (recommended before the next engine change)
-- **What:** a dev check page, like `plan-import-test.html`, that runs every scenario in `progression-engine.md` §7 against the real engine in the browser and shows pass/fail per scenario with one click.
-- **Why:** nothing in the app can be tested automatically today. QA only reads code, and the owner tests by hand with fake data. A wrong change to the engine would be hard to spot, so build this before any story that edits `progression.js` or `progression-engine.md`. Agreed in the clear-set retro (2026-12-28); not built before Story 2 because that story left the engine untouched (2026-12-28).
-- **Known so far:** `progression.js` reads Dexie directly (`getProgressionState` loads the exercise, workout, sessions and sets itself), so the page needs either a separate test database it fills and wipes, or the judging logic split into a pure function the page can feed. The architect should recommend one. Dev page only: not added to `SHELL_FILES`, like `plan-import-test.html`.
-
 ### Switch back to an older program
 - Creating or importing a program makes it active and leaves the old one **inactive**, but there is **no screen to make an old program active again**. Its data is kept; it just can't be reached.
 - Wanted: a list of the other programs on the Program tab, each with a "Make active" action (`setActiveProgram()` already exists in `db.js`).

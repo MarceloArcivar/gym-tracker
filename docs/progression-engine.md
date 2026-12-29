@@ -1,6 +1,6 @@
 # Progression Engine — Exact Ruleset
 
-> This is the north-star feature. `progression.js` implements it **exactly** as specified here — any change to the rules is made here first, then in the code, in the same commit, with a test scenario in §7. Everything below is computed **lazily** from the `sets` log every time it's viewed — **nothing about progression state is ever stored**. No new tables, no new fields. If you think you need to store progression state, stop and re-read this: you don't.
+> This is the north-star feature. `progression-rules.js` implements it **exactly** as specified here (`progression.js` loads the data for it from the database and applies a level-up) — any change to the rules is made here first, then in the code, in the same commit, with a test scenario in §7. Everything below is computed **lazily** from the `sets` log every time it's viewed — **nothing about progression state is ever stored**. No new tables, no new fields. If you think you need to store progression state, stop and re-read this: you don't.
 
 ---
 
@@ -33,7 +33,7 @@ Evaluate in this order; the first match wins. All counts are in **qualifying ses
 
 4. **Holding** — anything else (fewer than 3 clean sessions in a row, still building up). → **No nudge** mid-workout. The history view may show calm progress ("2 of 3 clean sessions at 60 kg"); this is display only and never interrupts.
 
-> **Thresholds (decided 2026-12-21):** `READY_STREAK = 3`, `PLATEAU_SESSIONS = 5`. Previously 5 and 6 — with each workout day trained once a week that meant ~5 weeks per step, so the level-up almost never fired. They are named constants in `progression.js`.
+> **Thresholds (decided 2026-12-21):** `READY_STREAK = 3`, `PLATEAU_SESSIONS = 5`. Previously 5 and 6 — with each workout day trained once a week that meant ~5 weeks per step, so the level-up almost never fired. They are named constants in `progression-rules.js`.
 
 > Weighted and laddered use the **same** four states. The only difference is what "progress" looks like in the suggestion: +increment kg vs. next rung.
 
@@ -65,7 +65,7 @@ A session in which **any planned set of the exercise was skipped** (`skipped ===
 Mid-session swap re-targets not-yet-logged sets to a different exercise (`Set.exerciseId` differs from the workout's planned exercise). **The swapped-in exercise's sets DO count toward that new exercise's progression streak, on the workout day the swap happened.**
 
 - So if you swap "Dips" in for "Bench" on Push A and complete Dips at target, that counts as a qualifying session for **Dips on Push A**.
-- The original (swapped-out) exercise's remaining sets are marked skipped → per §4, that session is ignored for the original exercise (doesn't count, doesn't reset). Correct and intended.
+- The original (swapped-out) exercise's not-yet-logged rows are **re-targeted** to the new exercise (same rows, `exerciseId` changed), not marked skipped. The original's block then has fewer rows than were planned, so that session is ignored for the original exercise (§5b: the planned-set count no longer matches): it doesn't count and doesn't reset, the same outcome as a skip (§4). Correct and intended.
 - Practical note for the query: group by `(Set.exerciseId, Session.workoutId)` — this naturally gives swapped-in sets a home on the right day for the right exercise.
 
 ---
@@ -94,6 +94,8 @@ Every nudge must **explain itself** — name the sessions/streak that justify it
 
 Build data that reproduces each, then confirm the state:
 
+**Dev check page:** `engine-test.html` runs every scenario below through the engine's judging code (`progression-rules.js`) with made-up data in memory, and shows PASS or FAIL for each plus "N / N passed". Their data and expected results are in `engine-test-scenarios.js`: a new scenario here must be added there too, in the same commit. After an engine change, reload the page **twice** before trusting a result: the offline cache serves the previous engine code on the first reload. `engine-test.html?show-fail` adds one deliberate FAIL row (not counted) to show the page can fail. The page doesn't run the Dexie loader in `progression.js` or `applyProgression`.
+
 1. **Ready (weighted):** 3 sessions of an exercise on one day, all sets at ≥ target weight×reps, same weight → **Ready to progress**, suggests +increment.
 2. **Ready (skill):** 3 sessions at rung "Straddle", all holds ≥ target duration → **Ready to progress**, suggests next rung. Celebration fires once.
 3. **Holding:** 2 clean sessions only → **no nudge** (history shows "2 of 3").
@@ -114,11 +116,11 @@ Build data that reproduces each, then confirm the state:
 
 ---
 
-## 8. How the code applies these rules (`progression.js`)
+## 8. How the code applies these rules (`progression-rules.js`, `progression.js`)
 
 Details the rules above leave open, recorded so the code and this doc stay in step.
 
-- **Entry point:** `getProgressionState(exerciseId, workoutId)` returns `{ state: 'ready'|'holding'|'plateau'|'regression', level, justification?, suggestion?, cleanStreak?, needed? }`. `applyProgression(exerciseId, workoutId, suggestion)` writes the new weight or rung into that day's **Workout template** (main block only, §5b). It is the only thing the engine ever writes.
+- **Entry point:** `getProgressionState(exerciseId, workoutId)` (in `progression.js`) loads the exercise, the day's workout, the sessions that have sets of this exercise and the sets it needs from the database, and hands them to `judgeProgression` (in `progression-rules.js`), which decides. It returns `{ state: 'ready'|'holding'|'plateau'|'regression', level, justification?, suggestion?, cleanStreak?, needed? }`. `applyProgression(exerciseId, workoutId, suggestion)` writes the new weight or rung into that day's **Workout template** (main block only, §5b). It is the only thing the engine ever writes.
 - **Which sessions are looked at:** every session of this workout day that has sets of this exercise. A session is only eligible once **all** of its main-block sets for this exercise are done or skipped. A workout left open is ignored until it's resolved. One abandoned without "Finish workout" keeps its unlogged sets forever, so it is ignored for that exercise, which is the same outcome as §4.
 - **Order:** most recent first, by session `date`, then by the latest set write on the same date.
 - **Performance for Regression (§2 rule 1):** the session total. Weighted = sum of weight × reps over the sets; bodyweight ladder = total reps; skill-hold = total seconds.

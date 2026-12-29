@@ -170,8 +170,8 @@ UI state, timers, the sound on/off toggle, progression state, PRs, weekly counts
 
 | Constant | Value | Where |
 |---|---|---|
-| `READY_STREAK` | 3 clean sessions | `progression.js` |
-| `PLATEAU_SESSIONS` | 5 sessions | `progression.js` |
+| `READY_STREAK` | 3 clean sessions | `progression-rules.js` |
+| `PLATEAU_SESSIONS` | 5 sessions | `progression-rules.js` |
 | `STALE_SESSION_MS` | 12 h | `db.js` |
 | `MIN_SETS` | 3 done sets to count as a workout | `progress.js` |
 | `DEFAULT_REST_MS` | 2:00 | `session.js` |

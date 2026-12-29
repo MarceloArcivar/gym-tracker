@@ -24,13 +24,16 @@ util.js                 constants (MUSCLES, MODES, WEIGHT_INCREMENTS) + isUntagg
                         formatSet, formatSetsSummary, isAddedLoad), set ranking (compareSets, bestSet,
                         setScore, isLevelUp, findPrs: PRs at the time per session, mirrors Exercise
                         History's PR tag, keep the two in step), session comparison (compareSessions: mirrors the engine's
-                        sessionPerformance in progression.js, keep the two in step),
+                        sessionPerformance in progression-rules.js, keep the two in step),
                         session blocks (buildChunks, mainItemIndex, targetRepsFor), escapeHtml
 ui.js                   shared UI: line icons, bottom sheet (openSheet), confirmSheet, noticeSheet,
                         mode icons, motion helpers (replayAnimation, countUp, prefersReducedMotion)
 router.js               entry point: opens the DB, shows onboarding or Today, switches tabs, opens
                         full-screen views (session, quick timer, settings, past workouts)
-progression.js          the progression engine (pure reads of the sets log) + applyProgression()
+progression.js          the progression engine's loader: getProgressionState() reads an exercise's sessions
+                        and sets from Dexie and hands them to the rules; + applyProgression()
+progression-rules.js    the progression engine's rules, pure: judgeProgression, READY_STREAK,
+                        PLATEAU_SESSIONS (no DB, no DOM; also run by engine-test.html)
 progress.js             weekly consistency + "last workout" figures for Today; exports countsAsWorkout
                         (the ≥ 3 logged sets rule, also used by Past workouts), periodStart (the Monday
                         that starts a 1- or 4-week period) and countTrainedDays (days trained since a
@@ -67,6 +70,9 @@ set-editor.js           shared Edit set page (renderSetEditor): edit, mark skipp
 
 — dev / reference (not loaded by the app) —
 plan-import-test.html   dev check page: runs plan-import.js against sample text
+engine-test.html        dev check page: runs every progression-engine.md §7 scenario through
+engine-test.js          progression-rules.js with in-memory data (never loads db.js or Dexie);
+engine-test-scenarios.js  the scenarios as data; ?show-fail adds one deliberate FAIL row
 mockups.html            original visual mockups
 docs/                   these documents (architecture-explainer.html = plain-language explainer for the owner)
 ```
@@ -119,7 +125,7 @@ Files leave the device only when the owner taps a download: CSV export (two `.cs
 - **Wrap writes the user triggers** in try/catch and show a `noticeSheet` that says what did or didn't change.
 - **Reuse `util.js` and `ui.js`** rather than writing parallel helpers.
 - **Security rule (Content-Security-Policy, in `index.html`):** `default-src 'self'`; scripts from this site only and never inline (no `<script>` blocks, no `on…=""` attributes); styles may be inline; images from self or `data:`; no outside connections. So: no CDNs, no external fonts or APIs. New scripts get their own `.js` file.
-- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v8`) whenever that list changes. A missing file breaks the app offline.
+- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v9`) whenever that list changes. A missing file breaks the app offline.
 
 ## Offline
 

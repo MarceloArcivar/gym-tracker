@@ -70,7 +70,7 @@ The full decision log is in `CLAUDE.md` → *Decisions made*.
 |---|---|
 | a screen's behaviour | `user-flows.md`, `requirements.md`, `design-spec.md` (layout) |
 | a record's fields or a rule about stored data | `data-model.md` (+ say so before building) |
-| progression rules | `progression-engine.md` first, including a §7 scenario |
+| progression rules | `progression-engine.md` first, including a §7 scenario; add the same scenario to `engine-test-scenarios.js` |
 | files, modules, imports, offline cache | `architecture.md`, `sw.js` `SHELL_FILES` + `CACHE_NAME` |
 | a new question or decision | `open-questions.md` / `CLAUDE.md` decision log |
 
@@ -82,7 +82,7 @@ The full decision log is in `CLAUDE.md` → *Decisions made*.
 
 - **Serve the folder** (`python3 -m http.server`) and open it in a browser; no console errors.
 - **The owner tests by hand** on the phone, using the exact steps given. Remember the offline cache: a deployed change appears on the **second** reload.
-- **Engine changes:** every scenario in `progression-engine.md` §7 must still give the stated result.
+- **Engine changes:** open `engine-test.html` (dev check page, e.g. http://localhost:8000/engine-test.html), reload it **twice** (the offline cache serves the previous engine code on the first reload), tap **Run all scenarios**: every scenario in `progression-engine.md` §7 must show PASS and the summary must read "N / N passed". A new §7 scenario is added to `engine-test-scenarios.js` in the same commit. To see that the page really shows a failure, open `engine-test.html?show-fail`: it adds one deliberate FAIL row, not counted in the summary. The page works on made-up data in memory and never touches the app's data. It checks the judging code (`progression-rules.js`), not the short Dexie loader in `progression.js`; if that loader changes, also check progression results in the app by hand.
 - **Plan parser changes:** open `plan-import-test.html` (dev check page).
 - **Logging changes:** log a full session in all three modes, close the app mid-workout, reopen: nothing lost; logging a pre-filled weighted set still takes ≤ 2 taps.
 - **Offline:** with the device offline and the tab closed, the bookmarked URL still loads and runs.
