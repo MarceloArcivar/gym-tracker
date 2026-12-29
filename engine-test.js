@@ -66,26 +66,43 @@ function lines(parts, texts) {
   return parts.map((p, i) => `<div>${p.label ? `${escapeHtml(p.label)}: ` : ''}${escapeHtml(texts[i])}</div>`).join('');
 }
 
-function run() {
-  let passed = 0;
-  let rows = '';
-  for (const scenario of SCENARIOS) {
-    let outcome;
-    try {
-      outcome = runScenario(scenario);
-    } catch (err) {
-      console.error(`Engine check failed on scenario ${scenario.n}:`, err);
-      outcome = { pass: false, outcomes: scenario.parts.map(() => ({ actual: `Error: ${err?.message ?? err}` })) };
-    }
-    if (outcome.pass) passed++;
-    rows += `<tr class="${outcome.pass ? 'pass' : 'fail'}">
+function checkScenario(scenario) {
+  let outcome;
+  try {
+    outcome = runScenario(scenario);
+  } catch (err) {
+    console.error(`Engine check failed on scenario ${scenario.n}:`, err);
+    outcome = { pass: false, outcomes: scenario.parts.map(() => ({ actual: `Error: ${err?.message ?? err}` })) };
+  }
+  const row = `<tr class="${outcome.pass ? 'pass' : 'fail'}">
       <td>${escapeHtml(String(scenario.n))}</td>
       <td>${escapeHtml(scenario.name)}</td>
       <td>${lines(scenario.parts, scenario.parts.map((p) => p.expectText))}</td>
       <td>${lines(scenario.parts, outcome.outcomes.map((o) => o.actual))}</td>
       <td class="verdict">${outcome.pass ? 'PASS' : 'FAIL'}</td>
     </tr>`;
+  return { pass: outcome.pass, row };
+}
+
+// Scenario 1's data with a wrong expectation, so the page can be seen to show a FAIL.
+function deliberateFailure() {
+  const part = SCENARIOS.find((s) => s.n === 1).parts[0];
+  return {
+    n: '—',
+    name: 'Deliberate failure (not counted): scenario 1 with a wrong expectation, must show FAIL',
+    parts: [{ ...part, expect: { state: 'holding' }, expectText: 'Holding (wrong on purpose)' }]
+  };
+}
+
+function run() {
+  let passed = 0;
+  let rows = '';
+  for (const scenario of SCENARIOS) {
+    const { pass, row } = checkScenario(scenario);
+    if (pass) passed++;
+    rows += row;
   }
+  if (new URLSearchParams(location.search).has('show-fail')) rows += checkScenario(deliberateFailure()).row;
   document.getElementById('summary').textContent = `${passed} / ${SCENARIOS.length} passed`;
   document.getElementById('out').innerHTML = `<table>
     <tr><th>#</th><th>Scenario</th><th>Expected</th><th>Actual</th><th>Result</th></tr>

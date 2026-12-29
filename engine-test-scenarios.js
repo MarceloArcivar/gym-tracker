@@ -6,7 +6,9 @@ import { MODES } from './util.js';
 const BENCH = { id: 'bench', name: 'Bench press', mode: MODES.WEIGHTED, increment: 2.5 };
 const DIPS = { id: 'dips', name: 'Dips', mode: MODES.WEIGHTED, increment: 2.5 };
 const PULLUP = { id: 'wpullup', name: 'Weighted pull-up', mode: MODES.WEIGHTED, increment: 2.5 };
+const INCLINE = { id: 'incline', name: 'Incline DB press', mode: MODES.WEIGHTED, increment: 2.5 };
 const PLANCHE = { id: 'planche', name: 'Planche', mode: MODES.SKILL_HOLD, rungs: ['Tuck', 'Advanced tuck', 'Straddle', 'Full'] };
+const LEAN = { id: 'planchelean', name: 'Planche lean', mode: MODES.SKILL_HOLD, rungs: ['Lean', 'Deep lean'] };
 
 const DATES = ['2026-01-05', '2026-01-12', '2026-01-19', '2026-01-26', '2026-02-02', '2026-02-09', '2026-02-16'];
 const S = (n) => DATES[n - 1];
@@ -98,6 +100,39 @@ const swapWorld = world([BENCH, DIPS], [pushA], [
   session('S2', pushA, S(2), clean60()),
   session('S3', pushA, S(3), [...lifts(BENCH, 60, [5]), ...lifts(DIPS, 20, [8, 8])]),
   session('S4', pushA, S(4), clean60())
+]);
+
+// The day as it was at each session: a session's snapshot is a copy of the template then.
+const pushAAt = (weight) => day('pushA', 'Push A', [lifted(BENCH, 3, 8, weight)]);
+const pushA625 = pushAAt(62.5);
+const clean625 = () => lifts(BENCH, 62.5, [8, 8, 8]);
+const refireSessions = (extra) => [
+  session('S1', pushA, S(1), clean60()),
+  session('S2', pushA, S(2), clean60()),
+  session('S3', pushA, S(3), clean60()),
+  ...extra
+];
+const refireWorld = (template, extra = []) => world([BENCH], [template], refireSessions(extra));
+const refireS4S5 = () => [session('S4', pushA625, S(4), clean625()), session('S5', pushA625, S(5), clean625())];
+
+const inclineDay = day('pushA', 'Push A', [{ ...lifted(INCLINE, 3, 8, 20), repsMax: 10 }]);
+function inclineWorld(repSpecs) {
+  return world([INCLINE], [inclineDay], repSpecs.map((reps, i) => session(`S${i + 1}`, inclineDay, S(i + 1), lifts(INCLINE, 20, reps))));
+}
+
+const leanDay = day('skill', 'Skill', [held(LEAN, 1, 10, 'Lean'), lifted(BENCH, 1, 8, 60), held(LEAN, 2, 20, 'Lean')]);
+const leanSession = (n, check, main) => session(`S${n}`, leanDay, S(n), [check, ...lifts(BENCH, 60, [8]), ...holds(LEAN, 'Lean', main)]);
+const leanWorld = world([LEAN, BENCH], [leanDay], [
+  leanSession(1, { ex: LEAN.id, rung: 'Lean', duration: 5 }, [20, 22]),
+  leanSession(2, skip({ ex: LEAN.id, rung: 'Lean' }), [20, 20]),
+  leanSession(3, { ex: LEAN.id, rung: 'Lean', duration: 12 }, [21, 20])
+]);
+
+const planche20Day = day('skill', 'Skill', [held(PLANCHE, 2, 20, 'Straddle')]);
+const harderRungWorld = (s3Holds) => world([PLANCHE], [planche20Day], [
+  session('S1', planche20Day, S(1), holds(PLANCHE, 'Straddle', [20, 20])),
+  session('S2', planche20Day, S(2), holds(PLANCHE, 'Full', [20, 20])),
+  session('S3', planche20Day, S(3), s3Holds)
 ]);
 
 export const SCENARIOS = [
@@ -239,5 +274,215 @@ export const SCENARIOS = [
         expectText: 'Holding, 1 of 3 at 20 kg'
       }
     ]
+  },
+  {
+    n: 9,
+    name: 'Re-fire guard',
+    parts: [
+      {
+        label: '(a) three clean sessions at 60 kg',
+        world: refireWorld(pushA),
+        exerciseId: BENCH.id,
+        workoutId: pushA.id,
+        expect: { state: 'ready', suggestionTo: 62.5 },
+        expectText: 'Ready, suggests 62.5 kg'
+      },
+      {
+        label: '(b) level-up accepted, plan now 62.5 kg',
+        world: refireWorld(pushA625),
+        exerciseId: BENCH.id,
+        workoutId: pushA.id,
+        expect: { state: 'holding', level: 62.5, cleanStreak: 0 },
+        celebrate: false,
+        expectText: 'Holding, 0 of 3 at 62.5 kg, no celebration'
+      },
+      {
+        label: '(c) two clean sessions at 62.5 kg',
+        world: refireWorld(pushA625, refireS4S5()),
+        exerciseId: BENCH.id,
+        workoutId: pushA.id,
+        expect: { state: 'holding', cleanStreak: 2 },
+        expectText: 'Holding, 2 of 3'
+      },
+      {
+        label: '(d) third session half done',
+        world: refireWorld(pushA625, [
+          ...refireS4S5(),
+          session('S6', pushA625, S(6), [...lifts(BENCH, 62.5, [8, 8]), notLogged({ ex: BENCH.id, weight: 62.5, reps: 8 })])
+        ]),
+        exerciseId: BENCH.id,
+        workoutId: pushA.id,
+        expect: { state: 'holding', cleanStreak: 2 },
+        expectText: 'Holding, 2 of 3'
+      },
+      {
+        label: '(e) its third set logged',
+        world: refireWorld(pushA625, [...refireS4S5(), session('S6', pushA625, S(6), clean625())]),
+        exerciseId: BENCH.id,
+        workoutId: pushA.id,
+        expect: { state: 'ready', suggestionTo: 65 },
+        celebrate: true,
+        expectText: 'Ready, suggests 65 kg, celebration fires'
+      },
+      {
+        label: '(f) one more clean session',
+        world: refireWorld(pushA625, [
+          ...refireS4S5(),
+          session('S6', pushA625, S(6), clean625()),
+          session('S7', pushA625, S(7), clean625())
+        ]),
+        exerciseId: BENCH.id,
+        workoutId: pushA.id,
+        expect: { state: 'ready' },
+        celebrate: false,
+        expectText: 'Ready, no celebration'
+      }
+    ]
+  },
+  {
+    n: 10,
+    name: 'Edit re-feeds',
+    parts: [
+      {
+        label: '(a) S2 missed (8, 8, 6)',
+        world: benchWorld([[1, clean60()], [2, lifts(BENCH, 60, [8, 8, 6])], [3, clean60()]]),
+        exerciseId: BENCH.id,
+        workoutId: pushA.id,
+        expect: { state: 'holding', cleanStreak: 1 },
+        expectText: 'Holding, 1 of 3'
+      },
+      {
+        // Same set times as (a): the set editor doesn't change modifiedAt.
+        label: '(b) S2 third set edited to 8 reps',
+        world: benchWorld([[1, clean60()], [2, clean60()], [3, clean60()]]),
+        exerciseId: BENCH.id,
+        workoutId: pushA.id,
+        expect: { state: 'ready', suggestionTo: 62.5 },
+        expectText: 'Ready, suggests 62.5 kg'
+      }
+    ]
+  },
+  {
+    n: 11,
+    name: "Beating target isn't a dip",
+    parts: [
+      {
+        label: '(a) 9,8,8 then 8,8,8 twice',
+        world: benchWorld([[1, lifts(BENCH, 60, [9, 8, 8])], [2, clean60()], [3, clean60()]]),
+        exerciseId: BENCH.id,
+        workoutId: pushA.id,
+        expect: { state: 'ready' },
+        expectText: 'Ready'
+      },
+      {
+        label: '(b) 9,8,8 then 8,8,8',
+        world: benchWorld([[1, lifts(BENCH, 60, [9, 8, 8])], [2, clean60()]]),
+        exerciseId: BENCH.id,
+        workoutId: pushA.id,
+        expect: { state: 'holding', cleanStreak: 2 },
+        expectText: 'Holding, 2 of 3 (not Regression)'
+      }
+    ]
+  },
+  {
+    n: 12,
+    name: 'Rep range',
+    parts: [
+      {
+        label: '(a) 10,10,10 three times',
+        world: inclineWorld([[10, 10, 10], [10, 10, 10], [10, 10, 10]]),
+        exerciseId: INCLINE.id,
+        workoutId: inclineDay.id,
+        expect: { state: 'ready', suggestionTo: 22.5 },
+        expectText: 'Ready, suggests 22.5 kg'
+      },
+      {
+        label: '(b) 10,10,10 then 10,9,10',
+        world: inclineWorld([[10, 10, 10], [10, 9, 10]]),
+        exerciseId: INCLINE.id,
+        workoutId: inclineDay.id,
+        expect: { state: 'regression' },
+        expectText: 'Regression'
+      },
+      {
+        label: '(c) 10,9,10 as the first session',
+        world: inclineWorld([[10, 9, 10]]),
+        exerciseId: INCLINE.id,
+        workoutId: inclineDay.id,
+        expect: { state: 'holding', cleanStreak: 0 },
+        expectText: 'Holding, 0 of 3'
+      }
+    ]
+  },
+  {
+    n: 13,
+    name: 'Twice in a day',
+    parts: [{
+      world: leanWorld,
+      exerciseId: LEAN.id,
+      workoutId: leanDay.id,
+      expect: { state: 'ready', suggestionTo: 'Deep lean' },
+      expectText: 'Ready, suggests Deep lean'
+    }]
+  },
+  {
+    n: 14,
+    name: 'Heavier counts',
+    parts: [{
+      world: benchWorld([[1, clean60()], [2, lifts(BENCH, 62.5, [8, 8, 8])], [3, clean60()]]),
+      exerciseId: BENCH.id,
+      workoutId: pushA.id,
+      expect: { state: 'ready', level: 60, suggestionTo: 62.5 },
+      expectText: 'Ready at 60 kg, suggests 62.5 kg'
+    }]
+  },
+  {
+    n: 15,
+    name: 'One lighter set misses',
+    parts: [{
+      world: benchWorld([[1, clean60()], [2, clean60()], [3, [...lifts(BENCH, 60, [8, 8]), ...lifts(BENCH, 50, [8])]]]),
+      exerciseId: BENCH.id,
+      workoutId: pushA.id,
+      expect: { state: 'regression' },
+      expectText: 'Regression'
+    }]
+  },
+  {
+    n: 16,
+    name: 'Harder rung counts',
+    parts: [
+      {
+        label: '(a) Straddle, Full, Straddle',
+        world: harderRungWorld(holds(PLANCHE, 'Straddle', [20, 21])),
+        exerciseId: PLANCHE.id,
+        workoutId: planche20Day.id,
+        expect: { state: 'ready', suggestionTo: 'Full' },
+        expectText: 'Ready, suggests Full'
+      },
+      {
+        label: '(b) one Tuck hold in S3',
+        world: harderRungWorld([...holds(PLANCHE, 'Tuck', [20]), ...holds(PLANCHE, 'Straddle', [20])]),
+        exerciseId: PLANCHE.id,
+        workoutId: planche20Day.id,
+        expect: { state: 'holding', cleanStreak: 0 },
+        expectText: 'Holding, 0 of 3'
+      }
+    ]
+  },
+  {
+    n: 17,
+    name: 'Old level closes the window',
+    parts: [{
+      world: world([BENCH], [pushA], [
+        session('S1', pushAAt(57.5), S(1), lifts(BENCH, 57.5, [8, 8, 8])),
+        session('S2', pushAAt(57.5), S(2), lifts(BENCH, 57.5, [8, 8, 8])),
+        session('S3', pushA, S(3), clean60()),
+        session('S4', pushA, S(4), clean60())
+      ]),
+      exerciseId: BENCH.id,
+      workoutId: pushA.id,
+      expect: { state: 'holding', level: 60, cleanStreak: 2 },
+      expectText: 'Holding, 2 of 3 at 60 kg'
+    }]
   }
 ];
