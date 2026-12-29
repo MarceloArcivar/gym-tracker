@@ -93,5 +93,3 @@ Left out when import was built (2026-12-27):
 ### Exercise form forgets a just-picked muscle
 - In New / Edit exercise, tapping a Mode chip, adding/removing a rung or loading a ladder preset redraws the form from the saved exercise, so a muscle you just picked in **Primary muscle** (but haven't saved) goes back to the saved one, or to "Pick muscle". Old behaviour (it used to snap to Chest); nothing is saved wrongly, you just re-pick it. Found during muscle groups (2026-12-28). Likely fix: keep the picked muscle in a module-scoped variable in `exercises.js`, like the form's name.
 
-### Today's week pill says "sessions"
-- Today's week pill says "N / G sessions" while Progress says "days trained" for the same number; change Today's wording to "days" (owner agreed to defer, 2026-12-28). One-word change in `home.js`.

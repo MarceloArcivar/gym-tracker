@@ -47,7 +47,7 @@ function weekStripHtml(week, justFinished) {
     <div class="card week-card">
       <div class="week-top">
         <span class="eyebrow">This week</span>
-        <span class="pill ${week.thisWeek >= week.goal ? '' : 'pill-line'}">${week.thisWeek} / ${week.goal} sessions</span>
+        <span class="pill ${week.thisWeek >= week.goal ? '' : 'pill-line'}">${week.thisWeek} / ${week.goal} days</span>
       </div>
       <div class="wk-strip">${dots}</div>
       <div class="week-streak">${streak}</div>
