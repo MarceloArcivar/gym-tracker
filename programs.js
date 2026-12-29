@@ -1,5 +1,5 @@
 // Program screen: active program header, its days, create-program form.
-import { db, getActiveProgram, createProgram, setActiveProgram, getWorkoutsForProgram, createWorkout } from './db.js';
+import { db, getActiveProgram, createProgram, setActiveProgram, getWorkoutsForProgram, createWorkout, getInProgressSession } from './db.js';
 import { renderWorkoutEditor } from './workouts.js';
 import { renderPlanImportScreen } from './plan-import-screen.js';
 import { escapeHtml, todayString, humanDate, plural } from './util.js';
@@ -121,9 +121,16 @@ async function renderOverview() {
 
 async function switchTo(next, current) {
   const currentName = next.name === current.name ? 'Your current program' : current.name;
+  let message = `${next.name} becomes your active program, so Today and Progress use its days and weekly goal. ${currentName} is kept, and you can switch back to it from this list any time. No workouts are changed.`;
+  const inProgress = await getInProgressSession(current.id);
+  if (inProgress) {
+    const day = inProgress.workout?.name || '';
+    const opener = day ? `Your ${day} workout is still open.` : 'A workout is still open.';
+    message += ` ${opener} It's kept and shows in Past workouts, but Today only offers to resume it after you switch back. It closes by itself 12 hours after your last logged set.`;
+  }
   const ok = await confirmSheet({
     title: `Switch to ${next.name}?`,
-    message: `${next.name} becomes your active program, so Today and Progress use its days and weekly goal. ${currentName} is kept, and you can switch back to it from this list any time. No workouts are changed.`,
+    message,
     confirmLabel: 'Switch program',
     cancelLabel: 'Cancel'
   });
