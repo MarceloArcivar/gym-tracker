@@ -189,7 +189,7 @@ export function isLevelUp(exercise, set, previousBest) {
 }
 
 // Positive when session A (one exercise's done sets) beats session B. Mirrors the
-// engine's measure (sessionPerformance in progression.js): keep the two in step.
+// engine's measure (sessionPerformance in progression-rules.js): keep the two in step.
 // Weighted: kg × reps (total reps when both are all 0 kg). Ladder/hold: the
 // hardest rung reached first, then total reps or seconds.
 export function compareSessions(exercise, setsA, setsB) {
