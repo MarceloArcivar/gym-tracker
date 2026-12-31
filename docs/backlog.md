@@ -49,10 +49,6 @@ None open right now.
 - Safari can clear a website's stored data after 7 days without a visit. The Home Screen app (built 2026-12-31) is not subject to this, so friends who follow the first-run Add to Home Screen step are already covered.
 - **What's left:** ask the browser for persistent storage (`navigator.storage.persist()`) for people who choose Continue in the browser. Left out of Home Screen install (Gate 1 answer 2): some browsers show a permission prompt for it, which needs its own wording, and its effect can't be checked by hand.
 
-### First-workout "how to use it" hint (added 2026-12-29)
-- A one-time short explanation the first time a workout is opened: logging a set, levels, and what the progression nudge means.
-- **Feature 3 of the first-time guide** (noted 2026-12-31): the short app tour the owner chose for the guide. **Next up:** Features 1 (Home Screen install) and 2 (Restore from the welcome screen) are built (2026-12-31).
-
 ### Full code review for duplication and speed (owner request, added 2026-12-31)
 - The app was built feature on feature, so the same values or logic may now live in several places. The architect reviews the whole codebase and lists repeated values and logic, dead code and anything slow, each with a recommendation. The owner approves the cleanups one by one. **No behaviour change**: the app looks and works exactly the same, only simpler and faster.
 

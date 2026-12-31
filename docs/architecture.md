@@ -51,7 +51,7 @@ workouts.js             day editor — sub-view of Program
 exercises.js            Exercises tab (library list, add/edit form; hosts history)
 exercise-history.js     exercise detail + history — sub-view of Exercises; edits sets via set-editor.js
 body.js                 Body tab (measurements)
-session.js              live logging session, skill-hold auto-cycle, rest bar, level-up, summary
+session.js              live logging session, skill-hold auto-cycle, rest bar, level-up, summary, first-workout hint
 quick-timer.js          standalone interval timer (writes nothing)
 settings.js             Settings (Add to Home Screen sheet on a phone browser, full backup, Restore from a
                         backup via restore.js, CSV export, library check, erase all)
@@ -124,7 +124,7 @@ No state library, no central store.
 1. **Persistent — IndexedDB is the only source of truth.** Every meaningful action writes to Dexie immediately, then the screen re-renders by re-reading. Nothing is held for a later "save all", which is why closing the app mid-workout loses nothing.
    - **One deliberate exception:** the plan-import review keeps its draft in memory and writes nothing until **Save** (`plan-import-screen.js`). No workout data is involved; a lost draft costs a re-paste.
 2. **Ephemeral UI state — module-scoped `let` per screen** (open row, selected filter, timer running, rest-bar end time, which exercise is shown). Not persisted; a reload resets it.
-   - The app uses **no `localStorage` / `sessionStorage`** at all. The sound on/off toggle is a module `let`, so it resets to on each visit. So is onboarding's "Continue in the browser" choice (`continuedInBrowser` in `onboarding.js`): the Add to Home Screen step can show again after a reload, until a program exists.
+   - The app uses **no `localStorage` / `sessionStorage`** at all. The sound on/off toggle is a module `let`, so it resets to on each visit. So is onboarding's "Continue in the browser" choice (`continuedInBrowser` in `onboarding.js`): the Add to Home Screen step can show again after a reload, until a program exists. So is the first-workout hint's "Got it" (`firstWorkoutHintDismissed` in `session.js`): it hides the hint until a reload. Whether the hint shows at all is read from the data each time a workout opens (`hasAnyLoggedSet` in `db.js`), never stored.
 
 **Render pattern:** wipe and rebuild the section's `innerHTML`, then re-attach listeners. No diffing — the data is tiny, simple over performant.
 
