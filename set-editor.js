@@ -1,10 +1,8 @@
 // Edit-a-past-set page, shared by Exercise History and Past workouts.
 // Renders into the section the caller gives it; onDone returns to the caller.
 import { db, updateSet, clearSet } from './db.js';
-import { MODES, escapeHtml, humanDate, formatSet, isAddedLoad } from './util.js';
+import { MODES, QUALITIES, escapeHtml, humanDate, formatSet, isAddedLoad, parseNumber } from './util.js';
 import { icon, confirmSheet, noticeSheet } from './ui.js';
-
-const QUALITIES = ['Clean', 'Wobbly', 'Wall touch'];
 
 function isClearedSet(set) {
   return set.skipped && set.weight == null && set.reps == null && set.rung == null && set.duration == null;
@@ -95,7 +93,7 @@ export async function renderSetEditor({ section, setId, backLabel, onDone }) {
     onDone();
   });
   document.getElementById('es-save').addEventListener('click', async () => {
-    const num = (id) => Number(String(document.getElementById(id).value).replace(',', '.')) || 0;
+    const num = (id) => parseNumber(document.getElementById(id).value) ?? 0;
     const comment = document.getElementById('es-note').value.trim();
     let fields;
     if (exercise.mode === MODES.WEIGHTED) {

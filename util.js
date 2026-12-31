@@ -167,7 +167,9 @@ export function restText(item) {
   return `rest ${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`;
 }
 
-function rungPos(exercise, rung) {
+export const QUALITIES = ['Clean', 'Wobbly', 'Wall touch'];
+
+export function rungPos(exercise, rung) {
   return (exercise.rungs || []).indexOf(rung);
 }
 

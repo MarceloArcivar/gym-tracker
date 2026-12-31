@@ -10,7 +10,8 @@ import { getProgressionState, applyProgression } from './progression.js';
 import {
   MODES, escapeHtml, modeLabel, newId, now, todayString, humanDate,
   formatKg, formatSetsSummary, formatSet, compareSets, bestSet, titleHtml,
-  buildChunks, targetRepsFor, targetText, isAddedLoad, compareSessions, isLevelUp
+  buildChunks, targetRepsFor, targetText, isAddedLoad, compareSessions, isLevelUp,
+  QUALITIES, rungPos, parseNumber
 } from './util.js';
 import { primeSound, tickHoldEnding, tickRestEnding, chimeLevelUp, soundToggleHtml, wireSoundToggle } from './sound.js';
 import { icon, openSheet, confirmSheet, noticeSheet, closeActiveSheet, modeIconHtml, wait, replayAnimation, countUp, prefersReducedMotion } from './ui.js';
@@ -20,7 +21,6 @@ const section = () => document.getElementById('screen-session');
 const DEFAULT_REST_MS = 120000;
 const REST_STEP_MS = 15000;
 const DIAL_CIRCUMFERENCE = 414;
-const QUALITIES = ['Clean', 'Wobbly', 'Wall touch'];
 
 // ---- module-scoped UI state (not persisted; a reload resets it) ----
 let ctx = null;                 // { sessionId, onExit } for the session on screen
@@ -44,10 +44,6 @@ const isUnresolved = (s) => !s.done && !s.skipped;
 
 // ========== Session creation ==========
 
-function rungIndex(exercise, rung) {
-  return (exercise.rungs || []).indexOf(rung);
-}
-
 // Pre-fill a set from the same set number last time this exercise was done
 // (falling back to its last set), never below the day's current target —
 // so an accepted level-up shows up as the new starting value.
@@ -62,8 +58,8 @@ function prefillForSlot(exercise, item, slot, previous) {
   }
 
   let rung = last?.rung ?? item?.targetRung ?? exercise.rungs[0];
-  if (rungIndex(exercise, rung) === -1) rung = item?.targetRung ?? exercise.rungs[0];
-  if (item?.targetRung && rungIndex(exercise, item.targetRung) > rungIndex(exercise, rung)) rung = item.targetRung;
+  if (rungPos(exercise, rung) === -1) rung = item?.targetRung ?? exercise.rungs[0];
+  if (item?.targetRung && rungPos(exercise, item.targetRung) > rungPos(exercise, rung)) rung = item.targetRung;
 
   if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
     return { rung, reps: last?.reps ?? item?.targetReps ?? 5 };
@@ -133,9 +129,9 @@ function hitsTarget(set, item, exercise) {
   const reps = targetRepsFor(item, exercise.mode);
   if (exercise.mode === MODES.WEIGHTED) return set.weight >= (item.weight || 0) && set.reps >= reps;
   if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
-    return rungIndex(exercise, set.rung) >= rungIndex(exercise, item.targetRung) && set.reps >= reps;
+    return rungPos(exercise, set.rung) >= rungPos(exercise, item.targetRung) && set.reps >= reps;
   }
-  return rungIndex(exercise, set.rung) >= rungIndex(exercise, item.targetRung) && set.duration >= item.targetDuration;
+  return rungPos(exercise, set.rung) >= rungPos(exercise, item.targetRung) && set.duration >= item.targetDuration;
 }
 
 // ========== Entering / leaving ==========
@@ -534,8 +530,9 @@ function controlsHtml(exercise, set) {
 function readNumber(id, fallback) {
   const el = document.getElementById(id);
   if (!el) return fallback;
-  const n = Number(String(el.value).replace(',', '.'));
-  return Number.isFinite(n) ? n : fallback;
+  const n = parseNumber(el.value);
+  if (n !== null) return n;
+  return String(el.value).trim() === '' ? 0 : fallback;
 }
 
 // Wires a −/+ stepper around an editable number. Each change is written
@@ -671,8 +668,8 @@ async function openEditSetSheet(setId) {
   sheet.body.querySelector('#es-save').addEventListener('click', async () => {
     const changes = {};
     sheet.body.querySelectorAll('[data-field]').forEach((input) => {
-      const n = Number(String(input.value).replace(',', '.'));
-      if (Number.isFinite(n)) changes[input.dataset.field] = n;
+      const n = String(input.value).trim() === '' ? 0 : parseNumber(input.value);
+      if (n !== null) changes[input.dataset.field] = n;
     });
     if (exercise.mode !== MODES.WEIGHTED) changes.rung = draft.rung;
     if (exercise.mode === MODES.SKILL_HOLD) changes.quality = draft.quality;
