@@ -3,6 +3,7 @@
 // the CSV text by hand and saves it via a Blob + throwaway <a download>.
 import { db } from './db.js';
 import { todayString } from './util.js';
+import { downloadFile } from './ui.js';
 
 function toCsv(rows, columns) {
   const escapeCell = (value) => {
@@ -17,15 +18,7 @@ function toCsv(rows, columns) {
 }
 
 function downloadCsv(filename, csvText) {
-  const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+  downloadFile(filename, new Blob([csvText], { type: 'text/csv;charset=utf-8' }));
 }
 
 async function buildSetsRows() {
