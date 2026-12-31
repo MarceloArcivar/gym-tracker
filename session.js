@@ -4,7 +4,8 @@
 // to Dexie immediately; the screen re-reads after each write.
 import {
   db, createSession, getSetsForSession, createSets, updateSet,
-  isSessionOpen, finishSession, getPreviousExerciseSets, lastActivityAt, hasAnyLoggedSet
+  isSessionOpen, finishSession, getPreviousExerciseSets, lastActivityAt, hasAnyLoggedSet,
+  groupSetsBySession
 } from './db.js';
 import { getProgressionState, applyProgression } from './progression.js';
 import {
@@ -72,11 +73,20 @@ async function createSessionAndSets(workoutId) {
     workoutId, programId: workout.programId, date: todayString(), targetsSnapshot
   });
 
+  const exerciseIds = [...new Set(targetsSnapshot.map((item) => item.exerciseId))];
+  const [exercises, previousList] = await Promise.all([
+    db.exercises.bulkGet(exerciseIds),
+    Promise.all(exerciseIds.map((id) => getPreviousExerciseSets(id)))
+  ]);
+  const exerciseById = {};
+  const previousById = {};
+  exerciseIds.forEach((id, i) => { exerciseById[id] = exercises[i]; previousById[id] = previousList[i]; });
+
   const setsToCreate = [];
   let order = 0;
   for (const item of targetsSnapshot) {
-    const exercise = await db.exercises.get(item.exerciseId);
-    const previous = await getPreviousExerciseSets(exercise.id);
+    const exercise = exerciseById[item.exerciseId];
+    const previous = previousById[item.exerciseId];
     for (let i = 0; i < item.sets; i++) {
       setsToCreate.push({
         id: newId(), sessionId: session.id, exerciseId: item.exerciseId, order: order++,
@@ -94,9 +104,10 @@ async function createSessionAndSets(workoutId) {
 export async function getOrCreateSessionForWorkout(workoutId) {
   const sessions = await db.sessions.where('workoutId').equals(workoutId).toArray();
   sessions.sort((a, b) => b.modifiedAt - a.modifiedAt);
+  const sets = await db.sets.where('sessionId').anyOf(sessions.map((s) => s.id)).toArray();
+  const setsBySession = groupSetsBySession(sets);
   for (const s of sessions) {
-    const sets = await getSetsForSession(s.id);
-    if (isSessionOpen(s, sets)) return s;
+    if (isSessionOpen(s, setsBySession[s.id] ?? [])) return s;
   }
   return createSessionAndSets(workoutId);
 }
