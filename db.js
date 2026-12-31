@@ -268,6 +268,14 @@ export async function updateSet(id, changes, { touch = true } = {}) {
   await db.sets.update(id, touch ? { ...changes, modifiedAt: now() } : changes);
 }
 
+export async function updateSets(ids, changes) {
+  if (ids.length === 0) return;
+  const modifiedAt = now();
+  await db.transaction('rw', db.sets, async () => {
+    for (const id of ids) await db.sets.update(id, { ...changes, modifiedAt });
+  });
+}
+
 // modifiedAt is deliberately left alone so clearing an old set can't revive that session for 12 h.
 export async function clearSet(id) {
   await db.sets.update(id, {

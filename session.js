@@ -3,7 +3,7 @@
 // footer pinned to the thumb zone (rest bar + Log). Every change is written
 // to Dexie immediately; the screen re-reads after each write.
 import {
-  db, createSession, getSetsForSession, createSets, updateSet,
+  db, createSession, getSetsForSession, createSets, updateSet, updateSets,
   isSessionOpen, finishSession, getPreviousExerciseSets, lastActivityAt, hasAnyLoggedSet,
   groupSetsBySession
 } from './db.js';
@@ -38,6 +38,9 @@ let holdFlowInterval = null;
 let holdSetupDraft = null;
 let showFirstWorkoutHint = false;
 let firstWorkoutHintDismissed = false;   // lasts the whole visit: never reset on entering or leaving a workout
+// Safe to keep while the workout is open: it depends only on other sessions'
+// logged sets, which nothing on this full-screen view can change.
+let lastTimeCache = new Map();
 
 const isUnresolved = (s) => !s.done && !s.skipped;
 
@@ -155,6 +158,7 @@ export async function renderSessionScreen(sessionId, onExit) {
   slideDir = null;
   holdFlow = null;
   holdSetupDraft = null;
+  lastTimeCache = new Map();
 
   // Every set write already saves immediately, so nothing is ever lost —
   // this is just a native "are you sure" if the tab is closed mid-workout.
@@ -342,9 +346,10 @@ async function openExerciseList() {
 
 // ========== Rendering ==========
 
-async function renderCurrent() {
+// A state passed in must have been read after the last write.
+async function renderCurrent(state) {
   stopIntervalHandles();
-  const { session, sets, items, chunks } = await loadState();
+  const { session, sets, items, chunks } = state ?? await loadState();
   if (!session) { exitSession(); return; }
 
   const firstOpen = chunks.findIndex((chunk) => chunk.some(isUnresolved));
@@ -362,8 +367,15 @@ async function renderCurrent() {
   await renderExercise(session, chunks, viewIndex);
 }
 
+async function previousSetsCached(exerciseId) {
+  if (!lastTimeCache.has(exerciseId)) {
+    lastTimeCache.set(exerciseId, await getPreviousExerciseSets(exerciseId, ctx.sessionId));
+  }
+  return lastTimeCache.get(exerciseId);
+}
+
 async function lastTimeHtml(exercise) {
-  const previous = await getPreviousExerciseSets(exercise.id, ctx.sessionId);
+  const previous = await previousSetsCached(exercise.id);
   if (!previous) return '<div class="sess-last">First time logging this one</div>';
   return `<div class="sess-last"><span class="sess-last-label">Last time · ${escapeHtml(humanDate(previous.session.date))}</span> ${escapeHtml(formatSetsSummary(exercise, previous.sets, { added: isAddedLoad(previous.session.targetsSnapshot, exercise.id) }))}</div>`;
 }
@@ -1098,8 +1110,9 @@ async function advanceAfterHoldRest() {
 // ========== Actions ==========
 
 // After the shown exercise has no sets left, move on to the next unfinished one.
-async function advanceIfChunkResolved() {
-  const { chunks } = await loadState();
+// A state passed in must have been read after the last write.
+async function advanceIfChunkResolved(state) {
+  const { chunks } = state ?? await loadState();
   if (!chunks || chunks[viewIndex]?.some(isUnresolved)) return false;
   const next = nextOpenChunk(chunks, viewIndex);
   if (next === -1) return false;
@@ -1112,13 +1125,15 @@ async function advanceIfChunkResolved() {
 // After a set is logged, the later unlogged sets of the same exercise block
 // pick up what was just used, so a change (e.g. 30 → 32.5 kg) sticks. Kept to
 // one block so an exercise listed twice in a day keeps each block's own values.
-async function carryForward(loggedSetId, fields) {
-  const { chunks } = await loadState();
+// A given state may be read before the logged set's own write: chunks come
+// from counting rows, and that write changes no other row.
+async function carryForward(loggedSetId, fields, state) {
+  const { chunks } = state ?? await loadState();
   const chunk = chunks?.find((c) => c.some((s) => s.id === loggedSetId));
   if (!chunk) return;
   const logged = chunk.find((s) => s.id === loggedSetId);
   const later = chunk.filter((s) => s.exerciseId === logged.exerciseId && s.order > logged.order && isUnresolved(s));
-  for (const s of later) await updateSet(s.id, fields);
+  await updateSets(later.map((s) => s.id), fields);
 }
 
 async function handleLogSet(set, exercise, workoutId, item) {
@@ -1134,28 +1149,31 @@ async function handleLogSet(set, exercise, workoutId, item) {
     let preState = { state: 'holding' };
     try { preState = await getProgressionState(exercise.id, workoutId); } catch (err) { console.error('Progression check failed:', err); }
 
+    const beforeWrite = await loadState();
     await updateSet(set.id, { done: true, ...fields });
-    await carryForward(set.id, fields);
+    await carryForward(set.id, fields, beforeWrite);
     justLoggedSetId = set.id;
     startRest(item);
 
     let postState = { state: 'holding' };
     try { postState = await getProgressionState(exercise.id, workoutId); } catch (err) { console.error('Progression check failed:', err); }
 
-    const { chunks } = await loadState();
-    const chunkDone = !chunks[viewIndex].some(isUnresolved);
+    let latest = await loadState();
+    const chunkDone = !latest.chunks[viewIndex].some(isUnresolved);
     if (chunkDone) {
       // Let the check pop land on this exercise before sliding to the next.
-      await renderCurrent();
+      await renderCurrent(latest);
       await wait(380);
-      await advanceIfChunkResolved();
+      // Read again: a tap during the pause may have written.
+      latest = await loadState();
+      if (await advanceIfChunkResolved(latest)) latest = await loadState();
     }
 
     if (preState.state !== 'ready' && postState.state === 'ready') {
       renderLevelUp(exercise, workoutId, postState);
       return;
     }
-    await renderCurrent();
+    await renderCurrent(latest);
   } catch (err) {
     console.error('Failed to log set:', err);
     noticeSheet({ title: "Couldn't save that set", message: "Something went wrong. If the set isn't ticked in the list, tap Log set again." });
@@ -1217,7 +1235,7 @@ async function performSwap(index, newExerciseId) {
     const { session, sets } = await loadState();
     const chunk = buildChunks(session.targetsSnapshot, sets)[index];
     const newExercise = await db.exercises.get(newExerciseId);
-    const previous = await getPreviousExerciseSets(newExerciseId, ctx.sessionId);
+    const previous = await previousSetsCached(newExerciseId);
     let slot = 0;
     for (const set of chunk) {
       if (!isUnresolved(set)) continue;
