@@ -53,10 +53,11 @@ exercise-history.js     exercise detail + history — sub-view of Exercises; edi
 body.js                 Body tab (measurements)
 session.js              live logging session, skill-hold auto-cycle, rest bar, level-up, summary
 quick-timer.js          standalone interval timer (writes nothing)
-settings.js             Settings (full backup + restore review, CSV export, library check, erase all)
+settings.js             Settings (Add to Home Screen sheet on a phone browser, full backup + restore review,
+                        CSV export, library check, erase all)
 past-workouts.js        Past workouts list + workout detail (markers, PR pills, delete an empty
                         workout); full-screen view opened by router.js; edits sets via set-editor.js
-onboarding.js           first-run welcome, sample picker, review
+onboarding.js           first-run Add to Home Screen step (phone browser only), welcome, sample picker, review
 plan-import-screen.js   import-from-text paste + review screens (Program tab and onboarding)
 
 — data helpers without a screen —
@@ -72,6 +73,11 @@ library-check.js        Settings → Check my library: preview + calisthenics co
 plan-import.js          pure text → plan parser + suggestMuscle word list (no DB, no DOM)
 muscle-tagging.js       shared Tag muscle groups sheet: untagged list + quick tagging (used by Today
                         and Settings → Check my library; writes only an exercise's muscles)
+install-guide.js        Add to Home Screen helper: phone type (installPlatform, ?device=iphone|android dev
+                        switch), isStandalone, shouldOfferInstall, Chrome's saved install prompt
+                        (canPromptInstall, promptInstall, onInstallStateChange; listeners at module top
+                        level) and the shared install steps (renderInstallInstructions, installStepsHtml,
+                        installButtonHtml, wireInstallButton) used by onboarding.js and settings.js; writes nothing
 set-editor.js           shared Edit set page (renderSetEditor): edit, mark skipped / not skipped, Clear
                         set; renders into the caller's section (Exercise History, Past workouts); its
                         writes don't bump modifiedAt
@@ -110,7 +116,7 @@ No state library, no central store.
 1. **Persistent — IndexedDB is the only source of truth.** Every meaningful action writes to Dexie immediately, then the screen re-renders by re-reading. Nothing is held for a later "save all", which is why closing the app mid-workout loses nothing.
    - **One deliberate exception:** the plan-import review keeps its draft in memory and writes nothing until **Save** (`plan-import-screen.js`). No workout data is involved; a lost draft costs a re-paste.
 2. **Ephemeral UI state — module-scoped `let` per screen** (open row, selected filter, timer running, rest-bar end time, which exercise is shown). Not persisted; a reload resets it.
-   - The app uses **no `localStorage` / `sessionStorage`** at all. The sound on/off toggle is a module `let`, so it resets to on each visit.
+   - The app uses **no `localStorage` / `sessionStorage`** at all. The sound on/off toggle is a module `let`, so it resets to on each visit. So is onboarding's "Continue in the browser" choice (`continuedInBrowser` in `onboarding.js`): the Add to Home Screen step can show again after a reload, until a program exists.
 
 **Render pattern:** wipe and rebuild the section's `innerHTML`, then re-attach listeners. No diffing — the data is tiny, simple over performant.
 
@@ -134,7 +140,7 @@ Files leave the device only when the owner taps a download: CSV export (two `.cs
 - **Reuse `util.js` and `ui.js`** rather than writing parallel helpers.
 - **Styling lives in `style.css`.** A `style="…"` attribute is allowed only for a value worked out while the app runs, never for fixed styling. Three do this on purpose: the level-up particles' direction, colour and delay (`session.js`), the PR rows' slide-in order (`session.js`), and each muscle bar's length (`progress-screen.js`).
 - **Security rule (Content-Security-Policy, in `index.html`):** `default-src 'self'`; scripts from this site only and never inline (no `<script>` blocks, no `on…=""` attributes); styles may be inline; images from self or `data:`; no outside connections. So: no CDNs, no external fonts or APIs. New scripts get their own `.js` file.
-- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v12`) whenever that list changes. A missing file breaks the app offline.
+- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v13`) whenever that list changes. A missing file breaks the app offline.
 
 ## Offline
 

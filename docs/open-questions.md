@@ -8,7 +8,7 @@ None right now.
 
 ## Resolved
 
-1. **PWA installability** — Not a goal. The owner **bookmarks** a hosted URL. `manifest.json` only makes the bookmark nicer.
+1. **PWA installability** — **A goal since 2026-12-31** (was "not a goal, bookmark the URL", 2026-07-08). Friends are guided on first run to add the app to their Home Screen (iPhone steps, Android Install app button); Settings shows the steps again. `manifest.json` and `icons/` give it a name, icon and full-screen launch. On iPhone the Home Screen app keeps its data separate from Safari, so the step comes before setup; moving data across is backup → restore.
 2. **Offline** — Built (2026-08-06): a minimal service worker caches the app shell. Needs a hosted `https://` URL, not `file://`.
 3. **Tech stack** — Plain HTML/CSS/JS + Dexie/IndexedDB, native ES modules, no build step.
 4. **Build strategy** — Clean rewrite (2026-07-08), done.
