@@ -347,6 +347,8 @@ button { background: none; border: none; cursor: pointer; text-align: inherit; f
 }
 .install-text { font-size: 14px; line-height: 1.45; color: var(--ink); padding-top: 4px; min-width: 0; }
 .install-text .install-ic { display: inline-block; width: 18px; height: 18px; vertical-align: -3px; color: var(--ink); }
+.install-sheet-steps { margin-bottom: 16px; }
+.install-sheet-steps > .btn { margin-top: 14px; }
 .pick-card { display: block; width: 100%; text-align: left; cursor: pointer; }
 .pick-card.recommended { border-color: var(--forest); border-width: 1.5px; }
 .pick-card .pick-name { font-family: 'Fraunces', serif; font-size: 18px; font-weight: 600; color: var(--forest-deep); margin: 6px 0 2px; display: block; }

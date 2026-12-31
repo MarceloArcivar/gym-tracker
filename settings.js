@@ -3,7 +3,8 @@
 // they aren't on an everyday tab.
 import { eraseAllData, replaceAllData } from './db.js';
 import { exportAllDataAsCsv } from './export.js';
-import { icon, confirmSheet, noticeSheet, modeIconHtml } from './ui.js';
+import { icon, openSheet, confirmSheet, noticeSheet, modeIconHtml } from './ui.js';
+import { shouldOfferInstall, installPlatform, renderInstallInstructions, onInstallStateChange } from './install-guide.js';
 import { checkLibrary, convertLibrary } from './library-check.js';
 import { downloadFullBackup, readBackupFile, countBackupData, countPhoneData } from './backup.js';
 import { getUntaggedExercises, openMuscleTaggingSheet } from './muscle-tagging.js';
@@ -74,7 +75,14 @@ function render(onBack) {
   section().innerHTML = `
     <button type="button" class="back-btn" id="st-back">${icon('chevronLeft')}Today</button>
     <h1 class="h-title">Settings</h1>
-    <div class="h-sub">Your data lives only on this device.</div>
+    <div class="h-sub">Your data lives only on this phone, in this app.</div>
+
+    ${shouldOfferInstall() ? `
+      <div class="section-label">Home Screen</div>
+      <div class="card">
+        <button type="button" class="btn btn-soft" id="st-install">Add to Home Screen</button>
+        <div class="note">Shows how to put Gym Tracker on your Home Screen, so it opens full screen like an app.</div>
+      </div>` : ''}
 
     <div class="section-label">Backup</div>
     <div class="card">
@@ -117,14 +125,8 @@ function render(onBack) {
   document.getElementById('st-back').addEventListener('click', () => onBack());
   document.getElementById('st-check').addEventListener('click', () => { view = 'check'; render(onBack); });
   document.getElementById('st-restore').addEventListener('click', () => picker.click());
-  document.getElementById('st-backup').addEventListener('click', async () => {
-    try {
-      await downloadFullBackup();
-    } catch (err) {
-      console.error('Backup failed:', err);
-      noticeSheet({ title: "Couldn't create the backup", message: 'Nothing was changed. Please try again.' });
-    }
-  });
+  document.getElementById('st-install')?.addEventListener('click', openInstallSheet);
+  document.getElementById('st-backup').addEventListener('click', downloadBackupOrNotify);
   document.getElementById('st-export').addEventListener('click', async () => {
     try {
       await exportAllDataAsCsv();
@@ -151,6 +153,37 @@ function render(onBack) {
     }
     location.reload();
   });
+}
+
+async function downloadBackupOrNotify() {
+  try {
+    await downloadFullBackup();
+  } catch (err) {
+    console.error('Backup failed:', err);
+    noticeSheet({ title: "Couldn't create the backup", message: 'Nothing was changed. Please try again.' });
+  }
+}
+
+function openInstallSheet() {
+  const ios = installPlatform() === 'ios';
+  let unsubscribe = () => {};
+  const sheet = openSheet({
+    title: 'Add to Home Screen',
+    bodyHtml: `
+      <div class="install-sheet-steps"></div>
+      ${ios ? `
+        <div class="section-label">Moving what's here</div>
+        <p class="sheet-note">The Home Screen app starts empty, because iPhone keeps its data separate from this browser. To bring your workouts along: here, tap Download a full backup in Settings. Then, in the Home Screen app, open Settings (on the welcome screen tap Build my own, then the gear on Today) and tap Restore from a backup.</p>
+        <button type="button" class="btn btn-soft" id="ins-backup">Download a full backup</button>` : ''}
+      <button type="button" class="btn btn-soft" id="ins-done">Done</button>
+    `,
+    onClose: () => unsubscribe()
+  });
+  const steps = sheet.body.querySelector('.install-sheet-steps');
+  renderInstallInstructions(steps);
+  unsubscribe = onInstallStateChange(() => renderInstallInstructions(steps));
+  sheet.body.querySelector('#ins-backup')?.addEventListener('click', downloadBackupOrNotify);
+  sheet.body.querySelector('#ins-done').addEventListener('click', () => sheet.close());
 }
 
 function countRowsHtml(c) {
