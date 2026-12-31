@@ -3,7 +3,7 @@
 import { db, getActiveProgram, getWorkoutsForProgram, getLastSessionForWorkout, getInProgressSession } from './db.js';
 import { getWeekProgress, getLastWorkout } from './progress.js';
 import { escapeHtml, todayString, humanDate, parseDate, plural, targetText } from './util.js';
-import { icon, openSheet, modeIconHtml } from './ui.js';
+import { icon, openSheet, modeIconHtml, pastWorkoutsCardHtml } from './ui.js';
 import { getUntaggedExercises, openMuscleTaggingSheet } from './muscle-tagging.js';
 
 const section = () => document.getElementById('screen-today');
@@ -80,17 +80,6 @@ function untaggedCardHtml(n) {
   `;
 }
 
-function pastWorkoutsCardHtml() {
-  return `
-    <div class="card list-card">
-      <button type="button" class="lrow tap" id="h-past-workouts">
-        <span class="tt"><span class="a">Past workouts</span><span class="b">See and fix any workout</span></span>
-        <span class="more">${icon('chevronRight')}</span>
-      </button>
-    </div>
-  `;
-}
-
 // A look at another day before committing to it — nothing is created until Start.
 async function openDayPreview(workout, lastDate, onStart) {
   const exercises = await db.exercises.bulkGet(workout.exercises.map((it) => it.exerciseId));
@@ -135,7 +124,7 @@ export async function renderTodayScreen(args) {
     section().innerHTML = `
       ${headerHtml(null)}
       <div class="empty-state">No active program yet. Set one up in the Program tab.</div>
-      ${pastWorkoutsCardHtml()}
+      ${pastWorkoutsCardHtml('h-past-workouts')}
       ${quickTimerButtonHtml()}
     `;
     wireCommon();
@@ -147,7 +136,7 @@ export async function renderTodayScreen(args) {
     section().innerHTML = `
       ${headerHtml(program.name)}
       <div class="empty-state">This program has no days yet. Add some in the Program tab.</div>
-      ${pastWorkoutsCardHtml()}
+      ${pastWorkoutsCardHtml('h-past-workouts')}
       ${quickTimerButtonHtml()}
     `;
     wireCommon();
@@ -184,7 +173,7 @@ export async function renderTodayScreen(args) {
     </div>
     ${weekStripHtml(week, justFinished)}
     ${lastWorkoutHtml(last)}
-    ${pastWorkoutsCardHtml()}
+    ${pastWorkoutsCardHtml('h-past-workouts')}
     ${untaggedCardHtml(untagged.length)}
     ${rest.length > 0 ? `
       <div class="section-label">Or pick another day</div>

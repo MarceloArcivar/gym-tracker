@@ -4,7 +4,7 @@ import { db, getActiveProgram, getWorkoutsForProgram } from './db.js';
 import { periodStart, countTrainedDays } from './progress.js';
 import { getProgressionState } from './progression.js';
 import { escapeHtml, humanDate, todayString, findPrs, MUSCLES, isUntagged, plural } from './util.js';
-import { noticeSheet, icon, modeIconHtml } from './ui.js';
+import { noticeSheet, icon, modeIconHtml, pastWorkoutsCardHtml } from './ui.js';
 
 const section = () => document.getElementById('screen-progress');
 
@@ -115,17 +115,6 @@ async function render() {
   }
 }
 
-function pastWorkoutsLinkHtml() {
-  return `
-    <div class="card list-card">
-      <button type="button" class="lrow tap" id="pg-past-workouts">
-        <span class="tt"><span class="a">Past workouts</span><span class="b">See and fix any workout</span></span>
-        <span class="more">${icon('chevronRight')}</span>
-      </button>
-    </div>
-  `;
-}
-
 function wirePastWorkoutsLink() {
   document.getElementById('pg-past-workouts').addEventListener('click', () => lastArgs.onPastWorkouts?.());
 }
@@ -137,7 +126,7 @@ function renderEmpty() {
       <div>Nothing to show yet.</div>
       <div>After your first workout, this screen shows days trained against your goal, sets logged, PRs, which exercises are progressing, holding or stalled, and your sets per muscle group.</div>
     </div>
-    ${pastWorkoutsLinkHtml()}
+    ${pastWorkoutsCardHtml('pg-past-workouts')}
   `;
   wirePastWorkoutsLink();
 }
@@ -282,7 +271,7 @@ function renderFigures({ from, days, goalTotal, setCount, prCount, levelUpCount,
       ${statHtml(levelUpCount, levelUpCount === 1 ? 'level-up' : 'level-ups')}
     </div>
     <div class="note">Days trained counts each day with a workout of 3 or more logged sets, the same as Today's week strip.</div>
-    ${pastWorkoutsLinkHtml()}
+    ${pastWorkoutsCardHtml('pg-past-workouts')}
     ${groupsHtml(groups)}
     ${muscleBarsHtml(muscleRows, setCount)}
   `;

@@ -93,6 +93,19 @@ export function sparklineSvg(values, { width, height, pad, endDot }) {
   return `<svg class="spark" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${points}"/>${dot}</svg>`;
 }
 
+// ---------- Past workouts link (Today, Progress) ----------
+
+export function pastWorkoutsCardHtml(id) {
+  return `
+    <div class="card list-card">
+      <button type="button" class="lrow tap" id="${id}">
+        <span class="tt"><span class="a">Past workouts</span><span class="b">See and fix any workout</span></span>
+        <span class="more">${icon('chevronRight')}</span>
+      </button>
+    </div>
+  `;
+}
+
 // ---------- bottom sheet ----------
 
 let activeSheet = null;
