@@ -242,8 +242,7 @@ export function bestSet(exercise, sets) {
 }
 
 // Which sessions set a new best at the time, per exercise:
-// { [sessionId]: [{ exerciseId, levelUp }] }. Mirrors Exercise History's PR tag
-// (loadHistory in exercise-history.js): keep the two in step.
+// { [sessionId]: [{ exerciseId, levelUp }] }. Used by Exercise History, Past workouts and Progress.
 export function findPrs(exerciseById, sessions, doneSets) {
   const setsBySession = {};
   for (const s of doneSets) {

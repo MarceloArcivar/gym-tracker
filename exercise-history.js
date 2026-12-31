@@ -6,7 +6,7 @@ import { db } from './db.js';
 import { getProgressionState, applyProgression } from './progression.js';
 import {
   MODES, escapeHtml, modeLabel, humanDate, formatKg, formatSet, formatSetsSummary,
-  bestSet, compareSets, setScore, titleHtml, plural, isAddedLoad, isLevelUp
+  bestSet, compareSets, setScore, titleHtml, plural, isAddedLoad, findPrs
 } from './util.js';
 import { icon, modeIconHtml, sparklineSvg } from './ui.js';
 import { renderSetEditor } from './set-editor.js';
@@ -60,32 +60,35 @@ async function loadHistory(exerciseId) {
     };
   }).filter((g) => g.sets.length > 0);
 
-  // Oldest first, to mark which sessions set a new best at the time.
   groups.sort((a, b) => (a.session.date !== b.session.date ? (a.session.date < b.session.date ? -1 : 1) : a.session.modifiedAt - b.session.modifiedAt));
-  let runningBest = null;
-  let bestAdded = false;
+  const prs = findPrs({ [exerciseId]: exercise }, sessions, allSets.filter((s) => s.done));
   for (const g of groups) {
     g.best = bestSet(exercise, g.done);
-    g.isPR = !!(g.best && runningBest && compareSets(exercise, g.best, runningBest) > 0);
-    g.isLevelUp = g.isPR && isLevelUp(exercise, g.best, runningBest);
-    if (g.best && (!runningBest || compareSets(exercise, g.best, runningBest) > 0)) {
-      runningBest = g.best;
-      bestAdded = g.added;
-    }
+    const pr = prs[g.session.id]?.[0];
+    g.isPR = !!pr;
+    g.isLevelUp = !!pr?.levelUp;
   }
-  return { exercise, groups, workoutIds, workoutById, best: runningBest, bestAdded };
+  // The earliest session that reached the overall best; a later tie doesn't replace it.
+  const top = groups.reduce((t, g) => (g.best && (!t || compareSets(exercise, g.best, t.best) > 0) ? g : t), null);
+  return { exercise, groups, workoutIds, workoutById, best: top?.best ?? null, bestAdded: top?.added ?? false };
 }
 
 async function renderList(exerciseId, onBack, onEdit, backLabel) {
-  const { exercise, groups, workoutIds, workoutById, best, bestAdded } = await loadHistory(exerciseId);
-  if (!exercise) { resetState(); onBack(); return; }
+  const history = await loadHistory(exerciseId);
+  if (!history.exercise) { resetState(); onBack(); return; }
 
-  const states = [];
-  for (const workoutId of workoutIds) {
-    const workout = workoutById[workoutId];
-    if (!workout) continue;
-    states.push({ workout, state: await getProgressionState(exerciseId, workoutId) });
-  }
+  const { workoutIds, workoutById } = history;
+  const days = workoutIds.map((id) => workoutById[id]).filter(Boolean);
+  const results = await Promise.all(days.map((workout) => getProgressionState(exerciseId, workout.id)));
+  const states = days.map((workout, i) => ({ workout, state: results[i] }));
+
+  drawList({ exerciseId, onBack, onEdit, backLabel, history, states });
+}
+
+// Draws from an already-loaded page; only opening/closing a session row redraws from it.
+function drawList(page) {
+  const { exerciseId, onBack, onEdit, backLabel, history, states } = page;
+  const { exercise, groups, best, bestAdded } = history;
 
   const trendGroups = groups.filter((g) => g.best);
   const newestFirst = groups.slice().reverse();
@@ -140,7 +143,7 @@ async function renderList(exerciseId, onBack, onEdit, backLabel) {
   section().querySelectorAll('[data-toggle-session]').forEach((btn) => {
     btn.addEventListener('click', () => {
       openSessionId = openSessionId === btn.dataset.toggleSession ? null : btn.dataset.toggleSession;
-      renderExerciseHistoryScreen(exerciseId, onBack, onEdit, backLabel);
+      drawList(page);
     });
   });
   section().querySelectorAll('[data-edit-set]').forEach((row) => {
