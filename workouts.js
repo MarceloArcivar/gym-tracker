@@ -1,7 +1,7 @@
 // Single Workout (day) editor — a sub-view nested inside the Program screen.
 // Rendered by programs.js when the owner taps a day; not a top-level tab.
 import { db, updateWorkout, deleteWorkout } from './db.js';
-import { MODES, escapeHtml, modeLabel, targetText, restText } from './util.js';
+import { MODES, DEFAULT_REST_MS, escapeHtml, modeLabel, targetText, restText, formatClock } from './util.js';
 import { icon, modeIconHtml, confirmSheet } from './ui.js';
 
 const section = () => document.getElementById('screen-program');
@@ -130,6 +130,10 @@ function itemRowHtml(item, index, exercise, total) {
 
 async function renderPicker(workout, onBack) {
   const all = await db.exercises.orderBy('name').toArray();
+  drawPicker(workout, onBack, all);
+}
+
+function drawPicker(workout, onBack, all) {
   const filtered = all.filter((ex) => ex.name.toLowerCase().includes(search.toLowerCase()));
 
   section().innerHTML = `
@@ -150,11 +154,10 @@ async function renderPicker(workout, onBack) {
   document.getElementById('p-search').addEventListener('input', (e) => {
     search = e.target.value;
     const cursor = e.target.selectionStart;
-    renderWorkoutEditor(workout.id, onBack).then(() => {
-      const input = document.getElementById('p-search');
-      input.focus();
-      input.setSelectionRange(cursor, cursor);
-    });
+    drawPicker(workout, onBack, all);
+    const input = document.getElementById('p-search');
+    input.focus();
+    input.setSelectionRange(cursor, cursor);
   });
   document.getElementById('p-cancel').addEventListener('click', () => {
     subView = 'list';
@@ -207,7 +210,7 @@ async function renderTargetForm(workout, onBack) {
     `}
     <div class="field">
       <label class="fl" for="t-rest">Rest (seconds)</label>
-      <input type="text" id="t-rest" inputmode="numeric" placeholder="Default (2:00)" value="${targetDraft.restSeconds ?? ''}">
+      <input type="text" id="t-rest" inputmode="numeric" placeholder="Default (${formatClock(DEFAULT_REST_MS / 1000)})" value="${targetDraft.restSeconds ?? ''}">
       <div class="field-hint">Blank = the usual rest. 0 = no rest timer.</div>
     </div>
     <div class="btn-row">

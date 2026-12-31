@@ -23,6 +23,7 @@ let historyExerciseId = null;
 let formReturnsTo = 'list'; // 'list' | 'history' — where Cancel/Save go back to
 let historyReturn = null; // { label, onBack } when history was opened from another tab (Progress)
 let addingCommon = false;
+let library = [];
 
 export function openExerciseHistory(exerciseId, { backLabel, onBack }) {
   view = 'history';
@@ -57,7 +58,12 @@ export async function renderExercisesScreen(opts = {}) {
 // ---------- List view ----------
 
 async function renderList() {
-  const all = await db.exercises.orderBy('name').toArray();
+  library = await db.exercises.orderBy('name').toArray();
+  drawList();
+}
+
+function drawList() {
+  const all = library;
   const filtered = all.filter((ex) => {
     const matchesMode = filterMode === 'all' || ex.mode === filterMode;
     const matchesSearch = ex.name.toLowerCase().includes(searchQuery.toLowerCase());
@@ -90,11 +96,10 @@ async function renderList() {
   document.getElementById('ex-search').addEventListener('input', (e) => {
     searchQuery = e.target.value;
     const cursorPos = e.target.selectionStart;
-    renderList().then(() => {
-      const input = document.getElementById('ex-search');
-      input.focus();
-      input.setSelectionRange(cursorPos, cursorPos);
-    });
+    drawList();
+    const input = document.getElementById('ex-search');
+    input.focus();
+    input.setSelectionRange(cursorPos, cursorPos);
   });
   section().querySelectorAll('[data-filter]').forEach((chip) => {
     chip.addEventListener('click', () => {
