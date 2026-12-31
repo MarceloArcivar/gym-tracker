@@ -45,19 +45,13 @@ None open right now.
 
 ## Idea
 
-### Restore from the welcome screen (high value — added 2026-12-29)
-- With 0 programs the app shows the welcome screen, which has no gear, so Settings (and Restore from a backup) can't be reached. Yet a new or erased phone is the likeliest time to restore. Left out of restore-backup (Gate 1 answer 9, 2026-12-29) because it touches `onboarding.js`, the router and the welcome screen's design.
-- **Today's workaround** (creates nothing): welcome → **Build my own** → tap the **Today** tab → gear → Settings → **Restore from a backup**.
-- **Friend-relevant** (noted 2026-12-29, starter library): a new phone is where a friend restores. A fresh phone now has the starter list of 76 exercises, which counts as data, so restore asks for "Back up this phone first" before it unlocks (accepted at the starter library's Gate 1).
-- **Next up: Feature 2 of the first-time guide** (noted 2026-12-31, Home Screen install). It is now also how an iPhone user moves what they set up in Safari into the Home Screen app, which starts empty (backup in Safari, restore in the Home Screen app). When it's built, update the sentence in the Settings Add to Home Screen sheet (`settings.js`, "Moving what's here") that says "on the welcome screen tap Build my own, then the gear on Today". Also consider treating a phone that holds only the untouched starter list as empty, so restore there doesn't ask for a phone backup first (Home Screen install Gate 1 answer 6).
-
 ### Keep the phone's data on iPhone (added 2026-12-29; smaller since 2026-12-31)
 - Safari can clear a website's stored data after 7 days without a visit. The Home Screen app (built 2026-12-31) is not subject to this, so friends who follow the first-run Add to Home Screen step are already covered.
 - **What's left:** ask the browser for persistent storage (`navigator.storage.persist()`) for people who choose Continue in the browser. Left out of Home Screen install (Gate 1 answer 2): some browsers show a permission prompt for it, which needs its own wording, and its effect can't be checked by hand.
 
 ### First-workout "how to use it" hint (added 2026-12-29)
 - A one-time short explanation the first time a workout is opened: logging a set, levels, and what the progression nudge means.
-- **Feature 3 of the first-time guide** (noted 2026-12-31): the short app tour the owner chose for the guide, after Restore from the welcome screen.
+- **Feature 3 of the first-time guide** (noted 2026-12-31): the short app tour the owner chose for the guide. **Next up:** Features 1 (Home Screen install) and 2 (Restore from the welcome screen) are built (2026-12-31).
 
 ### Full code review for duplication and speed (owner request, added 2026-12-31)
 - The app was built feature on feature, so the same values or logic may now live in several places. The architect reviews the whole codebase and lists repeated values and logic, dead code and anything slow, each with a recommendation. The owner approves the cleanups one by one. **No behaviour change**: the app looks and works exactly the same, only simpler and faster.
