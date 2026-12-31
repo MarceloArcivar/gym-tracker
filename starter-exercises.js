@@ -3,6 +3,8 @@
 // Only ever adds exercises; never changes or removes one.
 // Names that are also in a sample in seed.js must stay identical there (name, mode,
 // rungs), or loading that sample creates a near-duplicate: keep the two in step.
+// isUntouchedStarterLibrary says whether a library is exactly this list as added
+// (restore then needs no phone backup first).
 import { db, createExercise } from './db.js';
 import { MODES } from './util.js';
 import { normalizeName } from './plan-import.js';
@@ -101,6 +103,31 @@ function createStarter(spec) {
   if (spec.mode === MODES.WEIGHTED) data.increment = spec.increment;
   else data.rungs = [...spec.rungs];
   return createExercise(data);
+}
+
+const sameList = (a, b) => Array.isArray(a) && a.length === b.length && a.every((v, i) => v === b[i]);
+
+// Must compare every field createStarter writes: a new field added there must be checked here too.
+function matchesStarter(exercise, spec) {
+  const valueKey = spec.mode === MODES.WEIGHTED ? 'increment' : 'rungs';
+  const allowed = new Set(['id', 'modifiedAt', 'name', 'mode', 'muscles', valueKey]);
+  if (!Object.keys(exercise).every((k) => allowed.has(k))) return false;
+  if (exercise.name !== spec.name || exercise.mode !== spec.mode) return false;
+  if (!sameList(exercise.muscles, [spec.muscle])) return false;
+  if (spec.mode === MODES.WEIGHTED) return exercise.increment === spec.increment;
+  return sameList(exercise.rungs, spec.rungs);
+}
+
+export function isUntouchedStarterLibrary(exercises) {
+  if (exercises.length !== STARTER_EXERCISES.length) return false;
+  const byName = new Map(STARTER_EXERCISES.map((s) => [s.name, s]));
+  const used = new Set();
+  for (const exercise of exercises) {
+    const spec = byName.get(exercise.name);
+    if (!spec || used.has(spec.name) || !matchesStarter(exercise, spec)) return false;
+    used.add(spec.name);
+  }
+  return true;
 }
 
 export async function listMissingStarterExercises() {

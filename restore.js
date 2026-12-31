@@ -83,7 +83,7 @@ function countRowsHtml(c) {
 function renderRestore(page) {
   const { section, backLabel, onBack } = page;
   const { backup, fileCounts, phoneCounts } = restore;
-  const phoneHasData = hasAnyData(phoneCounts);
+  const phoneHasData = hasAnyData(phoneCounts) && phoneCounts.onlyStarterList !== true;
   const back = () => { restore = null; phoneBackupFile = null; onBack(); };
 
   section.innerHTML = `
@@ -114,7 +114,9 @@ function renderRestore(page) {
       </div>` : `
       <div class="card">
         <button type="button" class="btn btn-ghost btn-clay" id="rs-replace">Restore this backup</button>
-        <div class="note">This phone has nothing on it yet, so there's nothing to back up first. You'll type RESTORE to confirm.</div>
+        <div class="note">${phoneCounts.onlyStarterList
+          ? "This phone only has the starter exercises every new phone comes with, so there's nothing of yours to back up first. You'll type RESTORE to confirm."
+          : "This phone has nothing on it yet, so there's nothing to back up first. You'll type RESTORE to confirm."}</div>
       </div>`}
   `;
 

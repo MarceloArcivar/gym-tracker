@@ -1,5 +1,6 @@
 import { db } from './db.js';
 import { todayString } from './util.js';
+import { isUntouchedStarterLibrary } from './starter-exercises.js';
 
 export const BACKUP_TABLES = ['programs', 'workouts', 'exercises', 'ladderPresets', 'sessions', 'sets', 'bodyMetrics'];
 
@@ -74,5 +75,6 @@ export function countBackupData(data) {
 export async function countPhoneData() {
   const data = {};
   for (const t of BACKUP_TABLES) data[t] = await db[t].toArray();
-  return countBackupData(data);
+  const othersEmpty = BACKUP_TABLES.every((t) => t === 'exercises' || data[t].length === 0);
+  return { ...countBackupData(data), onlyStarterList: othersEmpty && isUntouchedStarterLibrary(data.exercises) };
 }
