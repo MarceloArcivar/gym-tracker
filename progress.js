@@ -74,10 +74,9 @@ export function periodStart(weeks) {
 }
 
 // Same rule as the week strip (getWeekProgress), so Today and Progress never disagree.
-export async function countTrainedDays(fromDate) {
+export function countTrainedDays(logged, fromDate) {
   const today = todayString();
-  const [sessions, sets] = await Promise.all([db.sessions.toArray(), db.sets.toArray()]);
-  const dates = new Set(loggedSessionsFrom(sessions, sets).map((x) => x.session.date));
+  const dates = new Set(logged.map((x) => x.session.date));
   return [...dates].filter((d) => d >= fromDate && d <= today).length;
 }
 

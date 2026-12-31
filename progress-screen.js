@@ -1,8 +1,9 @@
-// Progress tab: reads only, writes nothing. Engine states come from
-// getProgressionState and are never stored.
+// Progress tab: reads only, writes nothing. The data is read once per opening
+// and kept while switching periods. Engine states come from judgeProgression,
+// fed from that data, and are never stored.
 import { db, getActiveProgram, getWorkoutsForProgram } from './db.js';
-import { periodStart, countTrainedDays } from './progress.js';
-import { getProgressionState } from './progression.js';
+import { periodStart, countTrainedDays, loggedSessionsFrom, MIN_SETS } from './progress.js';
+import { judgeProgression } from './progression-rules.js';
 import { escapeHtml, humanDate, todayString, findPrs, MUSCLES, isUntagged, plural } from './util.js';
 import { noticeSheet, icon, modeIconHtml, pastWorkoutsCardHtml } from './ui.js';
 
@@ -12,15 +13,19 @@ const PERIODS = { week: 'This week', '4weeks': 'Last 4 weeks' };
 
 let period = 'week'; // 'week' | '4weeks'
 let lastArgs = {};
+let cachedData = null;
 let cachedStates = null; // { [exerciseId]: [{ workoutId, dayName, state }] }, in day order
 
 export async function renderProgressScreen(args = {}) {
   lastArgs = args;
   if (!args.keepPeriod) period = 'week';
+  cachedData = null;
   cachedStates = null;
   await render();
 }
 
+// setsByExercise and setsBySession keep db.sets.toArray()'s primary-key order,
+// the order getProgressionState's own index reads return.
 async function loadData() {
   const [sessions, sets, exercises, workouts, program] = await Promise.all([
     db.sessions.toArray(),
@@ -30,6 +35,14 @@ async function loadData() {
     getActiveProgram()
   ]);
   const programDays = program ? await getWorkoutsForProgram(program.id) : [];
+  const setsByExercise = new Map();
+  const setsBySession = new Map();
+  for (const s of sets) {
+    if (!setsByExercise.has(s.exerciseId)) setsByExercise.set(s.exerciseId, []);
+    setsByExercise.get(s.exerciseId).push(s);
+    if (!setsBySession.has(s.sessionId)) setsBySession.set(s.sessionId, []);
+    setsBySession.get(s.sessionId).push(s);
+  }
   return {
     sessions,
     exerciseById: Object.fromEntries(exercises.map((e) => [e.id, e])),
@@ -37,13 +50,32 @@ async function loadData() {
     workoutById: Object.fromEntries(workouts.map((w) => [w.id, w])),
     programDays,
     allDone: sets.filter((s) => s.done),
+    logged: loggedSessionsFrom(sessions, sets),
+    setsByExercise,
+    setsBySession,
     goal: program?.sessionsPerWeekGoal || 3
   };
 }
 
+// The same input getProgressionState builds from Dexie: the exercise's sets,
+// their sessions (missing ones as undefined, like bulkGet), then the other
+// exercises' sets of those sessions on this day.
+function engineInput({ exerciseById, sessionById, workoutById, setsByExercise, setsBySession }, exerciseId, workoutId) {
+  const exerciseSets = setsByExercise.get(exerciseId) ?? [];
+  const sessionIds = [...new Set(exerciseSets.map((s) => s.sessionId))];
+  const sessions = sessionIds.map((id) => sessionById[id]);
+  const dayIds = sessions.filter((s) => s && s.workoutId === workoutId).map((s) => s.id).sort();
+  const otherSets = [];
+  for (const id of dayIds) {
+    for (const s of setsBySession.get(id) ?? []) if (s.exerciseId !== exerciseId) otherSets.push(s);
+  }
+  return { exercise: exerciseById[exerciseId], workout: workoutById[workoutId], sessions, sets: [...exerciseSets, ...otherSets] };
+}
+
 // Judged days: every active-program day that plans the exercise, plus any
 // still-existing day it was logged on in the last 4 weeks (same for both periods).
-async function loadStates({ exerciseById, sessionById, workoutById, programDays, allDone }) {
+function loadStates(data) {
+  const { exerciseById, sessionById, workoutById, programDays, allDone } = data;
   const dayOrder = new Map(programDays.map((w, i) => [w.id, i]));
   const pairs = new Map();
   const addPair = (exerciseId, workoutId) => {
@@ -61,7 +93,7 @@ async function loadStates({ exerciseById, sessionById, workoutById, programDays,
   }
 
   const list = [...pairs.values()];
-  const states = await Promise.all(list.map(([exId, wId]) => getProgressionState(exId, wId)));
+  const states = list.map(([exId, wId]) => judgeProgression(engineInput(data, exId, wId), exId, wId));
   const byExercise = {};
   list.forEach(([exId, wId], i) => {
     (byExercise[exId] ??= []).push({ workoutId: wId, dayName: workoutById[wId].name, state: states[i] });
@@ -73,8 +105,9 @@ async function loadStates({ exerciseById, sessionById, workoutById, programDays,
 
 async function render() {
   try {
-    const data = await loadData();
-    const { sessions, exerciseById, sessionById, programDays, allDone, goal } = data;
+    if (!cachedData) cachedData = await loadData();
+    const data = cachedData;
+    const { sessions, exerciseById, sessionById, programDays, allDone, logged, goal } = data;
     if (allDone.length === 0) {
       renderEmpty();
       return;
@@ -86,7 +119,7 @@ async function render() {
     const inPeriod = (session) => session && session.date >= from && session.date <= to;
     const periodDone = allDone.filter((s) => inPeriod(sessionById[s.sessionId]));
 
-    const days = await countTrainedDays(from);
+    const days = countTrainedDays(logged, from);
     const prs = findPrs(exerciseById, sessions, allDone);
     let prCount = 0;
     let levelUpCount = 0;
@@ -99,7 +132,7 @@ async function render() {
       }
     }
 
-    if (!cachedStates) cachedStates = await loadStates(data);
+    if (!cachedStates) cachedStates = loadStates(data);
     const groups = groupExercises({ programDays, periodDone, exerciseById, prsByExercise });
 
     const muscleRows = countByMuscle(periodDone, exerciseById);
@@ -270,7 +303,7 @@ function renderFigures({ from, days, goalTotal, setCount, prCount, levelUpCount,
       ${statHtml(prCount, prCount === 1 ? 'PR' : 'PRs')}
       ${statHtml(levelUpCount, levelUpCount === 1 ? 'level-up' : 'level-ups')}
     </div>
-    <div class="note">Days trained counts each day with a workout of 3 or more logged sets, the same as Today's week strip.</div>
+    <div class="note">Days trained counts each day with a workout of ${MIN_SETS} or more logged sets, the same as Today's week strip.</div>
     ${pastWorkoutsCardHtml('pg-past-workouts')}
     ${groupsHtml(groups)}
     ${muscleBarsHtml(muscleRows, setCount)}
