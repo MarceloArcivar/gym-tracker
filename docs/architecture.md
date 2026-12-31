@@ -53,8 +53,8 @@ exercise-history.js     exercise detail + history — sub-view of Exercises; edi
 body.js                 Body tab (measurements)
 session.js              live logging session, skill-hold auto-cycle, rest bar, level-up, summary
 quick-timer.js          standalone interval timer (writes nothing)
-settings.js             Settings (Add to Home Screen sheet on a phone browser, full backup + restore review,
-                        CSV export, library check, erase all)
+settings.js             Settings (Add to Home Screen sheet on a phone browser, full backup, Restore from a
+                        backup via restore.js, CSV export, library check, erase all)
 past-workouts.js        Past workouts list + workout detail (markers, PR pills, delete an empty
                         workout); full-screen view opened by router.js; edits sets via set-editor.js
 onboarding.js           first-run Add to Home Screen step (phone browser only), welcome, sample picker, review
@@ -81,6 +81,9 @@ install-guide.js        Add to Home Screen helper: phone type (installPlatform, 
 set-editor.js           shared Edit set page (renderSetEditor): edit, mark skipped / not skipped, Clear
                         set; renders into the caller's section (Exercise History, Past workouts); its
                         writes don't bump modifiedAt
+restore.js              shared Restore a backup page (openRestorePicker): file picker, file check notices,
+                        review with the phone-backup unlock, typed RESTORE → replaceAllData; renders into
+                        the caller's section (Settings)
 
 — dev / reference (not loaded by the app) —
 plan-import-test.html   dev check page: runs plan-import.js against sample text
@@ -100,7 +103,7 @@ docs/                   these documents (architecture-explainer.html = plain-lan
 - **Progress → Exercise History:** Exercise History is a sub-view of the Exercises tab, so Progress can't open it itself. `progress-screen.js` calls its `onOpenExercise(id)` callback; the router calls `openExerciseHistory(id, { backLabel: 'Progress', onBack })` in `exercises.js` (it only sets that tab's state and resets Exercise History's view state with `resetExerciseHistory()`), then `showScreen('exercises')`. The Exercises tab lights up, the history's back button reads "Progress" (`renderExerciseHistoryScreen(exerciseId, onBack, onEdit, backLabel)`), and back returns to Progress with `keepPeriod`. Tab taps pass `{ fromTab: true }`: tapping the Exercises tab while a Progress-opened history shows returns to the library list (a history opened from the library stays open). Opening an exercise from the library, or deleting one, clears the Progress return.
 - **Progress period memory:** `progress-screen.js` keeps the period in a module `let`; it resets to "This week" on every render without `keepPeriod` (a tab tap). Engine states are recomputed on every `renderProgressScreen` call and reused while switching periods.
 - **Sub-views are nested** inside their parent tab: `programs.js` renders `workouts.js` (day editor) and `plan-import-screen.js`. `exercises.js` renders `exercise-history.js`. Onboarding also renders `plan-import-screen.js` into its own section.
-- **Shared page:** `set-editor.js` (`renderSetEditor({ section, setId, backLabel, onDone })`) is the Edit set page. Exercise History and Past workouts both render it into their own section; `onDone` returns to the caller's view.
+- **Shared page:** `set-editor.js` (`renderSetEditor({ section, setId, backLabel, onDone })`) is the Edit set page. Exercise History and Past workouts both render it into their own section; `onDone` returns to the caller's view. `restore.js` (`openRestorePicker({ section, backLabel, onBack })`) is the Restore a backup page: the caller calls it straight from the tap (no `await` first, or a phone won't open the file picker); a cancelled pick or a refused file leaves the caller's screen as it was, a valid file draws the review into the caller's section, and its back button calls `onBack`. Settings uses it.
 - There is no history/back-stack. Back buttons are plain buttons that re-render the parent view.
 
 **Pattern per screen module:** it exports one `render<Screen>Screen()` that owns its `<section>`, does its own Dexie reads/writes through `db.js` helpers, builds its DOM from template strings, and re-attaches its listeners.
