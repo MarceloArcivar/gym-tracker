@@ -246,6 +246,11 @@ export async function getSetsForSession(sessionId) {
   return sets.sort((a, b) => a.order - b.order);
 }
 
+export async function hasAnyLoggedSet() {
+  const first = await db.sets.filter((s) => s.done === true).first();
+  return Boolean(first);
+}
+
 export async function createSets(sets) {
   await db.sets.bulkPut(sets);
 }

@@ -4,7 +4,7 @@
 // to Dexie immediately; the screen re-reads after each write.
 import {
   db, createSession, getSetsForSession, createSets, updateSet,
-  isSessionOpen, finishSession, getPreviousExerciseSets, lastActivityAt
+  isSessionOpen, finishSession, getPreviousExerciseSets, lastActivityAt, hasAnyLoggedSet
 } from './db.js';
 import { getProgressionState, applyProgression } from './progression.js';
 import {
@@ -37,6 +37,8 @@ let beforeUnloadHandler = null;
 let holdFlow = null;
 let holdFlowInterval = null;
 let holdSetupDraft = null;
+let showFirstWorkoutHint = false;
+let firstWorkoutHintDismissed = false;   // lasts the whole visit: never reset on entering or leaving a workout
 
 const isUnresolved = (s) => !s.done && !s.skipped;
 
@@ -154,6 +156,15 @@ export async function renderSessionScreen(sessionId, onExit) {
   beforeUnloadHandler = (e) => { e.preventDefault(); e.returnValue = ''; };
   window.addEventListener('beforeunload', beforeUnloadHandler);
 
+  showFirstWorkoutHint = false;
+  if (!firstWorkoutHintDismissed) {
+    try {
+      showFirstWorkoutHint = !(await hasAnyLoggedSet());
+    } catch (err) {
+      console.error('First-workout hint check failed', err);
+    }
+  }
+
   await renderCurrent();
 }
 
@@ -201,6 +212,39 @@ function wireFrame() {
   document.getElementById('s-menu').addEventListener('click', openWorkoutMenu);
   document.getElementById('s-jump').addEventListener('click', openExerciseList);
   wireMainRestBar();
+}
+
+// ========== First-workout hint ==========
+
+function firstWorkoutHintHtml(screen) {
+  if (!showFirstWorkoutHint || firstWorkoutHintDismissed) return '';
+  const firstLine = screen === 'holdSetup'
+    ? '<b>Log a hold:</b> set the hold time once and tap Start holds. Each hold counts down and logs itself.'
+    : '<b>Log a set:</b> it\'s already filled in. Change it with − or + if needed, then tap Log set.';
+  return `
+    <div class="sess-hint" id="s-hint" role="note" aria-label="First workout tips">
+      <div class="sess-hint-head">
+        <span class="eyebrow">First workout tips</span>
+        <button type="button" class="btn-text sess-hint-ok" id="s-hint-ok">Got it</button>
+      </div>
+      <ul class="sess-hint-list">
+        <li>${icon('check')}<span>${firstLine}</span></li>
+        <li>${icon('ladder')}<span><b>Rungs:</b> some bodyweight moves and holds have levels, from easiest to hardest. Pick the rung you actually did.</span></li>
+        <li>${icon('arrowUp')}<span><b>Moving up:</b> hit every target 3 times in a row on this day of your plan, and the app suggests a step up. Nothing changes unless you say yes.</span></li>
+      </ul>
+    </div>
+  `;
+}
+
+// Removes the card in place instead of re-rendering, so a stepper value
+// typed but not yet logged isn't thrown away.
+function wireFirstWorkoutHint() {
+  const ok = document.getElementById('s-hint-ok');
+  if (!ok) return;
+  ok.addEventListener('click', () => {
+    firstWorkoutHintDismissed = true;
+    document.getElementById('s-hint')?.remove();
+  });
 }
 
 async function goToExercise(index) {
@@ -363,6 +407,7 @@ async function renderExercise(session, chunks, index) {
 
   const nextIdx = nextOpenChunk(chunks, index);
   const bodyHtml = `
+    ${firstWorkoutHintHtml('exercise')}
     ${await headerInfoHtml(exercise, item, chunks, index)}
     <div class="set-list">${rowsHtml.join('')}</div>
     ${currentSet ? controlsHtml(exercise, currentSet) : '<div class="sess-alldone">All sets logged. Tap a set to correct it.</div>'}
@@ -380,6 +425,7 @@ async function renderExercise(session, chunks, index) {
 
   section().innerHTML = frameHtml({ index, total: chunks.length, bodyHtml, footHtml });
   wireFrame();
+  wireFirstWorkoutHint();
 
   section().querySelectorAll('[data-unskip]').forEach((row) => {
     row.addEventListener('click', () => handleUnskip(row.dataset.unskip));
@@ -808,6 +854,7 @@ async function renderHoldSetup(chunk, chunks, index, currentSet, exercise, item,
   justLoggedSetId = null;
 
   const bodyHtml = `
+    ${firstWorkoutHintHtml('holdSetup')}
     ${await headerInfoHtml(exercise, item, chunks, index)}
     <div class="set-list">${rows.join('')}</div>
     <div class="card log-panel">
@@ -823,6 +870,7 @@ async function renderHoldSetup(chunk, chunks, index, currentSet, exercise, item,
   `;
   section().innerHTML = frameHtml({ index, total: chunks.length, bodyHtml, footHtml: `<button type="button" class="btn btn-log" id="hf-start">Start holds</button>` });
   wireFrame();
+  wireFirstWorkoutHint();
   wireSoundToggle('hf-sound-toggle');
   section().querySelectorAll('[data-unskip]').forEach((row) => row.addEventListener('click', () => handleUnskip(row.dataset.unskip)));
   section().querySelectorAll('[data-edit-set]').forEach((row) => row.addEventListener('click', () => openEditSetSheet(row.dataset.editSet)));
