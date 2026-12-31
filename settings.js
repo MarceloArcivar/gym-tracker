@@ -120,7 +120,7 @@ function openInstallSheet() {
       <div class="install-sheet-steps"></div>
       ${ios ? `
         <div class="section-label">Moving what's here</div>
-        <p class="sheet-note">The Home Screen app starts empty, because iPhone keeps its data separate from this browser. To bring your workouts along: here, tap Download a full backup in Settings. Then, in the Home Screen app, open Settings (on the welcome screen tap Build my own, then the gear on Today) and tap Restore from a backup.</p>
+        <p class="sheet-note">The Home Screen app starts empty, because iPhone keeps its data separate from this browser. To bring your workouts along: here, tap Download a full backup below. Then open the Home Screen app, tap Restore from a backup at the bottom of its welcome screen, and pick that file (look in Files / Downloads).</p>
         <button type="button" class="btn btn-soft" id="ins-backup">Download a full backup</button>` : ''}
       <button type="button" class="btn btn-soft" id="ins-done">Done</button>
     `,

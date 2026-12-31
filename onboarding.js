@@ -4,6 +4,7 @@ import { getSampleList, loadSampleProgram } from './seed.js';
 import { escapeHtml, plural, targetText } from './util.js';
 import { icon, modeIconHtml } from './ui.js';
 import { renderPlanImportScreen } from './plan-import-screen.js';
+import { openRestorePicker } from './restore.js';
 import { installPlatform, shouldOfferInstall, onInstallStateChange, installStepsHtml, installButtonHtml, wireInstallButton } from './install-guide.js';
 
 const section = () => document.getElementById('screen-onboarding');
@@ -94,6 +95,7 @@ function renderWelcome(onComplete) {
         <button type="button" class="btn" id="ob-sample">Start with a sample</button>
         <button type="button" class="btn btn-ghost" id="ob-paste">Paste my own plan</button>
         <button type="button" class="btn btn-ghost" id="ob-custom">Build my own</button>
+        <button type="button" class="btn-text" id="ob-restore">Restore from a backup</button>
       </div>
     </div>
   `;
@@ -109,6 +111,11 @@ function renderWelcome(onComplete) {
     step = 'welcome';
     onComplete({ jumpTo: 'program-create' });
   });
+  document.getElementById('ob-restore').addEventListener('click', () => openRestorePicker({
+    section: section(),
+    backLabel: 'Back',
+    onBack: () => { step = 'welcome'; renderOnboardingScreen(onComplete); }
+  }));
 }
 
 function renderPick(onComplete) {
