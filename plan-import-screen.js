@@ -7,7 +7,7 @@
 // (sets) is never involved, so a lost draft costs only a re-paste.
 import { db, createProgramFromPlan } from './db.js';
 import { parsePlan, normalizeName, suggestMuscle, FORMAT_EXAMPLE, DEFAULT_RUNG } from './plan-import.js';
-import { MODES, MUSCLES, escapeHtml, modeLabel, plural, targetText, restText } from './util.js';
+import { MODES, MUSCLES, escapeHtml, modeLabel, plural, targetText, restText, parseNumber } from './util.js';
 import { icon, modeIconHtml, openSheet, noticeSheet } from './ui.js';
 
 const MODE_LIST = [MODES.WEIGHTED, MODES.BODYWEIGHT_PROGRESSION, MODES.SKILL_HOLD];
@@ -395,8 +395,8 @@ function wireReview() {
   });
   on('[data-set-weight]', (n) => {
     const f = entryOf(n, 'setWeight');
-    const kg = Number(document.getElementById(`pi-w-${f.entry.id}`).value.replace(',', '.'));
-    if (!Number.isFinite(kg) || kg <= 0) { noticeSheet({ title: 'Enter a weight', message: 'Type the kilograms, e.g. 7.5 — or choose "Fill in at the first session".' }); return; }
+    const kg = parseNumber(document.getElementById(`pi-w-${f.entry.id}`).value);
+    if (kg === null || kg <= 0) { noticeSheet({ title: 'Enter a weight', message: 'Type the kilograms, e.g. 7.5 — or choose "Fill in at the first session".' }); return; }
     f.entry.weightAnswer = kg;
     rerender();
   });

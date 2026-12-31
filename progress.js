@@ -3,9 +3,9 @@
 // MIN_SETS logged sets (or all of them, if it planned fewer), so a stray tap or
 // two doesn't count as a workout. Weeks run Monday → Sunday.
 import { db } from './db.js';
-import { MODES, todayString, parseDate, dateString } from './util.js';
+import { todayString, parseDate, dateString, workoutTotals } from './util.js';
 
-const MIN_SETS = 3;
+export const MIN_SETS = 3;
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 function mondayOf(date) {
@@ -83,7 +83,7 @@ export async function getLastWorkout() {
   const workout = await db.workouts.get(session.workoutId);
   const exercises = (await db.exercises.bulkGet([...new Set(sets.map((s) => s.exerciseId))])).filter(Boolean);
   const byId = Object.fromEntries(exercises.map((e) => [e.id, e]));
-  const volume = sets.reduce((sum, s) => (byId[s.exerciseId]?.mode === MODES.WEIGHTED ? sum + (s.weight || 0) * (s.reps || 0) : sum), 0);
+  const volume = workoutTotals(sets, byId).kg;
   return {
     name: workout?.name ?? 'Workout',
     date: session.date,

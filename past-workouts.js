@@ -1,7 +1,7 @@
 // Past workouts: every session, newest first. A full-screen view owned by
 // router.js (like Settings), so Today and Progress can both open it.
 import { db, lastActivityAt, isSessionOpen, deleteEmptySession } from './db.js';
-import { countsAsWorkout } from './progress.js';
+import { countsAsWorkout, MIN_SETS } from './progress.js';
 import { escapeHtml, humanDate, plural, findPrs, buildChunks, formatSet, isAddedLoad, mainItemIndex } from './util.js';
 import { icon, confirmSheet, noticeSheet } from './ui.js';
 import { renderSetEditor } from './set-editor.js';
@@ -79,7 +79,7 @@ function pillsHtml(row) {
     pills.push('<span class="pill pill-line">Nothing logged</span>');
   } else {
     if (row.autoClosed) pills.push('<span class="pill pill-line">Closed automatically</span>');
-    if (!row.counts) pills.push('<span class="pill pill-line">Doesn\'t count · under 3 sets</span>');
+    if (!row.counts) pills.push(`<span class="pill pill-line">Doesn't count · under ${MIN_SETS} sets</span>`);
   }
   return pills.length ? `<span class="chips">${pills.join('')}</span>` : '';
 }
@@ -124,10 +124,10 @@ function reasonsHtml(row) {
   } else {
     if (row.autoClosed) {
       reasons.push(row.counts
-        ? 'It was left with sets not logged, so it closed by itself after 12 hours. It still counts toward your week: 3 or more sets were logged.'
+        ? `It was left with sets not logged, so it closed by itself after 12 hours. It still counts toward your week: ${MIN_SETS} or more sets were logged.`
         : 'It was left with sets not logged, so it closed by itself after 12 hours.');
     }
-    if (!row.counts) reasons.push('A workout counts toward your week once 3 sets are logged (or every set, if the day has fewer than 3).');
+    if (!row.counts) reasons.push(`A workout counts toward your week once ${MIN_SETS} sets are logged (or every set, if the day has fewer than ${MIN_SETS}).`);
   }
   return reasons.map((r) => `<div class="note">${r}</div>`).join('');
 }
