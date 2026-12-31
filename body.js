@@ -3,7 +3,7 @@
 // history list. (Export + erase live in Settings.)
 import { getBodyMetrics, getBodyMetricByDate, upsertBodyMetric, deleteBodyMetric } from './db.js';
 import { escapeHtml, todayString, dateString, humanDate, daysBetween, parseNumber } from './util.js';
-import { icon, confirmSheet } from './ui.js';
+import { icon, confirmSheet, sparklineSvg } from './ui.js';
 
 const section = () => document.getElementById('screen-body');
 
@@ -37,21 +37,6 @@ function dateStringDaysAgo(days) {
   const d = new Date();
   d.setDate(d.getDate() - days);
   return dateString(d);
-}
-
-function sparklineSvg(values) {
-  if (values.length < 2) return '';
-  const w = 280, h = 44, pad = 4;
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = max - min || 1;
-  const stepX = (w - pad * 2) / (values.length - 1);
-  const points = values.map((v, i) => {
-    const x = pad + i * stepX;
-    const y = pad + (h - pad * 2) * (1 - (v - min) / span);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  }).join(' ');
-  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${points}"/></svg>`;
 }
 
 function trendText(entriesAsc) {
@@ -99,7 +84,7 @@ async function renderList() {
       <span class="eyebrow">Bodyweight</span>
       <div class="body-now">${weight.now}</div>
       <div class="body-trend">${weight.trend}</div>
-      ${sparklineSvg(weightEntriesAsc.map((e) => e.weightKg))}
+      ${sparklineSvg(weightEntriesAsc.map((e) => e.weightKg), { width: 280, height: 44, pad: 4, endDot: false })}
     </div>
 
     <div class="card">

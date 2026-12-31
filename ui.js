@@ -1,6 +1,6 @@
 // Shared UI pieces: line icons, bottom sheets, the in-app confirm sheet,
 // mode icons, and small motion helpers. Screens import what they need.
-import { MODES, escapeHtml } from './util.js';
+import { MODES, escapeHtml, modeLabel } from './util.js';
 
 // ---------- motion ----------
 
@@ -67,14 +67,30 @@ export function icon(name, className = '') {
 }
 
 const MODE_ICON = {
-  [MODES.WEIGHTED]: { name: 'dumbbell', cls: 'mode-weighted', label: 'Weighted' },
-  [MODES.BODYWEIGHT_PROGRESSION]: { name: 'ladder', cls: 'mode-progression', label: 'Bodyweight ladder' },
-  [MODES.SKILL_HOLD]: { name: 'hold', cls: 'mode-skill', label: 'Skill-hold' }
+  [MODES.WEIGHTED]: { name: 'dumbbell', cls: 'mode-weighted' },
+  [MODES.BODYWEIGHT_PROGRESSION]: { name: 'ladder', cls: 'mode-progression' },
+  [MODES.SKILL_HOLD]: { name: 'hold', cls: 'mode-skill' }
 };
 
 export function modeIconHtml(mode) {
-  const m = MODE_ICON[mode] || MODE_ICON[MODES.WEIGHTED];
-  return `<div class="ico ${m.cls}" title="${m.label}">${icon(m.name)}</div>`;
+  const known = MODE_ICON[mode] ? mode : MODES.WEIGHTED;
+  const m = MODE_ICON[known];
+  return `<div class="ico ${m.cls}" title="${modeLabel(known)}">${icon(m.name)}</div>`;
+}
+
+// ---------- trend line ----------
+
+export function sparklineSvg(values, { width, height, pad, endDot }) {
+  if (values.length < 2) return '';
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const stepX = (width - pad * 2) / (values.length - 1);
+  const pts = values.map((v, i) => [pad + i * stepX, pad + (height - pad * 2) * (1 - (v - min) / span)]);
+  const points = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const [ex, ey] = pts[pts.length - 1];
+  const dot = endDot ? `<circle class="spark-end" cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4"/>` : '';
+  return `<svg class="spark" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${points}"/>${dot}</svg>`;
 }
 
 // ---------- bottom sheet ----------

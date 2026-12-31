@@ -8,7 +8,7 @@ import {
   MODES, escapeHtml, modeLabel, humanDate, formatKg, formatSet, formatSetsSummary,
   bestSet, compareSets, setScore, titleHtml, plural, isAddedLoad, isLevelUp
 } from './util.js';
-import { icon, modeIconHtml } from './ui.js';
+import { icon, modeIconHtml, sparklineSvg } from './ui.js';
 import { renderSetEditor } from './set-editor.js';
 
 const section = () => document.getElementById('screen-exercises');
@@ -37,22 +37,6 @@ function resetState() {
 
 export function resetExerciseHistory() {
   resetState();
-}
-
-function sparklineSvg(values) {
-  if (values.length < 2) return '';
-  const w = 300, h = 48, pad = 5;
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = max - min || 1;
-  const stepX = (w - pad * 2) / (values.length - 1);
-  const pts = values.map((v, i) => [pad + i * stepX, pad + (h - pad * 2) * (1 - (v - min) / span)]);
-  const [ex, ey] = pts[pts.length - 1];
-  return `
-    <svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
-      <polyline points="${pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}"/>
-      <circle class="spark-end" cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="4"/>
-    </svg>`;
 }
 
 async function loadHistory(exerciseId) {
@@ -128,7 +112,7 @@ async function renderList(exerciseId, onBack, onEdit, backLabel) {
     ${trendGroups.length >= 2 ? `
       <div class="card trend-card">
         <div class="trend-ends"><span>${escapeHtml(formatSet(exercise, trendGroups[0].best, { added: trendGroups[0].added }))}</span><span class="latest">${escapeHtml(formatSet(exercise, trendGroups[trendGroups.length - 1].best, { added: trendGroups[trendGroups.length - 1].added }))}</span></div>
-        ${sparklineSvg(trendGroups.map((g) => setScore(exercise, g.best)))}
+        ${sparklineSvg(trendGroups.map((g) => setScore(exercise, g.best)), { width: 300, height: 48, pad: 5, endDot: true })}
         <div class="trend-caption"><span>Best set per session</span><span>${escapeHtml(humanDate(trendGroups[0].session.date))} → ${escapeHtml(humanDate(trendGroups[trendGroups.length - 1].session.date))}</span></div>
       </div>
     ` : ''}
