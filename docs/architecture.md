@@ -11,7 +11,8 @@ Plain static site, **no build step**. `index.html` is a single shell holding eve
 ```
 index.html              shell: 9 hidden <section>s + tab bar; loads router.js and sw-register.js; sets the CSP
 style.css               all styling (tokens, components, motion) — see design-spec.md
-manifest.json           bookmark metadata (installing is not a goal)
+manifest.json           Home Screen app metadata: name "Gym Tracker", icons, full-screen (standalone) display, colours
+icons/                  Home Screen icons (192, 512, maskable 512, apple-touch-icon 180), made from the welcome mark
 sw.js                   service worker: caches the app shell for cold offline loads
 sw-register.js          registers sw.js (own file so the CSP needs no inline script)
 lib/dexie.mjs           Dexie, ES-module build — the only third-party code
@@ -133,7 +134,7 @@ Files leave the device only when the owner taps a download: CSV export (two `.cs
 - **Reuse `util.js` and `ui.js`** rather than writing parallel helpers.
 - **Styling lives in `style.css`.** A `style="…"` attribute is allowed only for a value worked out while the app runs, never for fixed styling. Three do this on purpose: the level-up particles' direction, colour and delay (`session.js`), the PR rows' slide-in order (`session.js`), and each muscle bar's length (`progress-screen.js`).
 - **Security rule (Content-Security-Policy, in `index.html`):** `default-src 'self'`; scripts from this site only and never inline (no `<script>` blocks, no `on…=""` attributes); styles may be inline; images from self or `data:`; no outside connections. So: no CDNs, no external fonts or APIs. New scripts get their own `.js` file.
-- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v11`) whenever that list changes. A missing file breaks the app offline.
+- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v12`) whenever that list changes. A missing file breaks the app offline.
 
 ## Offline
 
