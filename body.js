@@ -2,7 +2,7 @@
 // Trend card (range toggle + sparkline), latest-measurements card, editable
 // history list. (Export + erase live in Settings.)
 import { getBodyMetrics, getBodyMetricByDate, upsertBodyMetric, deleteBodyMetric } from './db.js';
-import { escapeHtml, todayString, humanDate, daysBetween } from './util.js';
+import { escapeHtml, todayString, dateString, humanDate, daysBetween, parseNumber } from './util.js';
 import { icon, confirmSheet } from './ui.js';
 
 const section = () => document.getElementById('screen-body');
@@ -36,10 +36,7 @@ function daysAgo(dateStr) {
 function dateStringDaysAgo(days) {
   const d = new Date();
   d.setDate(d.getDate() - days);
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
+  return dateString(d);
 }
 
 function sparklineSvg(values) {
@@ -170,12 +167,7 @@ async function renderForm() {
 
   document.getElementById('bf-back').addEventListener('click', () => { view = 'list'; renderBodyScreen(); });
   document.getElementById('bf-save').addEventListener('click', async () => {
-    const readNum = (id) => {
-      const raw = document.getElementById(id).value.trim().replace(',', '.');
-      if (raw === '') return null;
-      const n = Number(raw);
-      return Number.isFinite(n) ? n : null;
-    };
+    const readNum = (id) => parseNumber(document.getElementById(id).value);
     await upsertBodyMetric({
       date: formDate,
       weightKg: readNum('bf-weight'),

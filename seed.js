@@ -267,10 +267,6 @@ export function getSampleList() {
   });
 }
 
-export function getSample(key) {
-  return SAMPLES[key];
-}
-
 // Creates the exercises, workouts and program for a sample, and activates it.
 // Reuses an existing exercise if one with the same name+mode already exists in the library.
 export async function loadSampleProgram(key) {

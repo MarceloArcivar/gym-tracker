@@ -25,11 +25,14 @@ export function now() {
 }
 
 export function todayString() {
-  const d = new Date();
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
+  return dateString(new Date());
+}
+
+export function parseNumber(value) {
+  const raw = String(value ?? '').trim().replace(',', '.');
+  if (raw === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
 }
 
 export function escapeHtml(str) {
