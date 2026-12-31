@@ -164,7 +164,31 @@ export function restText(item) {
   const r = item?.restSeconds;
   if (r == null) return '';
   if (r === 0) return 'no rest timer';
-  return `rest ${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`;
+  return `rest ${formatClock(r)}`;
+}
+
+export function formatClock(sec) {
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+}
+
+export const DEFAULT_REST_MS = 120000;
+
+export const DIAL_CIRCUMFERENCE = 414;
+
+export function workoutTotals(sets, exerciseById) {
+  const totals = { kg: 0, reps: 0, seconds: 0 };
+  for (const s of sets) {
+    const mode = exerciseById[s.exerciseId]?.mode;
+    if (mode === MODES.WEIGHTED) {
+      if (s.weight > 0) totals.kg += s.weight * (s.reps || 0);
+      else totals.reps += s.reps || 0;
+    } else if (mode === MODES.BODYWEIGHT_PROGRESSION) {
+      totals.reps += s.reps || 0;
+    } else if (mode === MODES.SKILL_HOLD) {
+      totals.seconds += s.duration || 0;
+    }
+  }
+  return totals;
 }
 
 export const QUALITIES = ['Clean', 'Wobbly', 'Wall touch'];

@@ -4,7 +4,7 @@
 // (mobility, breathing, an ice bath, anything). Same auto-cycle shape as
 // the skill-hold flow in session.js, deliberately kept separate since one
 // writes training data and the other never does.
-import { escapeHtml } from './util.js';
+import { escapeHtml, formatClock, DIAL_CIRCUMFERENCE } from './util.js';
 import { icon, replayAnimation } from './ui.js';
 import { primeSound, tickHoldEnding, tickRestEnding, soundToggleHtml, wireSoundToggle } from './sound.js';
 
@@ -12,7 +12,6 @@ const section = () => document.getElementById('screen-session');
 
 const REST_STEP = 15;
 const HOLD_STEP = 5;
-const DIAL_CIRCUMFERENCE = 414;
 
 let qt = null;
 let qtDraft = null;
@@ -206,8 +205,6 @@ function advanceToRest(onExit) {
 function renderResting(onExit) {
   stopQtInterval();
   const remaining = Math.max(0, Math.round((qt.phaseEndsAt - Date.now()) / 1000));
-  const mm = Math.floor(remaining / 60);
-  const ss = String(remaining % 60).padStart(2, '0');
   const isLast = qt.setIndex + 1 >= qt.totalSets;
 
   section().innerHTML = `
@@ -216,7 +213,7 @@ function renderResting(onExit) {
     <div class="h-sub">Set ${qt.setIndex + 1} of ${qt.totalSets} done</div>
     <div class="restbar enter qt-rest" id="qt-rest">
       <div class="restbar-row">
-        <div class="restbar-time"><span class="restbar-label">Rest</span><span class="restbar-num" id="qt-rest-time">${mm}:${ss}</span></div>
+        <div class="restbar-time"><span class="restbar-label">Rest</span><span class="restbar-num" id="qt-rest-time">${formatClock(remaining)}</span></div>
         <button type="button" class="restbar-btn" id="qt-rest-minus" aria-label="15 seconds less">−15</button>
         <button type="button" class="restbar-btn" id="qt-rest-plus" aria-label="15 seconds more">+15</button>
         <button type="button" class="restbar-btn restbar-skip" id="qt-rest-skip">Skip</button>
@@ -229,10 +226,8 @@ function renderResting(onExit) {
 
   const updateDisplay = () => {
     const rem = Math.max(0, Math.round((qt.phaseEndsAt - Date.now()) / 1000));
-    const m = Math.floor(rem / 60);
-    const s = String(rem % 60).padStart(2, '0');
     const el = document.getElementById('qt-rest-time');
-    if (el) el.textContent = `${m}:${s}`;
+    if (el) el.textContent = formatClock(rem);
     const drain = document.getElementById('qt-rest-drain');
     if (drain) drain.style.transform = `scaleX(${Math.max(0, Math.min(1, (qt.phaseEndsAt - Date.now()) / (qt.restSeconds * 1000)))})`;
     const bar = document.getElementById('qt-rest');

@@ -11,16 +11,14 @@ import {
   MODES, escapeHtml, modeLabel, newId, now, todayString, humanDate,
   formatKg, formatSetsSummary, formatSet, compareSets, bestSet, titleHtml,
   buildChunks, targetRepsFor, targetText, isAddedLoad, compareSessions, isLevelUp,
-  QUALITIES, rungPos, parseNumber
+  QUALITIES, rungPos, parseNumber, formatClock, workoutTotals, DEFAULT_REST_MS, DIAL_CIRCUMFERENCE
 } from './util.js';
 import { primeSound, tickHoldEnding, tickRestEnding, chimeLevelUp, soundToggleHtml, wireSoundToggle } from './sound.js';
 import { icon, openSheet, confirmSheet, noticeSheet, closeActiveSheet, modeIconHtml, wait, replayAnimation, countUp, prefersReducedMotion } from './ui.js';
 
 const section = () => document.getElementById('screen-session');
 
-const DEFAULT_REST_MS = 120000;
 const REST_STEP_MS = 15000;
-const DIAL_CIRCUMFERENCE = 414;
 
 // ---- module-scoped UI state (not persisted; a reload resets it) ----
 let ctx = null;                 // { sessionId, onExit } for the session on screen
@@ -686,10 +684,6 @@ async function openEditSetSheet(setId) {
 
 // ========== Rest bar (pinned above Log; never moves other controls) ==========
 
-function formatClock(sec) {
-  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-}
-
 function restBarMarkup(prefix, sec, entering) {
   return `
     <div class="restbar${entering ? ' enter' : ''}" id="${prefix}-rest" role="timer" aria-live="off">
@@ -1298,22 +1292,6 @@ async function previousSessionOfDay(session) {
     ? (a.session.date < b.session.date ? 1 : -1)
     : lastActivityAt(b.session, b.sets) - lastActivityAt(a.session, a.sets)));
   return withSets.find((x) => x.session.date < session.date || lastActivityAt(x.session, x.sets) < session.modifiedAt) ?? null;
-}
-
-function workoutTotals(sets, exerciseById) {
-  const totals = { kg: 0, reps: 0, seconds: 0 };
-  for (const s of sets) {
-    const mode = exerciseById[s.exerciseId]?.mode;
-    if (mode === MODES.WEIGHTED) {
-      if (s.weight > 0) totals.kg += s.weight * (s.reps || 0);
-      else totals.reps += s.reps || 0;
-    } else if (mode === MODES.BODYWEIGHT_PROGRESSION) {
-      totals.reps += s.reps || 0;
-    } else if (mode === MODES.SKILL_HOLD) {
-      totals.seconds += s.duration || 0;
-    }
-  }
-  return totals;
 }
 
 async function renderCompletion(session, sets, items) {
