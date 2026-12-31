@@ -25,18 +25,25 @@ export function countsAsWorkout(session, doneCount) {
   return doneCount >= Math.min(MIN_SETS, planned || MIN_SETS);
 }
 
-async function loggedSessions() {
-  const doneSets = await db.sets.filter((s) => s.done).toArray();
-  const setsBySession = {};
-  for (const s of doneSets) (setsBySession[s.sessionId] ??= []).push(s);
-  const sessions = (await db.sessions.bulkGet(Object.keys(setsBySession))).filter(Boolean);
-  return sessions
-    .filter((session) => countsAsWorkout(session, setsBySession[session.id].length))
-    .map((session) => ({ session, sets: setsBySession[session.id] }));
+// The counting sessions with their logged sets, in the order each session's
+// first logged set appears in `sets`. Sets of a missing session are ignored.
+export function loggedSessionsFrom(sessions, sets) {
+  const doneBySession = new Map();
+  for (const s of sets) {
+    if (!s.done) continue;
+    if (!doneBySession.has(s.sessionId)) doneBySession.set(s.sessionId, []);
+    doneBySession.get(s.sessionId).push(s);
+  }
+  const sessionById = new Map(sessions.map((s) => [s.id, s]));
+  const logged = [];
+  for (const [id, done] of doneBySession) {
+    const session = sessionById.get(id);
+    if (session && countsAsWorkout(session, done.length)) logged.push({ session, sets: done });
+  }
+  return logged;
 }
 
-export async function getWeekProgress(goal) {
-  const logged = await loggedSessions();
+export function getWeekProgress(logged, goal) {
   const trainedDates = new Set(logged.map((x) => x.session.date));
   const today = todayString();
   const monday = mondayOf(parseDate(today));
@@ -69,17 +76,17 @@ export function periodStart(weeks) {
 // Same rule as the week strip (getWeekProgress), so Today and Progress never disagree.
 export async function countTrainedDays(fromDate) {
   const today = todayString();
-  const dates = new Set((await loggedSessions()).map((x) => x.session.date));
+  const [sessions, sets] = await Promise.all([db.sessions.toArray(), db.sets.toArray()]);
+  const dates = new Set(loggedSessionsFrom(sessions, sets).map((x) => x.session.date));
   return [...dates].filter((d) => d >= fromDate && d <= today).length;
 }
 
-export async function getLastWorkout() {
-  const logged = await loggedSessions();
+export async function getLastWorkout(logged) {
   if (logged.length === 0) return null;
-  logged.sort((a, b) => (a.session.date !== b.session.date
+  const ordered = [...logged].sort((a, b) => (a.session.date !== b.session.date
     ? (a.session.date < b.session.date ? 1 : -1)
     : Math.max(...b.sets.map((s) => s.modifiedAt)) - Math.max(...a.sets.map((s) => s.modifiedAt))));
-  const { session, sets } = logged[0];
+  const { session, sets } = ordered[0];
   const workout = await db.workouts.get(session.workoutId);
   const exercises = (await db.exercises.bulkGet([...new Set(sets.map((s) => s.exerciseId))])).filter(Boolean);
   const byId = Object.fromEntries(exercises.map((e) => [e.id, e]));

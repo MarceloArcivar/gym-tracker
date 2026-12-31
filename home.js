@@ -1,7 +1,7 @@
 // Today screen: hero card for the suggested workout day (or "Resume"), the
 // weekly streak strip, the last workout, and the program's other days.
-import { db, getActiveProgram, getWorkoutsForProgram, getLastSessionForWorkout, getInProgressSession } from './db.js';
-import { getWeekProgress, getLastWorkout } from './progress.js';
+import { db, getActiveProgram, getWorkoutsForProgram, lastSessionForWorkout, findOpenSession, groupSetsBySession } from './db.js';
+import { loggedSessionsFrom, getWeekProgress, getLastWorkout } from './progress.js';
 import { escapeHtml, todayString, humanDate, parseDate, plural, targetText } from './util.js';
 import { icon, openSheet, modeIconHtml, pastWorkoutsCardHtml } from './ui.js';
 import { getUntaggedExercises, openMuscleTaggingSheet } from './muscle-tagging.js';
@@ -143,16 +143,20 @@ export async function renderTodayScreen(args) {
     return;
   }
 
-  const [inProgress, week, last, untagged] = await Promise.all([
-    getInProgressSession(program.id),
-    getWeekProgress(program.sessionsPerWeekGoal || 3),
-    getLastWorkout(),
+  const [sessions, sets, untagged] = await Promise.all([
+    db.sessions.toArray(),
+    db.sets.toArray(),
     getUntaggedExercises()
   ]);
+  const setsBySession = groupSetsBySession(sets);
+  const logged = loggedSessionsFrom(sessions, sets);
+  const inProgress = findOpenSession(workouts, sessions, setsBySession);
+  const week = getWeekProgress(logged, program.sessionsPerWeekGoal || 3);
+  const last = await getLastWorkout(logged);
 
-  const withLastDate = await Promise.all(workouts.map(async (w) => {
-    const lastSession = await getLastSessionForWorkout(w.id);
-    return { workout: w, lastDate: lastSession?.date ?? null };
+  const withLastDate = workouts.map((w) => ({
+    workout: w,
+    lastDate: lastSessionForWorkout(w.id, sessions, setsBySession)?.date ?? null
   }));
 
   // Suggested = whichever day was done longest ago, or never.

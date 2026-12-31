@@ -168,14 +168,11 @@ export async function createSession({ workoutId, programId, date, targetsSnapsho
 
 // Latest session of this day with at least one logged set — a session that
 // was started and finished with nothing logged doesn't count as "done".
-export async function getLastSessionForWorkout(workoutId) {
-  const sessions = await db.sessions.where('workoutId').equals(workoutId).toArray();
-  sessions.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  for (const s of sessions) {
-    const anyDone = await db.sets.where('sessionId').equals(s.id).filter((x) => x.done).count();
-    if (anyDone > 0) return s;
-  }
-  return null;
+// `sessions` in db.sessions.toArray() order; the sort is stable, so same-date ties keep it.
+export function lastSessionForWorkout(workoutId, sessions, setsBySession) {
+  const own = sessions.filter((s) => s.workoutId === workoutId);
+  own.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  return own.find((s) => (setsBySession[s.id] ?? []).some((x) => x.done)) ?? null;
 }
 
 // A session is "open" (resumable) while it has unresolved sets AND was
@@ -191,21 +188,33 @@ export function isSessionOpen(session, sets, at = now()) {
   return sets.some((s) => !s.done && !s.skipped) && at - lastActivityAt(session, sets) < STALE_SESSION_MS;
 }
 
-// Today uses this to offer "Resume" instead of guessing which day to suggest.
-export async function getInProgressSession(programId) {
-  const workouts = await getWorkoutsForProgram(programId);
+// The first open session (in the order given) of one of these days. Today uses
+// it to offer "Resume" instead of guessing which day to suggest.
+export function findOpenSession(workouts, sessions, setsBySession) {
   const workoutIds = new Set(workouts.map((w) => w.id));
-  const allSessions = await db.sessions.toArray();
-  const relevant = allSessions.filter((s) => workoutIds.has(s.workoutId));
-
-  for (const session of relevant) {
-    const sets = await db.sets.where('sessionId').equals(session.id).toArray();
-    if (isSessionOpen(session, sets)) {
+  for (const session of sessions) {
+    if (!workoutIds.has(session.workoutId)) continue;
+    if (isSessionOpen(session, setsBySession[session.id] ?? [])) {
       const workout = workouts.find((w) => w.id === session.workoutId);
       return { session, workout };
     }
   }
   return null;
+}
+
+export function groupSetsBySession(sets) {
+  const bySession = {};
+  for (const s of sets) (bySession[s.sessionId] ??= []).push(s);
+  return bySession;
+}
+
+export async function getInProgressSession(programId) {
+  const workouts = await getWorkoutsForProgram(programId);
+  const workoutIds = new Set(workouts.map((w) => w.id));
+  const allSessions = await db.sessions.toArray();
+  const relevant = allSessions.filter((s) => workoutIds.has(s.workoutId));
+  const sets = await db.sets.where('sessionId').anyOf(relevant.map((s) => s.id)).toArray();
+  return findOpenSession(workouts, relevant, groupSetsBySession(sets));
 }
 
 // "Finish workout": every set not yet logged becomes skipped (never deleted).
