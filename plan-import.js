@@ -29,7 +29,7 @@ Single-leg calf raise | 3x15/leg | BW | -`;
 export const AI_PROMPT_EXAMPLE = `Day 1 – Pull
 Weighted pull-up | 4x5 | +10 kg | 150s
 Barbell row | 3x8-10 | 62.5 kg | 2 min
-Lat pulldown (slow negatives) | 3x10-12 | - | 90s
+Lat pulldown (slow lowering) | 3x10-12 | - | 90s
 Dumbbell curl | 3x12 | 12.5 kg per hand | 1:30
 Pull-up | 3x8 | BW
 Front lever | 4x8s | BW – Tuck | 80s

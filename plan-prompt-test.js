@@ -16,7 +16,7 @@ const EXAMPLE_EXPECTED = [
   day('Day 1 – Pull', 'Pull'),
   ex('Weighted pull-up | 4x5 | +10 kg | 150s', { status: 'ok', name: 'Weighted pull-up', mode: W, sets: 4, reps: 5, weight: 10, label: 'added', rest: 150 }),
   ex('Barbell row | 3x8-10 | 62.5 kg | 2 min', { status: 'ok', name: 'Barbell row', mode: W, sets: 3, reps: 8, top: 10, weight: 62.5, rest: 120 }),
-  ex('Lat pulldown (slow negatives) | 3x10-12 | - | 90s', { status: 'question', question: 'weight', name: 'Lat pulldown', mode: W, sets: 3, reps: 10, top: 12, note: 'slow negatives', rest: 90 }),
+  ex('Lat pulldown (slow lowering) | 3x10-12 | - | 90s', { status: 'question', question: 'weight', name: 'Lat pulldown', mode: W, sets: 3, reps: 10, top: 12, note: 'slow lowering', rest: 90 }),
   ex('Dumbbell curl | 3x12 | 12.5 kg per hand | 1:30', { status: 'ok', name: 'Dumbbell curl', mode: W, sets: 3, reps: 12, weight: 12.5, label: 'per hand', rest: 90 }),
   ex('Pull-up | 3x8 | BW', { status: 'ok', name: 'Pull-up', mode: L, sets: 3, reps: 8, level: 'Bodyweight', rest: null }),
   ex('Front lever | 4x8s | BW – Tuck | 80s', { status: 'ok', name: 'Front lever', mode: H, sets: 4, seconds: 8, level: 'Tuck', rest: 80 }),
