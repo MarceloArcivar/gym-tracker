@@ -43,7 +43,7 @@ export async function checkLibrary() {
       if (ex.mode !== MODES.WEIGHTED) { alreadyDone.push({ ex, mode: ex.mode }); continue; }
       toConvert.push({
         ex, plan: p, days: u.days,
-        targets: u.items.map(({ day, item }) => ({ day, from: `${item.sets} × ${item.reps ?? '?'} @ ${item.weight ?? 0} kg`, to: `${item.sets} × ${item.reps ?? '?'} @ ${p.targetRung}` })),
+        targets: u.items.map(({ day, item }) => ({ day, from: `${item.sets} × ${item.reps ?? '?'} @ ${item.weight ?? 0} kg`, to: `${item.sets} × ${item.reps ?? '?'} · Level: ${p.targetRung}` })),
         loggedCount: u.logged.length,
         weightedCount: u.logged.filter((s) => Number(s.weight) > 0).length
       });

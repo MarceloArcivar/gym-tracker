@@ -144,7 +144,8 @@ function loadText(item) {
 }
 
 // A program item's target as plain text, e.g. "3 × 8–10 @ 20 kg per hand",
-// "4 × 5 @ +10 kg", "3 × 8/leg @ Bodyweight", "3 × 30s @ Full · check set".
+// "4 × 5 @ +10 kg", "3 × 8/leg · Level: Bodyweight", "3 × 30s · Level: Full · check set".
+// "@" is kept for weight only, so a level never reads like a load.
 // Not escaped — callers escape for HTML.
 export function targetText(item, mode) {
   let text;
@@ -152,9 +153,9 @@ export function targetText(item, mode) {
     const load = loadText(item);
     text = `${item.sets} × ${repsText(item, item.reps)}${load ? ` @ ${load}` : ''}`;
   } else if (mode === MODES.SKILL_HOLD) {
-    text = `${item.sets} × ${item.perSide ? `${durationText(item.targetDuration)}/${item.perSide}` : durationText(item.targetDuration)} @ ${item.targetRung}`;
+    text = `${item.sets} × ${item.perSide ? `${durationText(item.targetDuration)}/${item.perSide}` : durationText(item.targetDuration)} · Level: ${item.targetRung}`;
   } else {
-    text = `${item.sets} × ${repsText(item, item.targetReps)} @ ${item.targetRung}`;
+    text = `${item.sets} × ${repsText(item, item.targetReps)} · Level: ${item.targetRung}`;
   }
   return item.note ? `${text} · ${item.note}` : text;
 }

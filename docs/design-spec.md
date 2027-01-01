@@ -10,7 +10,9 @@
 
 - **Feel:** earthy, soft, unhurried. Warm green-tinted paper, generous whitespace, rounded shapes.
 - **Accent:** deep forest green is the *only* accent — primary buttons, active tab, "current set" highlight, active chips. Never introduce a second bright accent.
-- **Microcopy:** neutral and factual everywhere ("Log set", "Set logged", "Ready to progress") — *except* the level-up takeover, which is allowed a warmer, earned line ("You've earned the next rung").
+- **Microcopy:** neutral and factual everywhere ("Log set", "Set logged", "Ready to progress") — *except* the level-up takeover, which is allowed a warmer, earned line ("You've earned the next level").
+- **Target lines** (`targetText`, everywhere a target shows: Today, sample review, Program days, import review, the workout's "Target …"): weighted keeps "@" for the load ("3 × 8 @ 30 kg"); a bodyweight ladder or skill-hold shows its level separately, "3 × 8 · Level: Standard", "3 × 30s · Level: Full". "@" is only ever a weight.
+- **One word, "level":** every on-screen text says "level" for a step of a bodyweight ladder or skill-hold, never "rung" (the code keeps its internal names `rungs`, `targetRung`, `rung`).
 - **Mode:** light only. (No dark mode this build.)
 
 ---
