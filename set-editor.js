@@ -28,7 +28,7 @@ export async function renderSetEditor({ section, setId, backLabel, onDone }) {
   section.innerHTML = `
     <button type="button" class="back-btn" id="es-back">${icon('chevronLeft')}${escapeHtml(backLabel ?? exercise.name)}</button>
     <h1 class="h-title">Edit set</h1>
-    <div class="h-sub">${escapeHtml(humanDate(session?.date))}</div>
+    <div class="h-sub">${escapeHtml(humanDate(session?.date))}${set.skipped ? ' · Skipped' : unlogged ? ' · Not logged' : ''}</div>
     ${exercise.mode === MODES.WEIGHTED ? `
       <div class="field-row">
         <div class="field"><label class="fl" for="es-weight">${added ? 'Added weight (kg)' : 'Weight (kg)'}</label><input type="text" inputmode="decimal" id="es-weight" value="${set.weight ?? 0}"></div>
