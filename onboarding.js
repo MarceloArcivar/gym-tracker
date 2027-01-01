@@ -158,7 +158,7 @@ async function renderReview(onComplete) {
 
   section().innerHTML = `
     <h1 class="h-title">${escapeHtml(program.name)}</h1>
-    <div class="h-sub">${plural(workouts.length, 'day')} · ${program.sessionsPerWeekGoal}× a week. You can fine-tune anything later.</div>
+    <div class="h-sub">${plural(workouts.length, 'workout day')} · Goal: ${plural(program.sessionsPerWeekGoal, 'day')} a week. You can fine-tune anything later.</div>
     ${workouts.map((w) => `
       <div class="card review-day">
         <span class="eyebrow">${escapeHtml(w.name)}</span>

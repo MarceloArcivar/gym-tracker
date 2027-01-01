@@ -774,7 +774,7 @@ button { background: none; border: none; cursor: pointer; text-align: inherit; f
 .pi-format code, .pi-example { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 .pi-format code { background: var(--surface-sub); padding: 1px 4px; border-radius: 4px; }
 .pi-example { background: var(--surface-sub); border-radius: var(--radius-sm); padding: 10px 12px; white-space: pre-wrap; margin: 0 0 6px; color: var(--ink); }
-.pi-goal { flex: 0 0 90px !important; }
+.pi-goal { flex: 0 0 112px !important; }
 .pi-questions { border: 1.5px solid var(--gold); background: var(--gold-soft); margin-bottom: 12px; }
 .pi-q { padding: 10px 0; }
 .pi-q + .pi-q { border-top: 1px solid var(--line); }

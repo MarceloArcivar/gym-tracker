@@ -78,7 +78,7 @@ async function renderOverview() {
   section().innerHTML = `
     <div class="eyebrow">Active program</div>
     <h1 class="h-title">${escapeHtml(program.name)}</h1>
-    <div class="h-sub">Started ${escapeHtml(humanDate(program.startedAt))} · ${program.sessionsPerWeekGoal}× a week goal</div>
+    <div class="h-sub">Started ${escapeHtml(humanDate(program.startedAt))} · Goal: ${plural(program.sessionsPerWeekGoal, 'day')} a week</div>
     ${workouts.length === 0
       ? '<div class="empty-state">No days yet. Add the first one below.</div>'
       : `<div class="card list-card">${workouts.map((w) => `
@@ -195,7 +195,7 @@ function renderCreateForm() {
       <input type="date" id="c-started" value="${todayString()}">
     </div>
     <div class="field">
-      <label class="fl" for="c-goal">Sessions per week goal</label>
+      <label class="fl" for="c-goal">Training days per week</label>
       <input type="text" inputmode="numeric" id="c-goal" value="4">
     </div>
     <div class="btn-row">

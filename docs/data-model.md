@@ -61,9 +61,9 @@ Indexed on `id, name`. Copy-source only — loading a preset copies its `rungs` 
 id                  UUID
 name                string
 startedAt           string (YYYY-MM-DD)
-sessionsPerWeekGoal number
+sessionsPerWeekGoal number        // the weekly goal in training days (shown as "days per week"; the stored name is kept)
 isActive            boolean       // at most one true; not indexed (IndexedDB can't index booleans) — found by scan
-version             number        // starts at 1; revision UI is a deferred stub
+version             number        // starts at 1; program revision is a backlog idea (nothing on screen)
 previousVersionId   UUID | null
 modifiedAt          number
 ```

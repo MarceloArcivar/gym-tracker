@@ -300,7 +300,7 @@ async function renderReview() {
     <div class="h-sub">${plural(dayCount, 'day')} · ${plural(matched.size, 'exercise')} from your library · ${created.size} new. Nothing is saved until you tap Save.</div>
     <div class="field-row">
       <div class="field"><label class="fl" for="pi-name">Program name</label><input type="text" id="pi-name" value="${escapeHtml(draft.programName)}"></div>
-      <div class="field pi-goal"><label class="fl" for="pi-goal">Per week</label><input type="text" id="pi-goal" inputmode="numeric" value="${draft.goal}"></div>
+      <div class="field pi-goal"><label class="fl" for="pi-goal">Days per week</label><input type="text" id="pi-goal" inputmode="numeric" value="${draft.goal}"></div>
     </div>
     ${questions.length ? `
       <div class="card pi-questions">
