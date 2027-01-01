@@ -36,8 +36,7 @@ None open right now.
 
 ## Ready
 
-### "Convert with AI" prompt helper
-- A button that copies a ready-made prompt to the clipboard, so the owner can ask any AI chat to rewrite a messy plan into the import format. The app itself stays offline: no network calls and no API keys.
+None ready right now.
 
 ---
 

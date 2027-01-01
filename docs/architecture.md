@@ -42,8 +42,10 @@ util.js                 constants (MUSCLES, MODES, WEIGHT_INCREMENTS, QUALITIES,
 ui.js                   shared UI: line icons, bottom sheet (openSheet), confirmSheet, noticeSheet,
                         mode icons, motion helpers (replayAnimation, countUp, prefersReducedMotion),
                         the trend line (sparklineSvg: Body and Exercise History), the Past workouts
-                        link card (pastWorkoutsCardHtml: Today and Progress) and file downloads
-                        (downloadFile: backup and CSV)
+                        link card (pastWorkoutsCardHtml: Today and Progress), file downloads
+                        (downloadFile: backup and CSV) and copy to the clipboard or show a Copy it by
+                        hand sheet (copyTextOrShow: Copy my plan as text and Copy instructions for an
+                        AI chat; call it straight from the tap, no await first)
 router.js               entry point: opens the DB, shows onboarding or Today (on a phone with 0
                         programs and 0 exercises it first adds the starter list,
                         addStarterLibraryIfNewPhone), switches tabs, opens full-screen views
@@ -97,7 +99,9 @@ backup.js               the JSON backup file: BACKUP_TABLES, downloadFullBackup,
                         every other table empty, so restore needs no phone backup first)
 library-check.js        Settings → Check my library: preview + calisthenics conversion
 plan-import.js          pure text ↔ plan: parser (parsePlan), writer (planToText, the same format back; keep
-                        the two in step), suggestMuscle word list (no DB, no DOM)
+                        the two in step), suggestMuscle word list, FORMAT_EXAMPLE, and the AI chat
+                        instructions AI_PROMPT with their example AI_PROMPT_EXAMPLE (the same format
+                        for an AI; keep the prompt, parsePlan and planToText in step) (no DB, no DOM)
 muscle-tagging.js       shared Tag muscle groups sheet: untagged list + quick tagging (used by Today
                         and Settings → Check my library; writes only an exercise's muscles)
 install-guide.js        Add to Home Screen helper: phone type (installPlatform, ?device=iphone|android dev
@@ -116,6 +120,10 @@ restore.js              shared Restore a backup page (openRestorePicker): file p
 plan-import-test.html   dev check page: runs plan-import.js against sample text, plus a round-trip check
 plan-export-test.js     (planToText → parsePlan on a made-up program in memory, PASS/FAIL per line; never
                         loads db.js or Dexie)
+plan-prompt-test.js     the Prompt example check on plan-import-test.html: reads AI_PROMPT_EXAMPLE and 4
+                        extra lines with parsePlan, PASS/FAIL per line against what the prompt promises,
+                        checks the prompt holds the example and ends with "MY PLAN:", shows the whole
+                        prompt (never loads db.js or Dexie)
 engine-test.html        dev check page: runs every progression-engine.md §7 scenario through
 engine-test.js          progression-rules.js with in-memory data (never loads db.js or Dexie);
 engine-test-scenarios.js  the scenarios as data; ?show-fail adds one deliberate FAIL row
