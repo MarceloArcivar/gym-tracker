@@ -102,10 +102,6 @@ async function renderOverview() {
         </div>
       `).join('')}</div>
     `}
-    <div class="card soon-card" aria-disabled="true">
-      <div><div class="soon-title">Revise program</div><div class="soon-sub">Coming later</div></div>
-      <span class="pill pill-line">Soon</span>
-    </div>
   `;
 
   section().querySelectorAll('[data-day]').forEach((row) => {

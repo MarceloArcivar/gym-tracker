@@ -131,7 +131,7 @@ Reached from the gear on Today (sub-line "Your data lives only on this phone, in
 - **Erase all my data:** confirm sheet + type ERASE. If it fails, a notice says "Couldn't erase your data" and that nothing was erased (it's one all-or-nothing step).
 
 ### Program revision stub ✅
-A disabled "Revise program — Coming later" card on the Program tab. The feature itself is a backlog idea.
+Not built: program revision is a backlog idea, with nothing on screen for it (the "Revise program — Coming later" placeholder card was removed for the beta, 2027-01-01).
 
 ---
 

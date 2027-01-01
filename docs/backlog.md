@@ -73,7 +73,7 @@ Left out when import was built (2026-12-27):
 - supersets (see *Supersets* above)
 
 ### Program revision + version history
-- Edit a program as a new version and keep the old one. The schema already has `Program.version` and `previousVersionId`. The Program tab shows a disabled "Revise program — Coming later" card.
+- Edit a program as a new version and keep the old one. The schema already has `Program.version` and `previousVersionId`. Nothing on screen for it (the "Revise program — Coming later" card was removed for the beta).
 
 ### Level-up history on the exercise
 - `user-flows.md` Flow 3 promised "current rung + level-up history … as a small ladder indicator". Exercise History currently shows the ladder only as text ("Tuck → Straddle → Full") and the current state per day.
