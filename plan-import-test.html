@@ -16,6 +16,7 @@
   tr.unreadable td { background: #fde8e8; color: #9b1c1c; }
   .src { color: #7a877f; font-size: 12px; }
   textarea { width: 100%; height: 160px; font: 12px/1.4 ui-monospace, monospace; }
+  #prompt-box { height: 480px; }
 </style>
 </head>
 <body>
@@ -115,5 +116,9 @@ render();
 <h1>Round trip</h1>
 <div id="rt-out"></div>
 <script type="module" src="plan-export-test.js"></script>
+
+<h1>Prompt example</h1>
+<div id="prompt-out"></div>
+<script type="module" src="plan-prompt-test.js"></script>
 </body>
 </html>

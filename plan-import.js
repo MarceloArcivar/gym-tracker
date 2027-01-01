@@ -8,6 +8,9 @@
 // decision on the review screen) or 'unreadable' (couldn't be read at all).
 // planToText writes a program back in the same format; keep the two in step
 // (checked by the round trip on plan-import-test.html).
+// AI_PROMPT describes this same format for an AI chat, so a change to
+// parsePlan, planToText or AI_PROMPT must be checked against the other two
+// (the Prompt example check on plan-import-test.html).
 import { MODES, MUSCLES, startingTarget } from './util.js';
 
 export const DEFAULT_RUNG = 'Bodyweight';
@@ -22,6 +25,69 @@ THURSDAY – Legs
 Back squat | 4x5 | 50 kg | 2 min
 Bulgarian split squat | 2x8/leg | 16 kg per hand | 90s
 Single-leg calf raise | 3x15/leg | BW | -`;
+
+export const AI_PROMPT_EXAMPLE = `Day 1 – Pull
+Weighted pull-up | 4x5 | +10 kg | 150s
+Barbell row | 3x8-10 | 62.5 kg | 2 min
+Lat pulldown (slow negatives) | 3x10-12 | - | 90s
+Dumbbell curl | 3x12 | 12.5 kg per hand | 1:30
+Pull-up | 3x8 | BW
+Front lever | 4x8s | BW – Tuck | 80s
+Muscle-up | 2x3 | Medium band | 150s
+
+Day 2 – Legs
+Back squat (RPE 8) | 5x5 | 100 kg | 3 min
+Bulgarian split squat | 3x10/leg | 20 kg per hand | 90s
+Pistol squat | 3x5/leg | BW – Assisted | 90s
+Side plank (each side) | 3x30s | BW | 30s
+Handstand practice | 1x5 min | BW | -
+Kick-up to handstand | 1x10 attempts | BW`;
+
+export const AI_PROMPT = `Rewrite my training plan (at the end of this message) into the plain-text format my gym app imports. Reply with only the plan text: no introduction, no comments, no headings, no tables, no bullet points or numbering, no bold, no markdown and no code block. Don't ask me questions; where something is unclear, follow these rules and leave out what you can't tell.
+
+LINES
+- Each training day starts with its own line: Day 1 – <day name>, then Day 2 – <day name>, and so on. If a day has no name, write just Day 1.
+- Then one line per exercise: Exercise name | sets x target | load | rest
+- Every line is a day line or an exercise line. Any line without | starts a new day, so write nothing else (no program title, no section titles, no notes on their own line). Leave one empty line between days.
+- Use | only between the parts of an exercise line, at most 4 parts.
+- Leave out general warm-up, cardio and stretching.
+- If the plan changes from week to week, write only the first week.
+
+EXERCISE NAME
+- One exercise per line, with its usual full name in the singular: write abbreviations out (DB = Dumbbell, BB = Barbell, RDL = Romanian deadlift, OHP = Overhead press) and write Pull-up, not pull ups. Otherwise keep my names. No labels like A1 or B2.
+- Keep a level or progression (tuck, straddle, assisted, negatives, band) out of the name: it goes in the load as BW – <level>, like Front lever | 4x8s | BW – Tuck.
+- Anything extra (tempo, RPE, percentage, pause, superset, the original rep scheme) goes in one pair of brackets right after the name, like Back squat (RPE 8). Separate several with commas inside the same brackets. Never use brackets anywhere else.
+
+SETS x TARGET (always the number of sets, then x)
+- Reps: 4x5. A rep range: 3x8-10.
+- Reps on each side: 3x8/leg (also /side, /arm, /hand). Never write each side in brackets for reps.
+- A timed hold or timed work: 3x40s or 1x5 min. Always write minutes as min, never m.
+- Attempts: 1x10 attempts.
+- Reps that change from set to set (like 12, 10, 8): one range, 3x8-12, with the original in brackets.
+- A timed hold done on each side: 3x30s with (each side) after the name. Never write 30s/side.
+- As many reps as possible, with no number given: 3x5 with (max reps) after the name.
+- A distance (like a 40 m carry): 3x1 with the distance in brackets after the name, like Farmer carry (40 metres) | 3x1 | 24 kg per hand. Never put a distance in the target.
+- Supersets and circuits: one line per exercise, in order.
+
+LOAD
+- Weight in kg: 60 kg. Decimals with a dot: 62.5 kg.
+- Weight in pounds: convert to kg, rounded to the nearest 0.5 kg.
+- Added to bodyweight: +10 kg
+- One dumbbell or kettlebell in each hand: 20 kg per hand
+- Bodyweight: BW. Bodyweight at a level or progression: BW – Tuck
+- An assistance band: name the band with the word band in it, like Medium band or Red band.
+- A weighted exercise with no weight given: write - (don't guess a weight; the app will ask me). Bodyweight exercises always get BW.
+- Words instead of a weight (light, heavy, moderate): write - and put the word in brackets after the name.
+
+REST (last part, optional)
+- 90s, 2 min or 1:30. For a range like 2-3 min, write the longer time.
+- No rest given: end the line after the load.
+- Write - only when the plan says no rest.
+
+EXAMPLE
+${AI_PROMPT_EXAMPLE}
+
+MY PLAN:`;
 
 const WEEKDAY = /^(mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat|sun)(day|nesday|sday|urday|rsday)?\b\.?/i;
 const DAY_N = /^day\s*\d+\b/i;
