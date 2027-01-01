@@ -1,6 +1,6 @@
 // Exercise library screen: list, filter/search, exercise detail (history),
 // add/edit form (delete lives here, with a usage guard).
-import { db, createExercise, updateExercise, deleteExercise, getExerciseUsage } from './db.js';
+import { db, createExercise, updateExercise, changeExerciseMode, deleteExercise, getExerciseUsage } from './db.js';
 import { listLadderPresets, saveLadderPreset } from './presets.js';
 import { renderExerciseHistoryScreen, resetExerciseHistory } from './exercise-history.js';
 import { MUSCLES, MODES, WEIGHT_INCREMENTS, escapeHtml, modeLabel, plural, isUntagged } from './util.js';
@@ -405,10 +405,82 @@ async function handleSave(existing) {
     if (data.rungs.length === 0) return;
   }
 
+  if (existing && formMode !== existing.mode) {
+    await saveModeChange(existing, data);
+    return;
+  }
   if (existing) {
     await updateExercise(existing.id, data);
   } else {
     await createExercise(data);
   }
   leaveForm();
+}
+
+const SAVE_FAILED = {
+  title: 'Couldn\'t save the exercise',
+  message: 'Nothing was changed. The exercise and its days are exactly as they were. Please try again.'
+};
+
+// After Cancel or a failure the form is left as it is (no redraw), so the
+// Weight increment pick, which isn't kept in a module let, survives.
+async function saveModeChange(existing, data) {
+  try {
+    const [{ usedInWorkouts }, programs] = await Promise.all([getExerciseUsage(existing.id), db.programs.toArray()]);
+    if (usedInWorkouts.length > 0) {
+      const ok = await confirmSheet(modeChangeConfirm(existing, data, usedInWorkouts, programs));
+      if (!ok) return;
+      await changeExerciseMode(existing.id, data);
+    } else {
+      await updateExercise(existing.id, data);
+    }
+  } catch (err) {
+    console.error(err);
+    await noticeSheet(SAVE_FAILED);
+    return;
+  }
+  leaveForm();
+}
+
+function modeChangeConfirm(existing, data, workouts, programs) {
+  const active = programs.find((p) => p.isActive);
+  const others = programs
+    .filter((p) => p !== active)
+    .sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || '') || (b.modifiedAt || 0) - (a.modifiedAt || 0));
+  const ordered = active ? [active, ...others] : others;
+  const rank = new Map(ordered.map((p, i) => [p.id, i]));
+  const byId = new Map(programs.map((p) => [p.id, p]));
+  const days = [...workouts].sort((a, b) =>
+    (rank.get(a.programId) ?? ordered.length) - (rank.get(b.programId) ?? ordered.length) || a.order - b.order
+  );
+  const labels = days.map((w) => {
+    const p = byId.get(w.programId);
+    return p && !p.isActive ? `${w.name} (${p.name})` : w.name;
+  });
+  const n = labels.length;
+  const items = workouts.flatMap((w) => w.exercises.filter((it) => it.exerciseId === existing.id));
+  const hasCleared = items.some((it) => it.repsMax || it.loadNote);
+  const start = data.mode === MODES.WEIGHTED
+    ? '8 reps, no weight'
+    : data.mode === MODES.BODYWEIGHT_PROGRESSION
+      ? `5 reps at ${data.rungs[0]}`
+      : `20-second holds at ${data.rungs[0]}`;
+  const sentences = [
+    n === 1 ? `${data.name} is planned in ${labels[0]}.` : `${data.name} is planned in ${n} days: ${dayListText(labels)}.`,
+    `Changing it from ${modeLabel(existing.mode)} to ${modeLabel(data.mode)} gives it a new starting target in ${n === 1 ? 'that day' : 'each of those days'}: ${start}.`,
+    'The number of sets, the rest time and any note stay as they are.'
+  ];
+  if (hasCleared) sentences.push('Any rep range (like 8–12) or weight label (like "per hand") is cleared.');
+  sentences.push('You can adjust it afterwards by tapping the day in the Program tab.', 'Past workouts aren\'t changed.');
+  return {
+    title: `Change ${data.name} to ${modeLabel(data.mode)}?`,
+    message: sentences.join(' '),
+    confirmLabel: 'Change mode',
+    cancelLabel: 'Cancel'
+  };
+}
+
+function dayListText(labels) {
+  if (labels.length > 6) return `${labels.slice(0, 5).join(', ')} and ${labels.length - 5} more`;
+  return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
 }

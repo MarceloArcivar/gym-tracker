@@ -1,6 +1,6 @@
 // Dexie database instance + schema. See docs/data-model.md for the full spec.
 import Dexie from './lib/dexie.mjs';
-import { newId, now, todayString, MODES } from './util.js';
+import { newId, now, todayString, MODES, startingTarget } from './util.js';
 
 export const db = new Dexie('gymTracker');
 
@@ -130,6 +130,34 @@ export async function createExercise(data) {
 
 export async function updateExercise(id, changes) {
   await db.exercises.update(id, { ...changes, modifiedAt: now() });
+}
+
+const KEPT_ITEM_FIELDS = ['exerciseId', 'order', 'sets', 'restSeconds', 'note', 'perSide'];
+
+// Refuses while the exercise has any set row, like the form's mode lock. Its
+// entries in every day of every program get the new mode's starting target;
+// sessions, their targetsSnapshot and sets are never touched.
+export async function changeExerciseMode(id, changes) {
+  await db.transaction('rw', db.exercises, db.workouts, db.sets, async () => {
+    if (await db.sets.where('exerciseId').equals(id).count() > 0) {
+      throw new Error('Exercise has set rows; mode not changed.');
+    }
+    const existing = await db.exercises.get(id);
+    if (!existing) throw new Error('Exercise not found; mode not changed.');
+    const t = now();
+    await db.exercises.update(id, { ...changes, modifiedAt: t });
+    const start = startingTarget({ ...existing, ...changes });
+    for (const w of await db.workouts.toArray()) {
+      if (!w.exercises.some((item) => item.exerciseId === id)) continue;
+      const exercises = w.exercises.map((item) => {
+        if (item.exerciseId !== id) return item;
+        const kept = {};
+        for (const key of KEPT_ITEM_FIELDS) if (key in item) kept[key] = item[key];
+        return { ...kept, repsMax: null, loadNote: null, ...start };
+      });
+      await db.workouts.update(w.id, { exercises, modifiedAt: t });
+    }
+  });
 }
 
 // Deletion is blocked if the exercise is used in any Workout or has logged Sets.
