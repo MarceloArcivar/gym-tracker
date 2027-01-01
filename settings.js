@@ -158,7 +158,7 @@ async function renderCheck(onBack) {
 
   const doneRows = r.alreadyDone.map((d) => `
     <div class="lrow">${modeIconHtml(d.mode)}<div class="tt"><span class="a">${escapeHtml(d.ex.name)}</span>
-    <span class="b">Already ${escapeHtml(modeLabel(d.mode))}</span></div></div>`).join('');
+    <span class="b">${escapeHtml(modeLabel(d.mode))}</span></div></div>`).join('');
 
   section().innerHTML = `
     <button type="button" class="back-btn" id="ck-back">${icon('chevronLeft')}Settings</button>
@@ -190,16 +190,12 @@ async function renderCheck(onBack) {
       </div>` : ''}
 
     ${r.maybe.length ? `
-      <div class="section-label">Maybe bodyweight too · ${r.maybe.length}</div>
-      <div class="card">${maybeRows}<div class="note">Weighted, but every target and logged set is 0 kg. Not in the conversion list — tell me if any should be.</div></div>` : ''}
+      <div class="section-label">Maybe bodyweight · ${r.maybe.length}</div>
+      <div class="card">${maybeRows}<div class="note">Saved as Weighted, but every target and logged set is at 0 kg, so these may be bodyweight moves. Leaving them is fine: 0 kg sets already count as bodyweight reps. To make one a ladder or hold, change its mode in Exercises → Edit exercise, then set its target again on each day. Once an exercise has logged sets its mode is locked, so make a new exercise instead.</div></div>` : ''}
 
     ${r.alreadyDone.length ? `
-      <div class="section-label">Already correct · ${r.alreadyDone.length}</div>
-      <div class="card">${doneRows}</div>` : ''}
-
-    ${r.missing.length ? `
-      <div class="section-label">In the plan but not on this device · ${r.missing.length}</div>
-      <div class="card"><div class="note">${r.missing.map(escapeHtml).join(', ')}</div></div>` : ''}
+      <div class="section-label">Already bodyweight · ${r.alreadyDone.length}</div>
+      <div class="card">${doneRows}<div class="note">Already set up as bodyweight exercises, so there's nothing to convert.</div></div>` : ''}
   `;
   document.getElementById('ck-back').addEventListener('click', back);
 

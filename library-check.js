@@ -53,9 +53,7 @@ export async function checkLibrary() {
       if (allZeroTargets && allZeroSets) maybe.push({ ex, days: u.days, loggedCount: u.logged.length });
     }
   }
-  const found = new Set(exercises.map((e) => key(e.name)));
-  const missing = CONVERSION_PLAN.filter((p) => !found.has(key(p.name))).map((p) => p.name);
-  return { toConvert, alreadyDone, maybe, missing, total: exercises.length };
+  return { toConvert, alreadyDone, maybe, total: exercises.length };
 }
 
 // Adds ladder information alongside what's there; never removes a field, so the
