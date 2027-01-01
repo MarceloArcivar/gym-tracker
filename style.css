@@ -143,6 +143,9 @@ button { background: none; border: none; cursor: pointer; text-align: inherit; f
 .section-label { font-size: 12px; color: var(--ink-sub); margin: 20px 0 8px; font-weight: 600; }
 .note { font-size: 12px; color: var(--ink-sub); margin-top: 8px; line-height: 1.4; }
 .app-version { font-size: 12px; color: var(--ink-sub); text-align: center; margin: 24px 0 8px; }
+.group-note { margin: -4px 0 8px; }
+.group-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; margin-top: 12px; padding: 0; font-size: 12px; font-weight: 600; color: var(--ink-sub); text-align: left; cursor: pointer; }
+.group-toggle .ic { width: 18px; height: 18px; }
 .warn-note {
   font-size: 12.5px; color: var(--clay-text); background: var(--clay-soft); border-radius: var(--radius-sm);
   padding: 10px 12px; margin: 10px 0;

@@ -15,10 +15,11 @@ let period = 'week'; // 'week' | '4weeks'
 let lastArgs = {};
 let cachedData = null;
 let cachedStates = null; // { [exerciseId]: [{ workoutId, dayName, state }] }, in day order
+let notStartedOpen = false;
 
 export async function renderProgressScreen(args = {}) {
   lastArgs = args;
-  if (!args.keepPeriod) period = 'week';
+  if (!args.keepPeriod) { period = 'week'; notStartedOpen = false; }
   cachedData = null;
   cachedStates = null;
   await render();
@@ -133,7 +134,7 @@ async function render() {
     }
 
     if (!cachedStates) cachedStates = loadStates(data);
-    const groups = groupExercises({ programDays, periodDone, exerciseById, prsByExercise });
+    const groups = groupExercises({ programDays, periodDone, allDone, exerciseById, prsByExercise });
 
     const muscleRows = countByMuscle(periodDone, exerciseById);
 
@@ -193,17 +194,23 @@ function holdingText(entries) {
 
 // The owner's rule: Stalled if any judged day is stalled (problems are never
 // hidden), else Progressing if any day is Ready or it hit a PR or level-up in
-// the period, else Holding.
-function groupExercises({ programDays, periodDone, exerciseById, prsByExercise }) {
+// the period, else Holding. Display only: an exercise never logged at all
+// goes to Not started yet instead of Holding (the engine is not asked).
+function groupExercises({ programDays, periodDone, allDone, exerciseById, prsByExercise }) {
   const ids = new Set();
   for (const day of programDays) for (const item of day.exercises) ids.add(item.exerciseId);
   for (const set of periodDone) ids.add(set.exerciseId);
+  const everLogged = new Set(allDone.map((s) => s.exerciseId));
 
-  const groups = { progressing: [], stalled: [], holding: [] };
+  const groups = { progressing: [], stalled: [], holding: [], notStarted: [] };
   for (const id of ids) {
     const ex = exerciseById[id];
     if (!ex) continue;
     const entries = cachedStates[id] ?? [];
+    if (!everLogged.has(id)) {
+      groups.notStarted.push({ ex, reason: [...new Set(entries.map((e) => e.dayName))].join(', ') || 'Not logged yet' });
+      continue;
+    }
     const pr = prsByExercise[id];
     let group;
     let reason;
@@ -232,23 +239,36 @@ const GROUPS = [
   { key: 'holding', label: 'Holding', empty: 'None right now.' }
 ];
 
+const CLEAN_SESSION_NOTE = 'A clean session: every set at the planned weight or level, with the target reps or seconds.';
+
+function rowsHtml(rows) {
+  return `
+    <div class="card list-card">
+      ${rows.map(({ ex, reason }) => `
+        <button type="button" class="lrow tap" data-exercise-id="${ex.id}">
+          ${modeIconHtml(ex.mode)}
+          <span class="tt"><span class="a">${escapeHtml(ex.name)}</span><span class="b">${escapeHtml(reason)}</span></span>
+          <span class="more">${icon('chevronRight')}</span>
+        </button>
+      `).join('')}
+    </div>`;
+}
+
 function groupsHtml(groups) {
-  return GROUPS.map(({ key, label, empty }) => {
+  const main = GROUPS.map(({ key, label, empty }) => {
     const rows = groups[key];
     const heading = `<div class="section-label">${label} · ${rows.length}</div>`;
     if (rows.length === 0) return `${heading}<div class="note">${escapeHtml(empty)}</div>`;
-    return `
-      ${heading}
-      <div class="card list-card">
-        ${rows.map(({ ex, reason }) => `
-          <button type="button" class="lrow tap" data-exercise-id="${ex.id}">
-            ${modeIconHtml(ex.mode)}
-            <span class="tt"><span class="a">${escapeHtml(ex.name)}</span><span class="b">${escapeHtml(reason)}</span></span>
-            <span class="more">${icon('chevronRight')}</span>
-          </button>
-        `).join('')}
-      </div>`;
+    const note = key === 'holding' ? `<div class="note group-note">${CLEAN_SESSION_NOTE}</div>` : '';
+    return `${heading}${note}${rowsHtml(rows)}`;
   }).join('');
+  const rest = groups.notStarted;
+  if (rest.length === 0) return main;
+  return `${main}
+    <button type="button" class="group-toggle" id="pg-not-started" aria-expanded="${notStartedOpen}">
+      <span>Not started yet · ${rest.length}</span>${icon(notStartedOpen ? 'chevronDown' : 'chevronRight')}
+    </button>
+    ${notStartedOpen ? rowsHtml(rest) : ''}`;
 }
 
 function countByMuscle(periodDone, exerciseById) {
@@ -313,6 +333,7 @@ function renderFigures({ from, days, goalTotal, setCount, prCount, levelUpCount,
     chip.addEventListener('click', () => { period = chip.dataset.period; render(); });
   });
   wirePastWorkoutsLink();
+  document.getElementById('pg-not-started')?.addEventListener('click', () => { notStartedOpen = !notStartedOpen; render(); });
   section().querySelectorAll('[data-exercise-id]').forEach((row) => {
     row.addEventListener('click', () => lastArgs.onOpenExercise?.(row.dataset.exerciseId));
   });
