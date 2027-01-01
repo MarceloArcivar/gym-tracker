@@ -205,12 +205,12 @@ async function handleDelete(id) {
     const { usedInWorkouts, setCount } = await getExerciseUsage(id);
     const parts = [];
     if (usedInWorkouts.length > 0) {
-      parts.push(`used in ${usedInWorkouts.length} workout day${usedInWorkouts.length > 1 ? 's' : ''} (${usedInWorkouts.map((w) => w.name).join(', ')})`);
+      parts.push(`is used in ${usedInWorkouts.length} workout day${usedInWorkouts.length > 1 ? 's' : ''} (${usedInWorkouts.map((w) => w.name).join(', ')})`);
     }
     if (setCount > 0) {
-      parts.push(`has ${setCount} logged set${setCount > 1 ? 's' : ''}`);
+      parts.push('has been in a workout');
     }
-    blockedMessage = `Can't delete — this exercise is ${parts.join(' and ')}. Remove it from those first.`;
+    blockedMessage = `Can't delete — this exercise ${parts.join(' and ')}.${usedInWorkouts.length > 0 ? ' Remove it from those days first.' : ''}`;
     renderForm();
   }
 }
@@ -265,7 +265,7 @@ async function renderForm() {
       ${modeChip(MODES.BODYWEIGHT_PROGRESSION, 'Bodyweight ladder')}
       ${modeChip(MODES.SKILL_HOLD, 'Skill-hold')}
     </div>
-    ${modeLocked ? `<div class="note mode-lock-note">Mode is locked because this exercise has ${plural(setCount, 'logged set')}.</div>` : ''}
+    ${modeLocked ? `<div class="note mode-lock-note">Mode is locked because this exercise has been in a workout.</div>` : ''}
     <div class="field">
       <label class="fl" for="f-muscle">Primary muscle</label>
       <select id="f-muscle">

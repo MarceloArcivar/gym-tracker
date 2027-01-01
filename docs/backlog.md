@@ -57,7 +57,7 @@ None ready right now.
 ### Exercise merge (low priority — decided 2026-12-28)
 - **What it is:** cleaning up **duplicates** in the library. Two entries for the same movement (e.g. "Body row" and "Bodyweight row") get joined into one, with all the history; the spare is removed. It was accepted scope (decisions log 2026-07-08) but **never built**. It is **not** a superset (see *Supersets*).
 - **Why low priority:** duplicates are rare now, since import matches names regardless of capitals and punctuation. It waits behind supersets and program switching.
-- **Known requirements:** move every Set and every WorkoutItem reference from the source to the target, then delete the source. Show what will move and get confirmation first (hard rule: warn before deleting data). **Block** the merge when the two exercises have different modes, because past sets would be unreadable. This is the same reason the mode is locked once sets are logged.
+- **Known requirements:** move every Set and every WorkoutItem reference from the source to the target, then delete the source. Show what will move and get confirmation first (hard rule: warn before deleting data). **Block** the merge when the two exercises have different modes, because past sets would be unreadable. This is the same reason the mode is locked once the exercise has been in a workout.
 
 ### Supersets
 - Two (or more) different exercises done back to back, with rest only after the group. Example: a 10 s hollow body hold, straight into 10 body rows, then rest.
@@ -92,6 +92,4 @@ Left out when import was built (2026-12-27):
 
 ## Housekeeping
 
-### The mode lock note says "logged sets" but counts every set row (found 2027-01-01)
-- Edit exercise locks the mode once the exercise has **any** set row (logged, skipped or not yet logged; every Start creates a row for each planned set), which is the right rule: every row carries the old mode's pre-filled values. But the note reads "Mode is locked because this exercise has N logged sets", which can count sets that were never logged, so a friend might think data is missing.
-- **Fix:** change the note to "Mode is locked because this exercise has been in a workout." (no count), and align `requirements.md` (Exercise library acceptance: "the mode is locked once the exercise has logged sets") and `user-flows.md` Flow 9 item 5 ("locked once sets are logged") to "locked once the exercise has been in a workout". The rule itself doesn't change. From the mode-change fix (Gate 1 answer 6).
+None open right now.
