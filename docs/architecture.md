@@ -67,7 +67,7 @@ progress.js             weekly consistency + "last workout" figures for Today, w
                         trained since a date, same rule as the week strip; used by Progress) and
                         compareNewestFirst (the one newest-first order: date, then last activity over
                         all the workout's sets; Today's Last workout, Past workouts and the summary)
-sound.js                Web Audio countdown ticks + level-up chime; on/off toggle (not saved)
+sound.js                Web Audio countdown ticks + level-up chime; on/off toggle (saved on the phone, localStorage)
 
 — screens (one render<Screen>Screen() each) —
 home.js                 Today tab
@@ -162,7 +162,7 @@ No state library, no central store.
    - **One deliberate exception:** the plan-import review keeps its draft in memory and writes nothing until **Save** (`plan-import-screen.js`). No workout data is involved; a lost draft costs a re-paste.
 2. **Ephemeral UI state — module-scoped `let` per screen** (open row, selected filter, timer running, rest-bar end time, which exercise is shown). Not persisted; a reload resets it.
    - **Data kept in memory for reading only**, always re-read after a write: Progress keeps its loaded data while switching periods (above). Exercise History keeps its loaded page only for opening and closing a past session row; every other action re-reads. The workout screen keeps each exercise's "Last time" (`lastTimeCache` in `session.js`) while it's open, emptied on every opening (it only depends on other workouts' sets, which can't change while the workout screen is open). The Exercises search and the day editor's picker filter the library already read, letter by letter. Today reads all sessions and all sets once per opening and works them out in memory.
-   - The app uses **no `localStorage` / `sessionStorage`** at all. The sound on/off toggle is a module `let`, so it resets to on each visit. So is onboarding's "Continue in the browser" choice (`continuedInBrowser` in `onboarding.js`): the Add to Home Screen step can show again after a reload, until a program exists. So is the first-workout hint's "Got it" (`firstWorkoutHintDismissed` in `session.js`): it hides the hint until a reload. Whether the hint shows at all is read from the data each time a workout opens (`hasAnyLoggedSet` in `db.js`), never stored.
+   - The app uses **no `sessionStorage`**, and `localStorage` for **one value only**: the sound on/off choice (key `gym-tracker-sound`, `'on'` / `'off'`, read and written in `sound.js`; missing means on). It's a phone preference, not workout data, so it isn't in Dexie, isn't in a backup or restore and isn't reset by Erase all; if the browser refuses storage (e.g. private browsing) the toggle still works for that visit. Nothing else may use `localStorage` without the owner's yes. Onboarding's "Continue in the browser" choice (`continuedInBrowser` in `onboarding.js`): the Add to Home Screen step can show again after a reload, until a program exists. So is the first-workout hint's "Got it" (`firstWorkoutHintDismissed` in `session.js`): it hides the hint until a reload. Whether the hint shows at all is read from the data each time a workout opens (`hasAnyLoggedSet` in `db.js`), never stored.
 
 **Render pattern:** wipe and rebuild the section's `innerHTML`, then re-attach listeners. No diffing — the data is tiny, simple over performant.
 
@@ -189,7 +189,7 @@ Files leave the device only when the owner taps a download: CSV export (two `.cs
 - **Styling lives in `style.css`.** A `style="…"` attribute is allowed only for a value worked out while the app runs, never for fixed styling. Three do this on purpose: the level-up particles' direction, colour and delay (`session.js`), the PR rows' slide-in order (`session.js`), and each muscle bar's length (`progress-screen.js`).
 - **Security rule (Content-Security-Policy, in `index.html`):** `default-src 'self'`; scripts from this site only and never inline (no `<script>` blocks, no `on…=""` attributes); styles may be inline; images from self or `data:`; no outside connections. So: no CDNs, no external fonts or APIs. New scripts get their own `.js` file.
 - **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and the version bumped whenever that list changes. A missing file breaks the app offline.
-- **Version (one place):** `version.js` holds `VERSION_LABEL` (the line at the bottom of Settings, e.g. "Beta · 1 Jan 2027") and `CACHE_VERSION` (currently 16). `sw-register.js` registers `sw.js?v=<CACHE_VERSION>` and `sw.js` names its cache `gym-tracker-v<that number>`, so changing `CACHE_VERSION` is the cache bump; `CACHE_NAME` in `sw.js` is never edited by hand. Bump it, and update the label, for every release friends should pick up.
+- **Version (one place):** `version.js` holds `VERSION_LABEL` (the line at the bottom of Settings, e.g. "Beta · 1 Jan 2027") and `CACHE_VERSION` (currently 17). `sw-register.js` registers `sw.js?v=<CACHE_VERSION>` and `sw.js` names its cache `gym-tracker-v<that number>`, so changing `CACHE_VERSION` is the cache bump; `CACHE_NAME` in `sw.js` is never edited by hand. Bump it, and update the label, for every release friends should pick up.
 
 ## Offline
 

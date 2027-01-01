@@ -72,9 +72,6 @@ Left out when import was built (2026-12-27):
 ### Analytics beyond the Progress dashboard
 - Overload trends, estimated 1RM charts, etc. Deferred since the original plan. The Progress dashboard covers the first part.
 
-### Remember the sound on/off choice
-- The sound toggle resets to "on" on every visit. It could be saved on the device.
-
 ---
 
 ## Housekeeping

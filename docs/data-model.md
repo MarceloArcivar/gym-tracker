@@ -176,7 +176,7 @@ One entry per calendar date; re-logging a date edits it. On screen the fields ar
 
 ## Not stored anywhere
 
-UI state, timers, the sound on/off toggle, whether the first-workout hint was seen, progression state, PRs, weekly counts and "session finished". The app uses no `localStorage`.
+UI state, timers, whether the first-workout hint was seen, progression state, PRs, weekly counts and "session finished". The sound on/off choice is kept outside the database, in the browser's `localStorage` (the app's only `localStorage` value; not in backups, not reset by Erase all).
 
 ## Key constants
 

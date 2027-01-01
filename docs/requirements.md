@@ -118,7 +118,7 @@ Paste a plan in the text format of `user-flows.md` Flow 6, review every line, sa
 From the floating timer button on Today: an optional label, sets, hold time and rest time, then a hands-free hold → rest cycle with sound cues, "Stop early", and "Do another round" / "Back to Today" at the end. **Writes nothing** to the database.
 
 ### Sound cues ✅
-Ticks in the last 3 seconds of a hold or rest, and a chime on level-up, via Web Audio. A toggle on the hold and quick-timer setup screens. It resets to on each visit. iPhone mutes it when the silent switch is on.
+Ticks in the last 3 seconds of a hold or rest, and a chime on level-up, via Web Audio. A toggle on the hold and quick-timer setup screens (one shared choice). The phone remembers the choice between visits (saved in the browser, not in backups; on until first turned off; if the browser refuses to save it, it lasts the visit). iPhone mutes it when the silent switch is on.
 
 ### Settings ✅
 Reached from the gear on Today (sub-line "Your data lives only on this phone, in this app."):

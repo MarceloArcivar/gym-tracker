@@ -4,8 +4,19 @@
 // The AudioContext must be created/resumed from a real tap (browsers block
 // audio otherwise), so primeSound() has to run inside a click handler
 // before any ticks are expected — the "Start" buttons do this.
-let soundOn = true;
+// The on/off choice is the app's one localStorage value: a phone preference, not workout data,
+// so it stays out of Dexie, backups and Erase all. If storage is refused it just lasts the visit.
+const SOUND_KEY = 'gym-tracker-sound';
+let soundOn = readSoundChoice();
 let audioCtx = null;
+
+function readSoundChoice() {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
 
 export function isSoundOn() {
   return soundOn;
@@ -13,6 +24,11 @@ export function isSoundOn() {
 
 export function setSoundOn(on) {
   soundOn = on;
+  try {
+    localStorage.setItem(SOUND_KEY, on ? 'on' : 'off');
+  } catch (err) {
+    console.error(err);
+  }
 }
 
 export function primeSound() {
