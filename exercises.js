@@ -223,7 +223,7 @@ async function openForm(id, returnTo = 'list') {
   if (id) {
     const ex = await db.exercises.get(id);
     formMode = ex.mode;
-    formRungs = ex.rungs ? [...ex.rungs] : [];
+    formRungs = (ex.rungs || []).map((r) => ({ name: r, from: r }));
     formName = ex.name;
     formMuscle = isUntagged(ex) ? '' : ex.muscles[0];
   } else {
@@ -347,7 +347,7 @@ function ladderFieldsHtml(presets) {
 function rungRowHtml(rung, index) {
   return `
     <div class="inline-input rung-row" data-rung-row="${index}">
-      <input type="text" value="${escapeHtml(rung)}" data-rung-input="${index}" placeholder="Rung name" aria-label="Rung ${index + 1}">
+      <input type="text" value="${escapeHtml(rung.name)}" data-rung-input="${index}" placeholder="Rung name" aria-label="Rung ${index + 1}">
       <button type="button" class="icon-btn" data-remove-rung="${index}" aria-label="Remove rung">${icon('close')}</button>
     </div>
   `;
@@ -356,7 +356,7 @@ function rungRowHtml(rung, index) {
 function wireLadderEditor(presets) {
   section().querySelectorAll('[data-rung-input]').forEach((input) => {
     input.addEventListener('input', (e) => {
-      formRungs[Number(e.target.dataset.rungInput)] = e.target.value;
+      formRungs[Number(e.target.dataset.rungInput)].name = e.target.value;
     });
   });
   section().querySelectorAll('[data-remove-rung]').forEach((btn) => {
@@ -366,7 +366,7 @@ function wireLadderEditor(presets) {
     });
   });
   document.getElementById('f-add-rung').addEventListener('click', () => {
-    formRungs.push('');
+    formRungs.push({ name: '', from: null });
     renderForm();
   });
   const presetSelect = document.getElementById('f-preset-select');
@@ -374,7 +374,7 @@ function wireLadderEditor(presets) {
     presetSelect.addEventListener('change', (e) => {
       const preset = presets.find((p) => p.id === e.target.value);
       if (preset) {
-        formRungs = [...preset.rungs];
+        formRungs = preset.rungs.map((r) => ({ name: r, from: null }));
         renderForm();
       }
     });
@@ -383,7 +383,7 @@ function wireLadderEditor(presets) {
   if (savePresetBtn) {
     savePresetBtn.addEventListener('click', async () => {
       const name = document.getElementById('f-preset-name').value.trim();
-      const rungs = formRungs.map((r) => r.trim()).filter(Boolean);
+      const rungs = formRungs.map((r) => r.name.trim()).filter(Boolean);
       if (name && rungs.length > 0) {
         await saveLadderPreset(name, rungs);
         renderForm();
@@ -401,7 +401,7 @@ async function handleSave(existing) {
   if (formMode === MODES.WEIGHTED) {
     data.increment = Number(document.getElementById('f-increment').value);
   } else {
-    data.rungs = formRungs.map((r) => r.trim()).filter(Boolean);
+    data.rungs = formRungs.map((r) => r.name.trim()).filter(Boolean);
     if (data.rungs.length === 0) return;
   }
 
