@@ -163,8 +163,9 @@ export async function changeExerciseMode(id, changes) {
 // A same-mode ladder or hold edit. renamed and moved are Maps (old level name →
 // new name / fallback level). Each entry's targetRung goes through them in one
 // lookup, so a swap (A → B, B → A) can't chain. Refuses a mode change.
+// Renames (never moves) also reach past sessions and sets.
 export async function changeExerciseLevels(id, changes, { renamed, moved }) {
-  await db.transaction('rw', db.exercises, db.workouts, async () => {
+  await db.transaction('rw', db.exercises, db.workouts, db.sessions, db.sets, async () => {
     const existing = await db.exercises.get(id);
     if (!existing) throw new Error('Exercise not found; levels not changed.');
     if (changes.mode !== existing.mode) throw new Error('Mode differs; levels not changed.');
@@ -180,6 +181,25 @@ export async function changeExerciseLevels(id, changes, { renamed, moved }) {
         return { ...item, targetRung: next };
       });
       if (changed) await db.workouts.update(w.id, { exercises, modifiedAt: t });
+    }
+    if (renamed.size === 0) return;
+    // modifiedAt left alone on sessions and sets: it drives the 12 h "session
+    // still open" rule and same-day ordering, and bumping it would revive old workouts.
+    for (const s of await db.sessions.toArray()) {
+      let changed = false;
+      const targetsSnapshot = (s.targetsSnapshot || []).map((item) => {
+        if (item.exerciseId !== id || !renamed.has(item.targetRung)) return item;
+        const next = renamed.get(item.targetRung);
+        if (next === item.targetRung) return item;
+        changed = true;
+        return { ...item, targetRung: next };
+      });
+      if (changed) await db.sessions.update(s.id, { targetsSnapshot });
+    }
+    for (const set of await db.sets.where('exerciseId').equals(id).toArray()) {
+      if (!renamed.has(set.rung)) continue;
+      const next = renamed.get(set.rung);
+      if (next !== set.rung) await db.sets.update(set.id, { rung: next });
     }
   });
 }
