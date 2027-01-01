@@ -71,7 +71,7 @@ The full decision log is in `CLAUDE.md` → *Decisions made*.
 | a screen's behaviour | `user-flows.md`, `requirements.md`, `design-spec.md` (layout) |
 | a record's fields or a rule about stored data | `data-model.md` (+ say so before building) |
 | progression rules | `progression-engine.md` first, including a §7 scenario; add the same scenario to `engine-test-scenarios.js` |
-| files, modules, imports, offline cache | `architecture.md`, `sw.js` `SHELL_FILES` + `CACHE_NAME` |
+| files, modules, imports, offline cache | `architecture.md`, `sw.js` `SHELL_FILES` + `CACHE_VERSION` in `version.js` |
 | a new question or decision | `open-questions.md` / `CLAUDE.md` decision log |
 
 **With the AI team:** `/build-feature <name>` runs these same five rules through four agents (architect → ux-designer → builder → qa), with hand-off files in `features/<feature-name>/`. How it works and when it stops for the owner: `CLAUDE.md` → *AI team workflow*.

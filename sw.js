@@ -1,7 +1,8 @@
 // Minimal app-shell service worker (Phase 5) — caches everything needed for
 // a cold offline load. No app logic here; the app already works offline
 // once loaded since all data access is IndexedDB with zero network calls.
-const CACHE_NAME = 'gym-tracker-v14';
+// The version comes from version.js via the registration URL (sw-register.js).
+const CACHE_NAME = `gym-tracker-v${new URL(self.location.href).searchParams.get('v') || 'unversioned'}`;
 
 const SHELL_FILES = [
   './',
@@ -9,6 +10,7 @@ const SHELL_FILES = [
   './style.css',
   './router.js',
   './sw-register.js',
+  './version.js',
   './db.js',
   './util.js',
   './home.js',

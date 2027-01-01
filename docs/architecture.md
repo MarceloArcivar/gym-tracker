@@ -14,7 +14,8 @@ style.css               all styling (tokens, components, motion) — see design-
 manifest.json           Home Screen app metadata: name "Gym Tracker", icons, full-screen (standalone) display, colours
 icons/                  Home Screen icons (192, 512, maskable 512, apple-touch-icon 180), made from the welcome mark
 sw.js                   service worker: caches the app shell for cold offline loads
-sw-register.js          registers sw.js (own file so the CSP needs no inline script)
+sw-register.js          registers sw.js?v=<CACHE_VERSION> (own file so the CSP needs no inline script)
+version.js              the one place for the version: VERSION_LABEL (Settings line) + CACHE_VERSION (names the cache)
 lib/dexie.mjs           Dexie, ES-module build — the only third-party code
 lib/fonts/              self-hosted Fraunces + Inter (variable woff2)
 
@@ -184,7 +185,8 @@ Files leave the device only when the owner taps a download: CSV export (two `.cs
 - **Reuse `util.js` and `ui.js`** rather than writing parallel helpers.
 - **Styling lives in `style.css`.** A `style="…"` attribute is allowed only for a value worked out while the app runs, never for fixed styling. Three do this on purpose: the level-up particles' direction, colour and delay (`session.js`), the PR rows' slide-in order (`session.js`), and each muscle bar's length (`progress-screen.js`).
 - **Security rule (Content-Security-Policy, in `index.html`):** `default-src 'self'`; scripts from this site only and never inline (no `<script>` blocks, no `on…=""` attributes); styles may be inline; images from self or `data:`; no outside connections. So: no CDNs, no external fonts or APIs. New scripts get their own `.js` file.
-- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v14`) whenever that list changes. A missing file breaks the app offline.
+- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and the version bumped whenever that list changes. A missing file breaks the app offline.
+- **Version (one place):** `version.js` holds `VERSION_LABEL` (the line at the bottom of Settings, e.g. "Beta · 1 Jan 2027") and `CACHE_VERSION` (currently 15). `sw-register.js` registers `sw.js?v=<CACHE_VERSION>` and `sw.js` names its cache `gym-tracker-v<that number>`, so changing `CACHE_VERSION` is the cache bump; `CACHE_NAME` in `sw.js` is never edited by hand. Bump it, and update the label, for every release friends should pick up.
 
 ## Offline
 

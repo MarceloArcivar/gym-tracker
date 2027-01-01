@@ -10,6 +10,7 @@ import { downloadFullBackup } from './backup.js';
 import { openRestorePicker } from './restore.js';
 import { getUntaggedExercises, openMuscleTaggingSheet } from './muscle-tagging.js';
 import { escapeHtml, plural, modeLabel } from './util.js';
+import { VERSION_LABEL } from './version.js';
 
 const section = () => document.getElementById('screen-settings');
 
@@ -63,6 +64,8 @@ function render(onBack) {
       <button type="button" class="btn btn-ghost btn-clay" id="st-erase">Erase all my data</button>
       <div class="note">Permanently deletes every program, workout, exercise, logged set and measurement on this device. Download a full backup first if you want to keep it.</div>
     </div>
+
+    <div class="app-version">${escapeHtml(VERSION_LABEL)}</div>
   `;
 
   document.getElementById('st-back').addEventListener('click', () => onBack());
