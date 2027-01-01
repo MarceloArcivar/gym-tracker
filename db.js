@@ -160,6 +160,30 @@ export async function changeExerciseMode(id, changes) {
   });
 }
 
+// A same-mode ladder or hold edit. renamed and moved are Maps (old level name →
+// new name / fallback level). Each entry's targetRung goes through them in one
+// lookup, so a swap (A → B, B → A) can't chain. Refuses a mode change.
+export async function changeExerciseLevels(id, changes, { renamed, moved }) {
+  await db.transaction('rw', db.exercises, db.workouts, async () => {
+    const existing = await db.exercises.get(id);
+    if (!existing) throw new Error('Exercise not found; levels not changed.');
+    if (changes.mode !== existing.mode) throw new Error('Mode differs; levels not changed.');
+    const t = now();
+    await db.exercises.update(id, { ...changes, modifiedAt: t });
+    for (const w of await db.workouts.toArray()) {
+      let changed = false;
+      const exercises = w.exercises.map((item) => {
+        if (item.exerciseId !== id) return item;
+        const next = renamed.has(item.targetRung) ? renamed.get(item.targetRung) : moved.get(item.targetRung);
+        if (next === undefined || next === item.targetRung) return item;
+        changed = true;
+        return { ...item, targetRung: next };
+      });
+      if (changed) await db.workouts.update(w.id, { exercises, modifiedAt: t });
+    }
+  });
+}
+
 // Deletion is blocked if the exercise is used in any Workout or has logged Sets.
 export async function getExerciseUsage(exerciseId) {
   const allWorkouts = await db.workouts.toArray();

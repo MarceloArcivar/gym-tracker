@@ -1,6 +1,6 @@
 // Exercise library screen: list, filter/search, exercise detail (history),
 // add/edit form (delete lives here, with a usage guard).
-import { db, createExercise, updateExercise, changeExerciseMode, deleteExercise, getExerciseUsage } from './db.js';
+import { db, createExercise, updateExercise, changeExerciseMode, changeExerciseLevels, deleteExercise, getExerciseUsage } from './db.js';
 import { listLadderPresets, saveLadderPreset } from './presets.js';
 import { renderExerciseHistoryScreen, resetExerciseHistory } from './exercise-history.js';
 import { MUSCLES, MODES, WEIGHT_INCREMENTS, escapeHtml, modeLabel, plural, isUntagged } from './util.js';
@@ -274,7 +274,9 @@ async function renderForm() {
       </select>
     </div>
     ${formMode === MODES.WEIGHTED ? weightedFieldsHtml(existing) : ladderFieldsHtml(presets)}
-    ${existing ? '<div class="note">Editing this won\'t change any past logged sets.</div>' : ''}
+    ${existing ? `<div class="note">${formMode !== MODES.WEIGHTED && formMode === existing.mode
+      ? 'Renaming a level also renames it in your days and past workouts. Nothing else about past sets changes.'
+      : 'Editing this won\'t change any past logged sets.'}</div>` : ''}
     ${blockedMessage ? `<div class="warn-note">${escapeHtml(blockedMessage)}</div>` : ''}
     <div class="btn-row">
       <button type="button" class="btn btn-ghost" id="f-cancel">Cancel</button>
@@ -403,11 +405,26 @@ async function handleSave(existing) {
   } else {
     data.rungs = formRungs.map((r) => r.name.trim()).filter(Boolean);
     if (data.rungs.length === 0) return;
+    const dup = firstDuplicateLevel(data.rungs);
+    if (dup) {
+      await noticeSheet({
+        title: 'Two levels have the same name',
+        message: `${dup} is in the ladder more than once. Give each level its own name, then tap Save exercise again. Nothing was saved.`
+      });
+      return;
+    }
   }
 
   if (existing && formMode !== existing.mode) {
     await saveModeChange(existing, data);
     return;
+  }
+  if (existing && formMode !== MODES.WEIGHTED) {
+    const changes = levelChanges(existing.rungs || [], formRungs, data.rungs);
+    if (changes.renamed.size > 0 || changes.removed.length > 0) {
+      await saveLevelChange(existing, data, changes);
+      return;
+    }
   }
   if (existing) {
     await updateExercise(existing.id, data);
@@ -442,7 +459,91 @@ async function saveModeChange(existing, data) {
   leaveForm();
 }
 
-function modeChangeConfirm(existing, data, workouts, programs) {
+function firstDuplicateLevel(names) {
+  const keys = names.map((n) => n.toLowerCase());
+  const i = keys.findIndex((k, idx) => keys.indexOf(k, idx + 1) !== -1);
+  return i === -1 ? null : names[i];
+}
+
+// Kept: an old name still in some box. Renamed: otherwise, the box that opened
+// with it has a name that isn't another old level (that would merge two
+// levels). Removed: anything else (a blank box counts).
+function levelChanges(oldRungs, boxes, newRungs) {
+  const names = new Set(boxes.map((b) => b.name.trim()).filter(Boolean));
+  const oldKeys = new Set(oldRungs.map((r) => r.toLowerCase()));
+  const renamed = new Map();
+  const removed = [];
+  for (const old of oldRungs) {
+    if (names.has(old)) continue;
+    const box = boxes.find((b) => b.from === old && b.name.trim());
+    const key = box ? box.name.trim().toLowerCase() : null;
+    if (box && (!oldKeys.has(key) || key === old.toLowerCase())) renamed.set(old, box.name.trim());
+    else removed.push(old);
+  }
+  const moved = new Map();
+  const easiest = new Set();
+  for (const old of removed) {
+    let fallback;
+    for (let i = oldRungs.indexOf(old) - 1; i >= 0 && fallback === undefined; i--) {
+      const lower = oldRungs[i];
+      if (names.has(lower)) fallback = lower;
+      else if (renamed.has(lower)) fallback = renamed.get(lower);
+    }
+    if (fallback === undefined) {
+      easiest.add(old);
+      fallback = newRungs[0];
+    }
+    moved.set(old, fallback);
+  }
+  const addsNew = boxes.some((b) => b.from === null && b.name.trim() && !oldRungs.includes(b.name.trim()));
+  return { renamed, removed, moved, easiest, addsNew };
+}
+
+async function saveLevelChange(existing, data, { renamed, removed, moved, easiest, addsNew }) {
+  try {
+    const [{ usedInWorkouts }, programs] = await Promise.all([getExerciseUsage(existing.id), db.programs.toArray()]);
+    const targeted = removed
+      .map((level) => ({
+        level,
+        days: usedInWorkouts.filter((w) => w.exercises.some((it) => it.exerciseId === existing.id && it.targetRung === level))
+      }))
+      .filter((r) => r.days.length > 0);
+    if (targeted.length > 0) {
+      const ok = await confirmSheet(levelRemoveConfirm(data, removed, targeted, moved, easiest, addsNew, renamed.size > 0, programs));
+      if (!ok) return;
+    }
+    await changeExerciseLevels(existing.id, data, { renamed, moved });
+  } catch (err) {
+    console.error(err);
+    await noticeSheet(SAVE_FAILED);
+    return;
+  }
+  leaveForm();
+}
+
+function levelRemoveConfirm(data, removed, targeted, moved, easiest, addsNew, hasRename, programs) {
+  const sentences = targeted.map(({ level, days }) => {
+    const labels = orderedDayLabels(days, programs);
+    const end = easiest.has(level) ? ', the easiest level left.' : '.';
+    return labels.length === 1
+      ? `${labels[0]} targets ${level}, so it moves to ${moved.get(level)}${end}`
+      : `${dayListText(labels)} target ${level}, so they move to ${moved.get(level)}${end}`;
+  });
+  sentences.push('The number of sets, the reps or seconds, any rep range, the rest time and any note stay as they are.');
+  if (addsNew) sentences.push('To rename a level instead, keep its box and type the new name over the old one.');
+  sentences.push('You can change a day\'s level afterwards by tapping the day in the Program tab.');
+  sentences.push('Past workouts still show removed levels as they were logged.');
+  if (hasRename) sentences.push('Renamed levels get their new name in past workouts too.');
+  const one = removed.length === 1;
+  return {
+    title: one ? `Remove ${removed[0]} from ${data.name}?` : `Remove ${removed.length} levels from ${data.name}?`,
+    message: sentences.join(' '),
+    confirmLabel: one ? 'Remove level' : 'Remove levels',
+    cancelLabel: 'Cancel'
+  };
+}
+
+function orderedDayLabels(workouts, programs) {
   const active = programs.find((p) => p.isActive);
   const others = programs
     .filter((p) => p !== active)
@@ -453,10 +554,14 @@ function modeChangeConfirm(existing, data, workouts, programs) {
   const days = [...workouts].sort((a, b) =>
     (rank.get(a.programId) ?? ordered.length) - (rank.get(b.programId) ?? ordered.length) || a.order - b.order
   );
-  const labels = days.map((w) => {
+  return days.map((w) => {
     const p = byId.get(w.programId);
     return p && !p.isActive ? `${w.name} (${p.name})` : w.name;
   });
+}
+
+function modeChangeConfirm(existing, data, workouts, programs) {
+  const labels = orderedDayLabels(workouts, programs);
   const n = labels.length;
   const items = workouts.flatMap((w) => w.exercises.filter((it) => it.exerciseId === existing.id));
   const hasCleared = items.some((it) => it.repsMax || it.loadNote);
