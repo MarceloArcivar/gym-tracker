@@ -2,7 +2,7 @@
 import { db, getActiveProgram, createProgram, setActiveProgram, getWorkoutsForProgram, createWorkout, getInProgressSession } from './db.js';
 import { renderWorkoutEditor } from './workouts.js';
 import { renderPlanImportScreen } from './plan-import-screen.js';
-import { escapeHtml, todayString, humanDate, plural } from './util.js';
+import { escapeHtml, todayString, humanDate, plural, parseNumber } from './util.js';
 import { icon, confirmSheet, noticeSheet } from './ui.js';
 
 const section = () => document.getElementById('screen-program');
@@ -180,7 +180,7 @@ function renderCreateForm() {
     const name = document.getElementById('c-name').value.trim();
     if (!name) return;
     const startedAt = document.getElementById('c-started').value || todayString();
-    const sessionsPerWeekGoal = Math.min(7, Math.max(1, Number(document.getElementById('c-goal').value) || 1));
+    const sessionsPerWeekGoal = Math.min(7, Math.max(1, Math.round(parseNumber(document.getElementById('c-goal').value) ?? 0) || 1));
     const program = await createProgram({ name, startedAt, sessionsPerWeekGoal });
     await setActiveProgram(program.id);
     view = 'overview';

@@ -1,7 +1,7 @@
 // Single Workout (day) editor — a sub-view nested inside the Program screen.
 // Rendered by programs.js when the owner taps a day; not a top-level tab.
 import { db, updateWorkout, deleteWorkout } from './db.js';
-import { MODES, DEFAULT_REST_MS, escapeHtml, modeLabel, targetText, restText, formatClock } from './util.js';
+import { MODES, DEFAULT_REST_MS, escapeHtml, modeLabel, targetText, restText, formatClock, parseNumber } from './util.js';
 import { icon, modeIconHtml, confirmSheet } from './ui.js';
 
 const section = () => document.getElementById('screen-program');
@@ -224,7 +224,7 @@ async function renderTargetForm(workout, onBack) {
     renderWorkoutEditor(workout.id, onBack);
   });
   document.getElementById('t-save').addEventListener('click', async () => {
-    const sets = Number(document.getElementById('t-sets').value) || 1;
+    const sets = wholeNumber('t-sets');
     // Keep labels that came with an imported plan (per hand, note, …).
     const kept = editingItemIndex === null ? {} : workout.exercises[editingItemIndex];
     let item = {
@@ -233,16 +233,16 @@ async function renderTargetForm(workout, onBack) {
       restSeconds: optionalNumber('t-rest'), repsMax: null
     };
     if (exercise.mode === MODES.WEIGHTED) {
-      item.reps = Number(document.getElementById('t-reps').value) || 1;
-      item.weight = Number(document.getElementById('t-weight').value) || 0;
+      item.reps = wholeNumber('t-reps');
+      item.weight = parseNumber(document.getElementById('t-weight').value) || 0;
       item.repsMax = rangeTop(item.reps);
     } else if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) {
       item.targetRung = document.getElementById('t-rung').value;
-      item.targetReps = Number(document.getElementById('t-reps').value) || 1;
+      item.targetReps = wholeNumber('t-reps');
       item.repsMax = rangeTop(item.targetReps);
     } else {
       item.targetRung = document.getElementById('t-rung').value;
-      item.targetDuration = Number(document.getElementById('t-duration').value) || 1;
+      item.targetDuration = wholeNumber('t-duration');
     }
 
     let nextExercises;
@@ -268,11 +268,16 @@ function rangeFieldHtml() {
   `;
 }
 
+function wholeNumber(id) {
+  const n = parseNumber(document.getElementById(id).value);
+  return Math.max(1, Math.round(n ?? 0) || 1);
+}
+
 function optionalNumber(id) {
-  const raw = document.getElementById(id)?.value.trim();
-  if (!raw) return null;
-  const n = Math.round(Number(raw));
-  return Number.isFinite(n) && n >= 0 ? n : null;
+  const n = parseNumber(document.getElementById(id)?.value);
+  if (n === null) return null;
+  const whole = Math.round(n);
+  return whole >= 0 ? whole : null;
 }
 
 function rangeTop(bottom) {
