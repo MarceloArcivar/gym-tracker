@@ -8,6 +8,7 @@ import {
   groupSetsBySession
 } from './db.js';
 import { getProgressionState, applyProgression } from './progression.js';
+import { compareNewestFirst } from './progress.js';
 import {
   MODES, escapeHtml, modeLabel, newId, now, todayString, humanDate,
   formatKg, formatSetsSummary, formatSet, compareSets, bestSet, titleHtml,
@@ -1312,15 +1313,16 @@ function renderLevelUp(exercise, workoutId, state) {
 async function previousSessionOfDay(session) {
   const sessions = (await db.sessions.where('workoutId').equals(session.workoutId).toArray())
     .filter((s) => s.id !== session.id && s.date <= session.date);
+  const allSets = sessions.length ? await db.sets.where('sessionId').anyOf(sessions.map((s) => s.id)).toArray() : [];
+  const setsBySession = groupSetsBySession(allSets);
   const withSets = [];
   for (const s of sessions) {
-    const sets = (await getSetsForSession(s.id)).filter((x) => x.done);
-    if (sets.length > 0) withSets.push({ session: s, sets });
+    const own = setsBySession[s.id] ?? [];
+    const sets = own.filter((x) => x.done).sort((a, b) => a.order - b.order);
+    if (sets.length > 0) withSets.push({ session: s, sets, lastActivity: lastActivityAt(s, own) });
   }
-  withSets.sort((a, b) => (a.session.date !== b.session.date
-    ? (a.session.date < b.session.date ? 1 : -1)
-    : lastActivityAt(b.session, b.sets) - lastActivityAt(a.session, a.sets)));
-  return withSets.find((x) => x.session.date < session.date || lastActivityAt(x.session, x.sets) < session.modifiedAt) ?? null;
+  withSets.sort(compareNewestFirst);
+  return withSets.find((x) => x.session.date < session.date || x.lastActivity < session.modifiedAt) ?? null;
 }
 
 async function renderCompletion(session, sets, items) {

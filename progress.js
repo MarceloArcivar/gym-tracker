@@ -2,7 +2,7 @@
 // log every time — nothing stored. A session counts once it has at least
 // MIN_SETS logged sets (or all of them, if it planned fewer), so a stray tap or
 // two doesn't count as a workout. Weeks run Monday → Sunday.
-import { db } from './db.js';
+import { db, lastActivityAt } from './db.js';
 import { todayString, parseDate, dateString, workoutTotals } from './util.js';
 
 export const MIN_SETS = 3;
@@ -80,11 +80,18 @@ export function countTrainedDays(logged, fromDate) {
   return [...dates].filter((d) => d >= fromDate && d <= today).length;
 }
 
-export async function getLastWorkout(logged) {
+// Newest first: date, then last activity of the whole workout (lastActivityAt
+// over all its sets, the 12 h rule's measure). Items carry { session, lastActivity }.
+export function compareNewestFirst(a, b) {
+  if (a.session.date !== b.session.date) return a.session.date < b.session.date ? 1 : -1;
+  return b.lastActivity - a.lastActivity;
+}
+
+export async function getLastWorkout(logged, setsBySession) {
   if (logged.length === 0) return null;
-  const ordered = [...logged].sort((a, b) => (a.session.date !== b.session.date
-    ? (a.session.date < b.session.date ? 1 : -1)
-    : Math.max(...b.sets.map((s) => s.modifiedAt)) - Math.max(...a.sets.map((s) => s.modifiedAt))));
+  const ordered = logged
+    .map((x) => ({ ...x, lastActivity: lastActivityAt(x.session, setsBySession[x.session.id] ?? []) }))
+    .sort(compareNewestFirst);
   const { session, sets } = ordered[0];
   const workout = await db.workouts.get(session.workoutId);
   const exercises = (await db.exercises.bulkGet([...new Set(sets.map((s) => s.exerciseId))])).filter(Boolean);

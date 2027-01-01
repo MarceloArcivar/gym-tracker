@@ -1,7 +1,7 @@
 // Past workouts: every session, newest first. A full-screen view owned by
 // router.js (like Settings), so Today and Progress can both open it.
 import { db, lastActivityAt, isSessionOpen, deleteEmptySession } from './db.js';
-import { countsAsWorkout, MIN_SETS } from './progress.js';
+import { countsAsWorkout, MIN_SETS, compareNewestFirst } from './progress.js';
 import { escapeHtml, humanDate, plural, findPrs, buildChunks, formatSet, isAddedLoad, mainItemIndex } from './util.js';
 import { icon, confirmSheet, noticeSheet } from './ui.js';
 import { renderSetEditor } from './set-editor.js';
@@ -63,9 +63,7 @@ async function loadData() {
       levelUpCount: prs.filter((p) => p.levelUp).length
     };
   });
-  rows.sort((a, b) => (a.session.date !== b.session.date
-    ? (a.session.date < b.session.date ? 1 : -1)
-    : b.lastActivity - a.lastActivity));
+  rows.sort(compareNewestFirst);
   return { rows, exerciseById };
 }
 

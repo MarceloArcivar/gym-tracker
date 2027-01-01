@@ -152,7 +152,7 @@ export async function renderTodayScreen(args) {
   const logged = loggedSessionsFrom(sessions, sets);
   const inProgress = findOpenSession(workouts, sessions, setsBySession);
   const week = getWeekProgress(logged, program.sessionsPerWeekGoal || 3);
-  const last = await getLastWorkout(logged);
+  const last = await getLastWorkout(logged, setsBySession);
 
   const withLastDate = workouts.map((w) => ({
     workout: w,
