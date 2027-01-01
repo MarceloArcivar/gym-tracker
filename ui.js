@@ -229,3 +229,48 @@ export function noticeSheet({ title, message = '' }) {
     sheet.body.querySelector('#ns-ok').addEventListener('click', () => sheet.close());
   });
 }
+
+// ---------- copy to clipboard, or show it to copy by hand ----------
+
+// Call straight from the tap, with no await before it: iPhone Safari refuses a clipboard write that isn't.
+export function copyTextOrShow(text, { copied, byHand }) {
+  let writing;
+  try {
+    writing = navigator.clipboard.writeText(text);
+  } catch (err) {
+    console.error('Clipboard write failed:', err);
+    copyByHandSheet(text, byHand);
+    return;
+  }
+  Promise.resolve(writing).then(
+    () => noticeSheet({ title: copied.title, message: copied.message }),
+    (err) => {
+      console.error('Clipboard write failed:', err);
+      copyByHandSheet(text, byHand);
+    }
+  );
+}
+
+function copyByHandSheet(text, { title, message, label, note }) {
+  const sheet = openSheet({
+    title,
+    bodyHtml: `
+      <p class="sheet-msg">${escapeHtml(message)}</p>
+      <div class="field">
+        <label class="fl" for="cbh-text">${escapeHtml(label)}</label>
+        <textarea id="cbh-text" class="pi-text" readonly rows="10" spellcheck="false">${escapeHtml(text)}</textarea>
+      </div>
+      <p class="sheet-note">${escapeHtml(note)}</p>
+      <button type="button" class="btn" id="cbh-done">Done</button>
+    `
+  });
+  const box = sheet.body.querySelector('#cbh-text');
+  // Keeps the sheet's drag-to-close from firing while scrolling or selecting inside the box.
+  box.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+  setTimeout(() => {
+    box.focus();
+    box.select();
+    box.setSelectionRange(0, box.value.length);
+  }, 320);
+  sheet.body.querySelector('#cbh-done').addEventListener('click', () => sheet.close());
+}

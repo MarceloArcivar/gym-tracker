@@ -4,7 +4,7 @@ import { renderWorkoutEditor } from './workouts.js';
 import { renderPlanImportScreen } from './plan-import-screen.js';
 import { planToText } from './plan-import.js';
 import { escapeHtml, todayString, humanDate, plural, parseNumber } from './util.js';
-import { icon, openSheet, confirmSheet, noticeSheet } from './ui.js';
+import { icon, confirmSheet, noticeSheet, copyTextOrShow } from './ui.js';
 
 const section = () => document.getElementById('screen-program');
 
@@ -157,7 +157,7 @@ async function switchTo(next, current) {
   renderProgramScreen();
 }
 
-// No await before writeText: iPhone Safari refuses a clipboard write that isn't straight from the tap.
+// No await before copyTextOrShow: iPhone Safari refuses a clipboard write that isn't straight from the tap.
 function copyPlan(plan, programName) {
   if (!plan) {
     noticeSheet({ title: "Couldn't copy your plan", message: 'Something in this plan couldn\'t be written as text. Nothing was changed.' });
@@ -167,48 +167,18 @@ function copyPlan(plan, programName) {
     noticeSheet({ title: 'Nothing to copy', message: `${programName} has no exercises yet. Add exercises to a day first, then try again.` });
     return;
   }
-  let writing;
-  try {
-    writing = navigator.clipboard.writeText(plan.text);
-  } catch (err) {
-    console.error('Clipboard write failed:', err);
-    copyByHand(plan.text);
-    return;
-  }
-  Promise.resolve(writing).then(
-    () => noticeSheet({
+  copyTextOrShow(plan.text, {
+    copied: {
       title: 'Plan copied',
       message: `${plural(plan.dayCount, 'day')} and ${plural(plan.exerciseCount, 'exercise')} are on your clipboard. Paste them into Notes or a message. To use them again, paste them into Import a new program from text. The program name and weekly goal aren't included, so you type those there.`
-    }),
-    (err) => {
-      console.error('Clipboard write failed:', err);
-      copyByHand(plan.text);
+    },
+    byHand: {
+      title: 'Copy it by hand',
+      message: "Your browser didn't let the app copy. Your whole plan is in the box below: tap and hold inside it, choose Select All, then Copy.",
+      label: 'Your plan',
+      note: "Nothing was changed. The program name and weekly goal aren't in the text."
     }
-  );
-}
-
-function copyByHand(text) {
-  const sheet = openSheet({
-    title: 'Copy it by hand',
-    bodyHtml: `
-      <p class="sheet-msg">Your browser didn't let the app copy. Your whole plan is in the box below: tap and hold inside it, choose Select All, then Copy.</p>
-      <div class="field">
-        <label class="fl" for="p-copy-text">Your plan</label>
-        <textarea id="p-copy-text" class="pi-text" readonly rows="10" spellcheck="false">${escapeHtml(text)}</textarea>
-      </div>
-      <p class="sheet-note">Nothing was changed. The program name and weekly goal aren't in the text.</p>
-      <button type="button" class="btn" id="p-copy-done">Done</button>
-    `
   });
-  const box = sheet.body.querySelector('#p-copy-text');
-  // Keeps the sheet's drag-to-close from firing while scrolling or selecting inside the box.
-  box.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
-  setTimeout(() => {
-    box.focus();
-    box.select();
-    box.setSelectionRange(0, box.value.length);
-  }, 320);
-  sheet.body.querySelector('#p-copy-done').addEventListener('click', () => sheet.close());
 }
 
 function openImport() {
