@@ -19,16 +19,26 @@ lib/dexie.mjs           Dexie, ES-module build — the only third-party code
 lib/fonts/              self-hosted Fraunces + Inter (variable woff2)
 
 — core —
-db.js                   the Dexie `db`, the schema, and all shared read/write helpers
-util.js                 constants (MUSCLES, MODES, WEIGHT_INCREMENTS) + isUntagged + pure helpers: ids/dates
-                        (newId, now, todayString, humanDate…), target/set text (targetText, restText,
-                        formatSet, formatSetsSummary, isAddedLoad), set ranking (compareSets, bestSet,
-                        setScore, isLevelUp, findPrs: PRs at the time per session, mirrors Exercise
-                        History's PR tag, keep the two in step), session comparison (compareSessions: mirrors the engine's
-                        sessionPerformance in progression-rules.js, keep the two in step),
-                        session blocks (buildChunks, mainItemIndex, targetRepsFor), escapeHtml
+db.js                   the Dexie `db`, the schema, and all shared read/write helpers; pure helpers on
+                        data already loaded (groupSetsBySession, findOpenSession, lastSessionForWorkout)
+                        and updateSets (several sets in one transaction, for carry-forward)
+util.js                 constants (MUSCLES, MODES, WEIGHT_INCREMENTS, QUALITIES, DEFAULT_REST_MS,
+                        DIAL_CIRCUMFERENCE) + isUntagged + pure helpers: ids/dates (newId, now,
+                        dateString: the only date formatter, todayString calls it; humanDate…), typed
+                        numbers (parseNumber: comma-aware, null when blank or unreadable), the "m:ss"
+                        clock (formatClock), target/set text (targetText, restText, formatSet,
+                        formatSetsSummary, isAddedLoad), set ranking (compareSets, bestSet, setScore,
+                        isLevelUp, rungPos, findPrs: PRs at the time per session, used by Exercise
+                        History, Past workouts and Progress), workout totals (workoutTotals: kg,
+                        bodyweight reps, seconds held; the summary and Today's Last workout), session
+                        comparison (compareSessions: mirrors the engine's sessionPerformance in
+                        progression-rules.js, keep the two in step), session blocks (buildChunks,
+                        mainItemIndex, targetRepsFor), escapeHtml
 ui.js                   shared UI: line icons, bottom sheet (openSheet), confirmSheet, noticeSheet,
-                        mode icons, motion helpers (replayAnimation, countUp, prefersReducedMotion)
+                        mode icons, motion helpers (replayAnimation, countUp, prefersReducedMotion),
+                        the trend line (sparklineSvg: Body and Exercise History), the Past workouts
+                        link card (pastWorkoutsCardHtml: Today and Progress) and file downloads
+                        (downloadFile: backup and CSV)
 router.js               entry point: opens the DB, shows onboarding or Today (on a phone with 0
                         programs and 0 exercises it first adds the starter list,
                         addStarterLibraryIfNewPhone), switches tabs, opens full-screen views
@@ -36,11 +46,16 @@ router.js               entry point: opens the DB, shows onboarding or Today (on
 progression.js          the progression engine's loader: getProgressionState() reads an exercise's sessions
                         and sets from Dexie and hands them to the rules; + applyProgression()
 progression-rules.js    the progression engine's rules, pure: judgeProgression, READY_STREAK,
-                        PLATEAU_SESSIONS (no DB, no DOM; also run by engine-test.html)
-progress.js             weekly consistency + "last workout" figures for Today; exports countsAsWorkout
-                        (the ≥ 3 logged sets rule, also used by Past workouts), periodStart (the Monday
-                        that starts a 1- or 4-week period) and countTrainedDays (days trained since a
-                        date, same rule as the week strip; used by Progress)
+                        PLATEAU_SESSIONS (no DB, no DOM; also run by engine-test.html, and called
+                        directly by progress-screen.js with data it already loaded)
+progress.js             weekly consistency + "last workout" figures for Today, worked out on data already
+                        loaded: MIN_SETS and countsAsWorkout (the ≥ 3 logged sets rule, also used by
+                        Past workouts), loggedSessionsFrom (the counting sessions), getWeekProgress
+                        (logged, goal), getLastWorkout(logged, setsBySession), periodStart (the Monday
+                        that starts a 1- or 4-week period), countTrainedDays(logged, from) (days
+                        trained since a date, same rule as the week strip; used by Progress) and
+                        compareNewestFirst (the one newest-first order: date, then last activity over
+                        all the workout's sets; Today's Last workout, Past workouts and the summary)
 sound.js                Web Audio countdown ticks + level-up chime; on/off toggle (not saved)
 
 — screens (one render<Screen>Screen() each) —
@@ -106,7 +121,7 @@ docs/                   these documents (architecture-explainer.html = plain-lan
 - `router.js` is the only module that moves between tabs and full-screen views. It passes callbacks (e.g. `onStartWorkout`, `onSettings`, `onPastWorkouts`) into the screens. **Main tab modules never import each other.**
 - **Past workouts** is opened from Today or Progress with `openPastWorkouts(backTo)` in `router.js` (`'today'` / `'progress'`). Its back button is labelled with the opener's tab name (`renderPastWorkoutsScreen(onBack, backLabel)`) and returns there with `showScreen(backTo, { keepPeriod: true })`, so Progress keeps its selected period (Today ignores it).
 - **Progress → Exercise History:** Exercise History is a sub-view of the Exercises tab, so Progress can't open it itself. `progress-screen.js` calls its `onOpenExercise(id)` callback; the router calls `openExerciseHistory(id, { backLabel: 'Progress', onBack })` in `exercises.js` (it only sets that tab's state and resets Exercise History's view state with `resetExerciseHistory()`), then `showScreen('exercises')`. The Exercises tab lights up, the history's back button reads "Progress" (`renderExerciseHistoryScreen(exerciseId, onBack, onEdit, backLabel)`), and back returns to Progress with `keepPeriod`. Tab taps pass `{ fromTab: true }`: tapping the Exercises tab while a Progress-opened history shows returns to the library list (a history opened from the library stays open). Opening an exercise from the library, or deleting one, clears the Progress return.
-- **Progress period memory:** `progress-screen.js` keeps the period in a module `let`; it resets to "This week" on every render without `keepPeriod` (a tab tap). Engine states are recomputed on every `renderProgressScreen` call and reused while switching periods.
+- **Progress period memory:** `progress-screen.js` keeps the period in a module `let`; it resets to "This week" on every render without `keepPeriod` (a tab tap). Progress reads sessions, sets, exercises and days once per opening (`cachedData`) and feeds the engine's judging code, `judgeProgression` in `progression-rules.js`, straight from that data: for each exercise and day it builds in memory the same input `getProgressionState` would read from Dexie. The data and the engine states (`cachedStates`) are emptied on every `renderProgressScreen` call (also a return with `keepPeriod`) and reused while switching periods, so a period switch doesn't read again.
 - **Sub-views are nested** inside their parent tab: `programs.js` renders `workouts.js` (day editor) and `plan-import-screen.js`. `exercises.js` renders `exercise-history.js`. Onboarding also renders `plan-import-screen.js` into its own section.
 - **Shared page:** `set-editor.js` (`renderSetEditor({ section, setId, backLabel, onDone })`) is the Edit set page. Exercise History and Past workouts both render it into their own section; `onDone` returns to the caller's view. `restore.js` (`openRestorePicker({ section, backLabel, onBack })`) is the Restore a backup page: the caller calls it straight from the tap (no `await` first, or a phone won't open the file picker); a cancelled pick or a refused file leaves the caller's screen as it was, a valid file draws the review into the caller's section, and its back button calls `onBack`. Settings (back "Settings") and the onboarding welcome screen (back "Back", which redraws the welcome buttons) use it.
 - There is no history/back-stack. Back buttons are plain buttons that re-render the parent view.
@@ -124,6 +139,7 @@ No state library, no central store.
 1. **Persistent — IndexedDB is the only source of truth.** Every meaningful action writes to Dexie immediately, then the screen re-renders by re-reading. Nothing is held for a later "save all", which is why closing the app mid-workout loses nothing.
    - **One deliberate exception:** the plan-import review keeps its draft in memory and writes nothing until **Save** (`plan-import-screen.js`). No workout data is involved; a lost draft costs a re-paste.
 2. **Ephemeral UI state — module-scoped `let` per screen** (open row, selected filter, timer running, rest-bar end time, which exercise is shown). Not persisted; a reload resets it.
+   - **Data kept in memory for reading only**, always re-read after a write: Progress keeps its loaded data while switching periods (above). Exercise History keeps its loaded page only for opening and closing a past session row; every other action re-reads. The workout screen keeps each exercise's "Last time" (`lastTimeCache` in `session.js`) while it's open, emptied on every opening (it only depends on other workouts' sets, which can't change while the workout screen is open). The Exercises search and the day editor's picker filter the library already read, letter by letter. Today reads all sessions and all sets once per opening and works them out in memory.
    - The app uses **no `localStorage` / `sessionStorage`** at all. The sound on/off toggle is a module `let`, so it resets to on each visit. So is onboarding's "Continue in the browser" choice (`continuedInBrowser` in `onboarding.js`): the Add to Home Screen step can show again after a reload, until a program exists. So is the first-workout hint's "Got it" (`firstWorkoutHintDismissed` in `session.js`): it hides the hint until a reload. Whether the hint shows at all is read from the data each time a workout opens (`hasAnyLoggedSet` in `db.js`), never stored.
 
 **Render pattern:** wipe and rebuild the section's `innerHTML`, then re-attach listeners. No diffing — the data is tiny, simple over performant.
@@ -148,7 +164,7 @@ Files leave the device only when the owner taps a download: CSV export (two `.cs
 - **Reuse `util.js` and `ui.js`** rather than writing parallel helpers.
 - **Styling lives in `style.css`.** A `style="…"` attribute is allowed only for a value worked out while the app runs, never for fixed styling. Three do this on purpose: the level-up particles' direction, colour and delay (`session.js`), the PR rows' slide-in order (`session.js`), and each muscle bar's length (`progress-screen.js`).
 - **Security rule (Content-Security-Policy, in `index.html`):** `default-src 'self'`; scripts from this site only and never inline (no `<script>` blocks, no `on…=""` attributes); styles may be inline; images from self or `data:`; no outside connections. So: no CDNs, no external fonts or APIs. New scripts get their own `.js` file.
-- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v13`) whenever that list changes. A missing file breaks the app offline.
+- **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and `CACHE_NAME` bumped (currently `gym-tracker-v14`) whenever that list changes. A missing file breaks the app offline.
 
 ## Offline
 

@@ -116,6 +116,7 @@ modifiedAt      number         // set at creation only
 Indexed on `id, workoutId, date`.
 - **No "finished" field.** A session is **open** while it has at least one set neither done nor skipped **and** its last activity (latest `modifiedAt` of the session or any of its sets) is under **12 h** ago (`isSessionOpen`, `STALE_SESSION_MS` in `db.js`). Otherwise it's treated as finished. Nothing is written when that happens.
 - Tapping Start on a day resumes that day's open session, or creates a new one dated today.
+- **Newest first:** when sessions are put newest first (Today's "Last workout", Past workouts, and the summary's "previous session of this day"), they are ordered by `date`, then, on the same date, by last activity (the same measure as the 12 h rule, over every set of the session, skipped ones too), latest first (`compareNewestFirst` in `progress.js`). PR marking (`findPrs`: date, then the session's own `modifiedAt`), "Last time" and pre-fill (`getPreviousExerciseSets`) and the engine keep their own order.
 - **Counts as a workout** (Today's week strip, "Last workout", the Past workouts "Doesn't count" marker and the Progress tab's days-trained figure) when it has ≥ 3 done sets, or all of them if it planned fewer (`countsAsWorkout` and `MIN_SETS` in `progress.js`). A session that closed by itself still counts if it meets this rule. Progression and history use every set.
 - **Deleting a session** is possible only when **none** of its sets is logged: Past workouts → **Delete this workout** calls `deleteEmptySession` in `db.js`, which in one transaction removes all its set rows (unlogged, skipped or cleared) and then the session, and refuses (throws, deletes nothing) if any set is `done`. Its Workout day is not touched. Apart from this, only "Erase all my data" and Restore from a backup (which replaces every session with the file's) remove sessions.
 - The library conversion rewrites `targetsSnapshot` of affected sessions **without** touching `modifiedAt`, so old unfinished sessions don't come back to life.
@@ -176,7 +177,7 @@ UI state, timers, the sound on/off toggle, whether the first-workout hint was se
 | `PLATEAU_SESSIONS` | 5 sessions | `progression-rules.js` |
 | `STALE_SESSION_MS` | 12 h | `db.js` |
 | `MIN_SETS` | 3 done sets to count as a workout | `progress.js` |
-| `DEFAULT_REST_MS` | 2:00 | `session.js` |
+| `DEFAULT_REST_MS` | 2:00 | `util.js` |
 
 ---
 

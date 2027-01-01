@@ -21,7 +21,8 @@ None open right now.
 
 ## Bugs
 
-None open right now.
+### Changing an exercise's mode leaves its day targets in the old mode (found 2027-01-01)
+- Changing an exercise's mode in Exercises → Edit exercise (possible only while it has no logged sets) while it's in a day leaves that day's target in the old mode's fields, so the day row can read e.g. "3 × undefined @ undefined" until the target is edited again. Found in the code review round (Gate 1 answer 11) and not fixed that round.
 
 ---
 
@@ -48,9 +49,6 @@ None open right now.
 ### Keep the phone's data on iPhone (added 2026-12-29; smaller since 2026-12-31)
 - Safari can clear a website's stored data after 7 days without a visit. The Home Screen app (built 2026-12-31) is not subject to this, so friends who follow the first-run Add to Home Screen step are already covered.
 - **What's left:** ask the browser for persistent storage (`navigator.storage.persist()`) for people who choose Continue in the browser. Left out of Home Screen install (Gate 1 answer 2): some browsers show a permission prompt for it, which needs its own wording, and its effect can't be checked by hand.
-
-### Full code review for duplication and speed (owner request, added 2026-12-31)
-- The app was built feature on feature, so the same values or logic may now live in several places. The architect reviews the whole codebase and lists repeated values and logic, dead code and anything slow, each with a recommendation. The owner approves the cleanups one by one. **No behaviour change**: the app looks and works exactly the same, only simpler and faster.
 
 ### Search also matches level names (added 2026-12-29)
 - The Exercises search, the day-editor picker and Swap match exercise names only. A search for "pike", "diamond", "archer", "ring dip", "toes-to-bar" or "tuck planche" finds nothing although the level exists inside a ladder, so a friend may create a near-duplicate. From the starter library's UX review (optional 1).
