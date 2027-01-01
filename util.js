@@ -159,6 +159,12 @@ export function targetText(item, mode) {
   return item.note ? `${text} · ${item.note}` : text;
 }
 
+export function startingTarget(exercise) {
+  if (exercise.mode === MODES.WEIGHTED) return { reps: 8, weight: 0 };
+  if (exercise.mode === MODES.BODYWEIGHT_PROGRESSION) return { targetReps: 5, targetRung: exercise.rungs[0] };
+  return { targetDuration: 20, targetRung: exercise.rungs[0] };
+}
+
 // "rest 2:30", "no rest timer", or '' when the item uses the default rest.
 export function restText(item) {
   const r = item?.restSeconds;

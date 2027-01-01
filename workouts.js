@@ -1,7 +1,7 @@
 // Single Workout (day) editor — a sub-view nested inside the Program screen.
 // Rendered by programs.js when the owner taps a day; not a top-level tab.
 import { db, updateWorkout, deleteWorkout } from './db.js';
-import { MODES, DEFAULT_REST_MS, escapeHtml, modeLabel, targetText, restText, formatClock, parseNumber } from './util.js';
+import { MODES, DEFAULT_REST_MS, escapeHtml, modeLabel, targetText, startingTarget, restText, formatClock, parseNumber } from './util.js';
 import { icon, modeIconHtml, confirmSheet } from './ui.js';
 
 const section = () => document.getElementById('screen-program');
@@ -167,11 +167,7 @@ function drawPicker(workout, onBack, all) {
     row.addEventListener('click', () => {
       pickedExerciseId = row.dataset.pick;
       const ex = all.find((e) => e.id === pickedExerciseId);
-      targetDraft = ex.mode === MODES.WEIGHTED
-        ? { sets: 3, reps: 8, weight: 0 }
-        : ex.mode === MODES.BODYWEIGHT_PROGRESSION
-          ? { sets: 3, targetReps: 5, targetRung: ex.rungs[0] }
-          : { sets: 3, targetDuration: 20, targetRung: ex.rungs[0] };
+      targetDraft = { sets: 3, ...startingTarget(ex) };
       subView = 'targets';
       renderWorkoutEditor(workout.id, onBack);
     });
