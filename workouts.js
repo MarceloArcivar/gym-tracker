@@ -1,7 +1,7 @@
 // Single Workout (day) editor — a sub-view nested inside the Program screen.
 // Rendered by programs.js when the owner taps a day; not a top-level tab.
 import { db, updateWorkout, deleteWorkout } from './db.js';
-import { MODES, DEFAULT_REST_MS, escapeHtml, modeLabel, targetText, startingTarget, restText, formatClock, parseNumber } from './util.js';
+import { MODES, DEFAULT_REST_MS, escapeHtml, modeLabel, searchMatch, targetText, startingTarget, restText, formatClock, parseNumber } from './util.js';
 import { icon, modeIconHtml, confirmSheet } from './ui.js';
 
 const section = () => document.getElementById('screen-program');
@@ -134,7 +134,7 @@ async function renderPicker(workout, onBack) {
 }
 
 function drawPicker(workout, onBack, all) {
-  const filtered = all.filter((ex) => ex.name.toLowerCase().includes(search.toLowerCase()));
+  const filtered = all.map((ex) => ({ ex, match: searchMatch(ex, search) })).filter(({ match }) => match);
 
   section().innerHTML = `
     <button type="button" class="back-btn" id="p-cancel">${icon('chevronLeft')}${escapeHtml(workout.name)}</button>
@@ -142,10 +142,10 @@ function drawPicker(workout, onBack, all) {
     <div class="field"><input type="search" id="p-search" placeholder="Search library" aria-label="Search library" value="${escapeHtml(search)}"></div>
     ${filtered.length === 0
       ? '<div class="empty-state">No exercises match. Add one in the Exercises tab first.</div>'
-      : `<div class="card list-card">${filtered.map((ex) => `
+      : `<div class="card list-card">${filtered.map(({ ex, match }) => `
           <button type="button" class="lrow tap" data-pick="${ex.id}">
             ${modeIconHtml(ex.mode)}
-            <span class="tt"><span class="a">${escapeHtml(ex.name)}</span><span class="b">${modeLabel(ex.mode)}</span></span>
+            <span class="tt"><span class="a">${escapeHtml(ex.name)}</span><span class="b">${modeLabel(ex.mode)}${match.level ? ` · Level: ${escapeHtml(match.level)}` : ''}</span></span>
           </button>
         `).join('')}</div>`
     }

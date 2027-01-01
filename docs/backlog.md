@@ -45,12 +45,6 @@ None ready right now.
 - Safari can clear a website's stored data after 7 days without a visit. The Home Screen app (built 2026-12-31) is not subject to this, so friends who follow the first-run Add to Home Screen step are already covered.
 - **What's left:** ask the browser for persistent storage (`navigator.storage.persist()`) for people who choose Continue in the browser. Left out of Home Screen install (Gate 1 answer 2): some browsers show a permission prompt for it, which needs its own wording, and its effect can't be checked by hand.
 
-### Search also matches level names (added 2026-12-29)
-- The Exercises search, the day-editor picker and Swap match exercise names only. A search for "pike", "diamond", "archer", "ring dip", "toes-to-bar" or "tuck planche" finds nothing although the level exists inside a ladder, so a friend may create a near-duplicate. From the starter library's UX review (optional 1).
-
-### New exercise pre-filled from the search text (added 2026-12-29)
-- When a search finds nothing, "New exercise" starts with the search text as the name. From the starter library's UX review (optional 2).
-
 ### Show "Skipped" on the edit-past-set page
 - In Exercise History, the edit page for a skipped set gives no sign that it's skipped, except the "Mark not skipped" button. Idea: subtitle "<date> · Skipped". Suggested by the ux-designer during clear-set (2026-12-28) and kept out of that fix because it changes every skipped set.
 

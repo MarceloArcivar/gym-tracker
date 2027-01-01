@@ -41,6 +41,16 @@ export function escapeHtml(str) {
   return div.innerHTML.replace(/"/g, '&quot;');
 }
 
+// Library search (Exercises tab, day-editor picker, Swap): matches the name or,
+// for a ladder or skill-hold, one of its levels, capitals ignored. null = no
+// match; { level: null } = the name matches; { level } = only that level does.
+export function searchMatch(exercise, query) {
+  const q = (query || '').trim().toLowerCase();
+  if (!q || exercise.name.toLowerCase().includes(q)) return { level: null };
+  const level = (exercise.rungs || []).find((r) => r.toLowerCase().includes(q));
+  return level ? { level } : null;
+}
+
 // Escapes a name for a large heading and keeps hyphenated words ("Pull-up")
 // from breaking at the hyphen.
 export function titleHtml(name) {

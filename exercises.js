@@ -3,7 +3,7 @@
 import { db, createExercise, updateExercise, changeExerciseMode, changeExerciseLevels, deleteExercise, getExerciseUsage } from './db.js';
 import { listLadderPresets, saveLadderPreset } from './presets.js';
 import { renderExerciseHistoryScreen, resetExerciseHistory } from './exercise-history.js';
-import { MUSCLES, MODES, WEIGHT_INCREMENTS, escapeHtml, modeLabel, plural, isUntagged } from './util.js';
+import { MUSCLES, MODES, WEIGHT_INCREMENTS, escapeHtml, modeLabel, plural, isUntagged, searchMatch } from './util.js';
 import { icon, modeIconHtml, confirmSheet, noticeSheet } from './ui.js';
 import { listMissingStarterExercises, addMissingStarterExercises } from './starter-exercises.js';
 
@@ -64,11 +64,9 @@ async function renderList() {
 
 function drawList() {
   const all = library;
-  const filtered = all.filter((ex) => {
-    const matchesMode = filterMode === 'all' || ex.mode === filterMode;
-    const matchesSearch = ex.name.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesMode && matchesSearch;
-  });
+  const filtered = all.filter((ex) => filterMode === 'all' || ex.mode === filterMode)
+    .map((ex) => ({ ex, match: searchMatch(ex, searchQuery) }))
+    .filter(({ match }) => match);
 
   section().innerHTML = `
     <h1 class="h-title">Exercises</h1>
@@ -85,7 +83,7 @@ function drawList() {
     ${blockedMessage ? `<div class="warn-note">${escapeHtml(blockedMessage)}</div>` : ''}
     ${filtered.length === 0
       ? '<div class="empty-state">No exercises match.</div>'
-      : `<div class="card list-card" id="ex-list">${filtered.map(exerciseRowHtml).join('')}</div>`
+      : `<div class="card list-card" id="ex-list">${filtered.map(({ ex, match }) => exerciseRowHtml(ex, match.level)).join('')}</div>`
     }
     <button type="button" class="btn ex-new" id="ex-new">${icon('plus')}New exercise</button>
     <button type="button" class="btn btn-soft" id="ex-add-common">Add common exercises</button>
@@ -115,7 +113,8 @@ function drawList() {
       renderExercisesScreen();
     });
   });
-  document.getElementById('ex-new').addEventListener('click', () => openForm(null, 'list'));
+  const newName = filtered.length === 0 ? searchQuery.trim() : '';
+  document.getElementById('ex-new').addEventListener('click', () => openForm(null, 'list', newName));
   document.getElementById('ex-add-common').addEventListener('click', handleAddCommon);
 }
 
@@ -169,10 +168,12 @@ async function handleAddCommon() {
   }
 }
 
-function exerciseRowHtml(ex) {
+function exerciseRowHtml(ex, matchedLevel = null) {
   const sub = ex.mode === MODES.WEIGHTED
     ? (isUntagged(ex) ? 'Weighted' : `Weighted · ${escapeHtml(ex.muscles[0])}`)
-    : `${modeLabel(ex.mode)} · ${escapeHtml((ex.rungs || []).join(' → '))}`;
+    : matchedLevel
+      ? `${modeLabel(ex.mode)} · Level: ${escapeHtml(matchedLevel)}`
+      : `${modeLabel(ex.mode)} · ${escapeHtml((ex.rungs || []).join(' → '))}`;
   return `
     <button type="button" class="lrow tap" data-history-id="${ex.id}">
       ${modeIconHtml(ex.mode)}
@@ -217,7 +218,7 @@ async function handleDelete(id) {
 
 // ---------- Form view (add / edit) ----------
 
-async function openForm(id, returnTo = 'list') {
+async function openForm(id, returnTo = 'list', newName = '') {
   editingId = id;
   formReturnsTo = returnTo;
   if (id) {
@@ -229,7 +230,7 @@ async function openForm(id, returnTo = 'list') {
   } else {
     formMode = MODES.WEIGHTED;
     formRungs = [];
-    formName = '';
+    formName = newName;
     formMuscle = '';
   }
   view = 'form';

@@ -13,7 +13,7 @@ import {
   MODES, escapeHtml, modeLabel, newId, now, todayString, humanDate,
   formatKg, formatSetsSummary, formatSet, compareSets, bestSet, titleHtml,
   buildChunks, targetRepsFor, targetText, isAddedLoad, compareSessions, isLevelUp,
-  QUALITIES, rungPos, parseNumber, formatClock, workoutTotals, DEFAULT_REST_MS, DIAL_CIRCUMFERENCE
+  QUALITIES, rungPos, parseNumber, formatClock, workoutTotals, DEFAULT_REST_MS, DIAL_CIRCUMFERENCE, searchMatch
 } from './util.js';
 import { primeSound, tickHoldEnding, tickRestEnding, chimeLevelUp, soundToggleHtml, wireSoundToggle } from './sound.js';
 import { icon, openSheet, confirmSheet, noticeSheet, closeActiveSheet, modeIconHtml, wait, replayAnimation, countUp, prefersReducedMotion } from './ui.js';
@@ -1211,13 +1211,13 @@ async function openSwapSheet(index) {
   });
   const list = sheet.body.querySelector('#sw-list');
   const renderList = (q) => {
-    const filtered = all.filter((ex) => ex.name.toLowerCase().includes(q.toLowerCase()));
+    const filtered = all.map((ex) => ({ ex, match: searchMatch(ex, q) })).filter(({ match }) => match);
     list.innerHTML = filtered.length === 0
       ? '<div class="empty-state">No matches.</div>'
-      : filtered.map((ex) => `
+      : filtered.map(({ ex, match }) => `
           <button type="button" class="lrow tap" data-swap-pick="${ex.id}">
             ${modeIconHtml(ex.mode)}
-            <span class="tt"><span class="a">${escapeHtml(ex.name)}</span><span class="b">${modeLabel(ex.mode)}</span></span>
+            <span class="tt"><span class="a">${escapeHtml(ex.name)}</span><span class="b">${modeLabel(ex.mode)}${match.level ? ` · Level: ${escapeHtml(match.level)}` : ''}</span></span>
           </button>
         `).join('');
   };
