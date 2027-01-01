@@ -374,7 +374,7 @@ function wireReview() {
   document.getElementById('pi-back').addEventListener('click', () => { stage = 'paste'; draft = null; rerender(); });
   document.getElementById('pi-name').addEventListener('input', (e) => { draft.programName = e.target.value; });
   document.getElementById('pi-goal').addEventListener('change', (e) => {
-    draft.goal = Math.min(7, Math.max(1, Math.round(Number(e.target.value)) || draft.goal));
+    draft.goal = Math.min(7, Math.max(1, Math.round(parseNumber(e.target.value) ?? NaN) || draft.goal));
     e.target.value = draft.goal;
   });
   el.querySelectorAll('[data-day-name]').forEach((input) => {

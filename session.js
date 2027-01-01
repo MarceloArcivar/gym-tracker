@@ -669,7 +669,7 @@ async function openEditSetSheet(setId) {
     if (stepBtn) {
       const key = stepBtn.dataset.step;
       const input = sheet.body.querySelector(`[data-field="${key}"]`);
-      const v = Math.max(0, (Number(input.value) || 0) + steps[key] * Number(stepBtn.dataset.dir));
+      const v = Math.max(0, (parseNumber(input.value) ?? 0) + steps[key] * Number(stepBtn.dataset.dir));
       input.value = formatKg(v);
       replayAnimation(input, Number(stepBtn.dataset.dir) > 0 ? 'tick-up' : 'tick-down');
       return;
