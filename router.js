@@ -10,6 +10,7 @@ import { renderProgramScreen, openCreateForm } from './programs.js';
 import { renderExercisesScreen, openExerciseHistory } from './exercises.js';
 import { renderOnboardingScreen } from './onboarding.js';
 import { addStarterLibraryIfNewPhone } from './starter-exercises.js';
+import { keepDataOnPhone } from './backup.js';
 import { getOrCreateSessionForWorkout, renderSessionScreen } from './session.js';
 import { renderBodyScreen } from './body.js';
 import { renderQuickTimerScreen } from './quick-timer.js';
@@ -108,6 +109,7 @@ async function enterApp(startTab) {
   document.getElementById('tab-bar').hidden = false;
   initTabs();
   showScreen(startTab);
+  if (await db.programs.count() > 0) keepDataOnPhone();
 }
 
 // The welcome screen (onboarding). Build my own opens the Program tab's
@@ -123,7 +125,7 @@ function showWelcome() {
     if (jumpTo === 'program-create') {
       openCreateForm({
         onCancel: showWelcome,
-        onCreated: () => { document.getElementById('tab-bar').hidden = false; }
+        onCreated: () => { document.getElementById('tab-bar').hidden = false; keepDataOnPhone(); }
       });
       await enterApp('program');
       document.getElementById('tab-bar').hidden = true;

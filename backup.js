@@ -3,6 +3,30 @@ import { todayString } from './util.js';
 import { isUntouchedStarterLibrary } from './starter-exercises.js';
 import { downloadFile } from './ui.js';
 
+// Asks the browser to keep this app's data instead of clearing it when space
+// runs low or (Safari) after 7 days without a visit. Some browsers decide by
+// themselves, silently; a refusal changes nothing and goes to the console only.
+export async function keepDataOnPhone() {
+  try {
+    if (!navigator.storage?.persist) return;
+    if (await navigator.storage.persisted()) return;
+    const kept = await navigator.storage.persist();
+    if (!kept) console.info('The browser did not agree to keep the data for good.');
+  } catch (err) {
+    console.error('Asking to keep the data failed:', err);
+  }
+}
+
+// true = the browser keeps the data; false = it may clear it; null = unknown.
+export async function isDataKept() {
+  try {
+    if (!navigator.storage?.persisted) return null;
+    return await navigator.storage.persisted();
+  } catch {
+    return null;
+  }
+}
+
 export const BACKUP_TABLES = ['programs', 'workouts', 'exercises', 'ladderPresets', 'sessions', 'sets', 'bodyMetrics'];
 
 export async function downloadFullBackup() {

@@ -4,9 +4,9 @@
 import { eraseAllData } from './db.js';
 import { exportAllDataAsCsv } from './export.js';
 import { icon, openSheet, confirmSheet, noticeSheet, modeIconHtml } from './ui.js';
-import { shouldOfferInstall, installPlatform, renderInstallInstructions, onInstallStateChange } from './install-guide.js';
+import { isStandalone, shouldOfferInstall, installPlatform, renderInstallInstructions, onInstallStateChange } from './install-guide.js';
 import { checkLibrary, convertLibrary } from './library-check.js';
-import { downloadFullBackup } from './backup.js';
+import { downloadFullBackup, isDataKept } from './backup.js';
 import { openRestorePicker } from './restore.js';
 import { getUntaggedExercises, openMuscleTaggingSheet } from './muscle-tagging.js';
 import { escapeHtml, plural, modeLabel } from './util.js';
@@ -23,6 +23,16 @@ export function renderSettingsScreen(onBack) {
   backupFile = null;
   convertResult = null;
   render(onBack);
+}
+
+// Reassures when the browser keeps the data; warns only in a browser tab (the
+// Home Screen app isn't cleared after 7 days, whatever the browser reports).
+async function showStorageLine() {
+  const kept = await isDataKept();
+  const line = document.getElementById('st-storage');
+  if (!line) return;
+  if (kept === true) line.textContent = 'This browser keeps your data on this phone.';
+  else if (kept === false && !isStandalone()) line.textContent = 'This browser may clear your data if you don\'t open the app for a while. Add it to your Home Screen, or download a backup now and then.';
 }
 
 function render(onBack) {
@@ -66,7 +76,9 @@ function render(onBack) {
     </div>
 
     <div class="app-version">${escapeHtml(VERSION_LABEL)}</div>
+    <div class="app-version storage-line" id="st-storage"></div>
   `;
+  showStorageLine();
 
   document.getElementById('st-back').addEventListener('click', () => onBack());
   document.getElementById('st-check').addEventListener('click', () => { view = 'check'; render(onBack); });

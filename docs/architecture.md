@@ -100,7 +100,8 @@ export.js               CSV export (two files: sets, body metrics)
 backup.js               the JSON backup file: BACKUP_TABLES, downloadFullBackup, readBackupFile (checks a
                         picked file), countBackupData / countPhoneData (the restore review's counts;
                         countPhoneData also says onlyStarterList: only the untouched starter list and
-                        every other table empty, so restore needs no phone backup first)
+                        every other table empty, so restore needs no phone backup first), keepDataOnPhone / isDataKept
+                        (asks the browser to keep the data; Settings' storage line)
 library-check.js        Settings → Check my library: preview + calisthenics conversion
 plan-import.js          pure text ↔ plan: parser (parsePlan), writer (planToText, the same format back; keep
                         the two in step), suggestMuscle word list, FORMAT_EXAMPLE, and the AI chat
@@ -171,6 +172,8 @@ No state library, no central store.
 
 Entirely local: IndexedDB via Dexie (database name `gymTracker`, schema version 1 — see `data-model.md`). No server, no API, no network call for any feature. If a task seems to need a server, stop and ask.
 
+**Keeping the data:** each time the app opens with at least one program (and right after Build my own's Create program), `keepDataOnPhone` in `backup.js` asks the browser to keep the data for good (`navigator.storage.persist()`, only when not already granted). Browsers decide by themselves, usually silently; a refusal changes nothing (console only). Safari can otherwise clear a browser tab's data after 7 days without a visit; the Home Screen app is not cleared that way.
+
 Every record's `id` (UUID) + `modifiedAt` exist so a future sync layer *could* be added — **sync is not built**.
 
 Files leave the device only when the owner taps a download: CSV export (two `.csv` files) and the JSON backup (Settings → Download a full backup, the restore review's "Back up this phone first", and Library check). A backup file comes back in only when the owner picks one with Restore from a backup (in Settings, or on the welcome screen); it is read from the phone with the file picker, still with no network.
@@ -186,7 +189,7 @@ Files leave the device only when the owner taps a download: CSV export (two `.cs
 - **Styling lives in `style.css`.** A `style="…"` attribute is allowed only for a value worked out while the app runs, never for fixed styling. Three do this on purpose: the level-up particles' direction, colour and delay (`session.js`), the PR rows' slide-in order (`session.js`), and each muscle bar's length (`progress-screen.js`).
 - **Security rule (Content-Security-Policy, in `index.html`):** `default-src 'self'`; scripts from this site only and never inline (no `<script>` blocks, no `on…=""` attributes); styles may be inline; images from self or `data:`; no outside connections. So: no CDNs, no external fonts or APIs. New scripts get their own `.js` file.
 - **Offline cache:** every file the app loads must be listed in `SHELL_FILES` in `sw.js`, and the version bumped whenever that list changes. A missing file breaks the app offline.
-- **Version (one place):** `version.js` holds `VERSION_LABEL` (the line at the bottom of Settings, e.g. "Beta · 1 Jan 2027") and `CACHE_VERSION` (currently 15). `sw-register.js` registers `sw.js?v=<CACHE_VERSION>` and `sw.js` names its cache `gym-tracker-v<that number>`, so changing `CACHE_VERSION` is the cache bump; `CACHE_NAME` in `sw.js` is never edited by hand. Bump it, and update the label, for every release friends should pick up.
+- **Version (one place):** `version.js` holds `VERSION_LABEL` (the line at the bottom of Settings, e.g. "Beta · 1 Jan 2027") and `CACHE_VERSION` (currently 16). `sw-register.js` registers `sw.js?v=<CACHE_VERSION>` and `sw.js` names its cache `gym-tracker-v<that number>`, so changing `CACHE_VERSION` is the cache bump; `CACHE_NAME` in `sw.js` is never edited by hand. Bump it, and update the label, for every release friends should pick up.
 
 ## Offline
 
