@@ -36,9 +36,6 @@ None open right now.
 
 ## Ready
 
-### Copy my plan as text
-- Export the active program in the same text format the importer reads (`user-flows.md` Flow 6), copied to the clipboard. This makes import ↔ export a round trip.
-
 ### "Convert with AI" prompt helper
 - A button that copies a ready-made prompt to the clipboard, so the owner can ask any AI chat to rewrite a messy plan into the import format. The app itself stays offline: no network calls and no API keys.
 

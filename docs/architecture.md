@@ -66,7 +66,8 @@ sound.js                Web Audio countdown ticks + level-up chime; on/off toggl
 — screens (one render<Screen>Screen() each) —
 home.js                 Today tab
 progress-screen.js      Progress tab: period figures, exercise groups from the engine, muscle bars; reads only
-programs.js             Program tab (overview with the Other programs list + Make active, create-program form; hosts import + day editor)
+programs.js             Program tab (overview with copy the plan as text, the Other programs list + Make active,
+                        create-program form; hosts import + day editor)
 workouts.js             day editor — sub-view of Program
 exercises.js            Exercises tab (library list, add/edit form; hosts history)
 exercise-history.js     exercise detail + history — sub-view of Exercises; edits sets via set-editor.js
@@ -95,7 +96,8 @@ backup.js               the JSON backup file: BACKUP_TABLES, downloadFullBackup,
                         countPhoneData also says onlyStarterList: only the untouched starter list and
                         every other table empty, so restore needs no phone backup first)
 library-check.js        Settings → Check my library: preview + calisthenics conversion
-plan-import.js          pure text → plan parser + suggestMuscle word list (no DB, no DOM)
+plan-import.js          pure text ↔ plan: parser (parsePlan), writer (planToText, the same format back; keep
+                        the two in step), suggestMuscle word list (no DB, no DOM)
 muscle-tagging.js       shared Tag muscle groups sheet: untagged list + quick tagging (used by Today
                         and Settings → Check my library; writes only an exercise's muscles)
 install-guide.js        Add to Home Screen helper: phone type (installPlatform, ?device=iphone|android dev
@@ -111,7 +113,9 @@ restore.js              shared Restore a backup page (openRestorePicker): file p
                         the caller's section (Settings, and the welcome screen in onboarding.js)
 
 — dev / reference (not loaded by the app) —
-plan-import-test.html   dev check page: runs plan-import.js against sample text
+plan-import-test.html   dev check page: runs plan-import.js against sample text, plus a round-trip check
+plan-export-test.js     (planToText → parsePlan on a made-up program in memory, PASS/FAIL per line; never
+                        loads db.js or Dexie)
 engine-test.html        dev check page: runs every progression-engine.md §7 scenario through
 engine-test.js          progression-rules.js with in-memory data (never loads db.js or Dexie);
 engine-test-scenarios.js  the scenarios as data; ?show-fail adds one deliberate FAIL row
