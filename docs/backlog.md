@@ -21,8 +21,8 @@ None open right now.
 
 ## Bugs
 
-### Renaming or removing a ladder level leaves a day's target on the old level (found 2027-01-01)
-- In Exercises → Edit exercise, renaming or removing a level of a bodyweight ladder or skill-hold while the exercise is in a day leaves that day's target rung (`targetRung`) on a level the ladder no longer has. The day row and the day preview still show the old level's name (no "undefined"); the day editor's level picker then shows the first level, and a new workout on that day is pre-filled with the old name. Found while fixing the mode-change bug and left out of it (Gate 1 answer 5).
+### Edit set rewrites a set on a removed level to the easiest level (found 2027-01-01)
+- When a level is removed from a bodyweight ladder or skill-hold in Edit exercise, past sets logged on it keep the removed name (decided in the ladder-level rename fix). On the shared edit page (Exercise History or Past workouts → tap a set), the level dropdown has no choice for that name, so the browser shows the first level, and **Save changes silently rewrites the set to the easiest level**, even when only the reps were corrected. It is the only effect of a removed level that changes data without asking. Related, quieter effects of a removed level in history, left as they are: those sets rank below the easiest level, so the next workout can get a false PR and gold Level-up, and Exercise History's trend line dips. An open workout that still targets a removed level logs it unless a level chip is tapped. Left out of the ladder-level rename fix (Gate 1 answer 6).
 
 ---
 

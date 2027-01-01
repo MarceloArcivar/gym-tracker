@@ -24,7 +24,10 @@ db.js                   the Dexie `db`, the schema, and all shared read/write he
                         and updateSets (several sets in one transaction, for carry-forward);
                         changeExerciseMode (saves a new mode and gives the exercise's entries in
                         every day the new mode's starting target, one transaction, refused while
-                        the exercise has any set row)
+                        the exercise has any set row); changeExerciseLevels (a same-mode ladder or
+                        hold edit: saves the exercise, renames or moves the days' target levels, and
+                        renames the level in past sessions and sets without bumping modifiedAt, one
+                        transaction, refused if the mode differs)
 util.js                 constants (MUSCLES, MODES, WEIGHT_INCREMENTS, QUALITIES, DEFAULT_REST_MS,
                         DIAL_CIRCUMFERENCE) + isUntagged + pure helpers: ids/dates (newId, now,
                         dateString: the only date formatter, todayString calls it; humanDate…), typed

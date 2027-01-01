@@ -15,7 +15,7 @@ Describes the Dexie schema in `db.js` as it is today (database `gymTracker`, **v
 | **Workout** | A named **template** day within a Program (e.g. "Pull A"). Lists exercises with targets. Intent only — never actual performance. |
 | **Session** | One dated, real occurrence of a Workout — created when "Start" is tapped. Snapshots the Workout's targets so later template edits don't rewrite history. |
 | **Set** | One performed unit within a Session, in the Exercise's mode's shape. |
-| **Rung** | One step on a laddered exercise's progression (e.g. "Straddle"). Applies to `bodyweight-progression` and `skill-hold` only. |
+| **Rung** | One step on a laddered exercise's progression (e.g. "Straddle"). Applies to `bodyweight-progression` and `skill-hold` only. Stored by **name** (no number), in the exercise's `rungs`, a WorkoutItem's `targetRung` and a Set's `rung`; a name no longer in the ladder ranks below the easiest level. |
 | **Ladder preset** | A named, reusable ordered list of rungs, copyable into any laddered exercise. |
 | **Qualifying session** | (Progression) a session that counts toward a streak — see `progression-engine.md`. |
 
@@ -45,6 +45,7 @@ Indexed on `id, name, mode`.
 - **Deletion guard:** deleting is blocked if the exercise is used in any Workout or has any Sets (`getExerciseUsage`).
 - **Mode lock:** the form won't change `mode` once the exercise has any Sets.
 - **Mode change re-targets the days:** while the mode can still change, saving a new mode for an exercise that is planned in any Workout (of any program, inactive ones too) goes through `changeExerciseMode` in `db.js`, after a confirm sheet. In **one transaction** over `exercises`, `workouts` and `sets` it refuses (throws, writes nothing) if the exercise has any Set row, saves the exercise, and rewrites every WorkoutItem of that exercise in every Workout to the new mode's starting target (`startingTarget` in `util.js`, worked out from the exercise as saved, so a ladder's first level is the one just typed). See WorkoutItem below. An exercise in no Workout is saved with `updateExercise` as before.
+- **Level rename and remove follow into the days:** rungs are stored by **name**, and WorkoutItems, session snapshots and Sets point at a level by that name. When a ladder or skill-hold is saved in its own mode and a level was renamed or removed (worked out in `exercises.js` from which name each form box opened with: kept / renamed / removed), the save goes through `changeExerciseLevels(id, changes, { renamed, moved })` in `db.js`. `renamed` maps an old level name to its new name; `moved` maps a removed level to its fallback (the nearest easier level that is kept or renamed, under its new name, else the easiest level of the new ladder). In **one transaction** over `exercises`, `workouts`, `sessions` and `sets` it refuses (throws, writes nothing) if the saved mode differs from the form's, saves the exercise, rewrites each matching `targetRung` in every Workout of every program (one lookup per entry through the two maps, so a swap can't chain; only changed Workouts are written, with one shared `modifiedAt`), and, **for renames only**, rewrites `targetRung` in matching `targetsSnapshot` entries and `rung` on this exercise's Sets, **without** bumping their `modifiedAt`. Removed levels are never rewritten in sessions or sets. Any failure rolls everything back. A save with no renamed or removed level (only added or reordered levels, or other fields) still uses `updateExercise`. The form refuses two levels with the same name (trimmed, capitals ignored) on every ladder or skill-hold save, so a ladder can't hold a duplicate name.
 - **Leftover fields:** an exercise converted by Settings → Check my library (weighted → ladder) keeps its old `increment`. A mode change in Edit exercise does the same, as it always has: the old mode's exercise fields stay on the record (e.g. `increment` after weighted → ladder, `rungs` after ladder → weighted). Fields of the "other" mode can exist on a record; code must read by `mode`, not by which fields are present.
 - **Name matching:** Import from text matches library exercises by name, ignoring case and punctuation, and the library's mode wins. Loading a sample reuses a library exercise only when name **and** mode match. Both rules are deliberate (decided 2026-12-28).
 - **Starter list:** `starter-exercises.js` holds 76 common exercises (52 weighted, 24 bodyweight ladders and skill-holds), each with one muscle and an `increment` or `rungs`. When the app opens on a phone with **0 exercises and 0 programs**, all 76 are added in one transaction before the welcome screen shows (also after Erase all). It only adds ordinary Exercise records; it never changes or removes one. A starter name counts as already there when a library exercise has the same `normalizeName` (name only, mode ignored, like import). Names it shares with a sample in `seed.js` have the same name, mode and rungs, so loading a sample reuses them.
@@ -92,6 +93,7 @@ sets        number
 // skill-hold:              targetRung, targetDuration (seconds)
 ```
 After a library conversion an item may also keep its old `reps`/`weight` next to the new `targetRung`/`targetReps`. Read by the exercise's mode.
+`targetRung` follows the ladder: a renamed level gives it the new name, and a removed level moves it to the fallback level (`changeExerciseLevels`, see Exercise above). Every other field of the entry is kept exactly.
 
 Optional WorkoutItem fields (added 2026-12-27 for plan import; also editable in the day editor). Missing/`null` on older items means today's behaviour. Not indexed → **no Dexie version bump**; sessions copy them via `targetsSnapshot`.
 ```
@@ -115,7 +117,7 @@ id              UUID
 workoutId       UUID           → Workout.id    // this is how a session's WORKOUT DAY is found (needed by the engine)
 programId       UUID           → Program.id
 date            string (YYYY-MM-DD)
-targetsSnapshot WorkoutItem[]  // deep copy at Start; template edits after never affect it
+targetsSnapshot WorkoutItem[]  // deep copy at Start; template edits after never affect it (only a level rename reaches it, below)
 modifiedAt      number         // set at creation only
 ```
 Indexed on `id, workoutId, date`.
@@ -125,6 +127,7 @@ Indexed on `id, workoutId, date`.
 - **Counts as a workout** (Today's week strip, "Last workout", the Past workouts "Doesn't count" marker and the Progress tab's days-trained figure) when it has ≥ 3 done sets, or all of them if it planned fewer (`countsAsWorkout` and `MIN_SETS` in `progress.js`). A session that closed by itself still counts if it meets this rule. Progression and history use every set.
 - **Deleting a session** is possible only when **none** of its sets is logged: Past workouts → **Delete this workout** calls `deleteEmptySession` in `db.js`, which in one transaction removes all its set rows (unlogged, skipped or cleared) and then the session, and refuses (throws, deletes nothing) if any set is `done`. Its Workout day is not touched. Apart from this, only "Erase all my data" and Restore from a backup (which replaces every session with the file's) remove sessions.
 - The library conversion rewrites `targetsSnapshot` of affected sessions **without** touching `modifiedAt`, so old unfinished sessions don't come back to life.
+- **Level rename:** renaming a level in Edit exercise (`changeExerciseLevels`) rewrites `targetRung` in this exercise's `targetsSnapshot` entries from the old name to the new one, also **without** touching `modifiedAt`. A removed level stays in the snapshot as it was.
 
 ### Set (`db.sets`)
 ```
@@ -152,6 +155,7 @@ Indexed on `id, sessionId, exerciseId`. **One Set shape covers all three modes.*
 - **Swap:** re-points the not-yet-logged rows of one exercise block to the new `exerciseId` and re-fills their values. The rows stay where they are.
 - **Carry forward:** logging a set copies its values to the later not-yet-logged sets of the same block (weight+reps / rung+reps / rung for holds).
 - **Library conversion** adds `rung` to sets that had none, keeps their `weight`/`reps`, and does **not** bump `modifiedAt`.
+- **Level rename** (`changeExerciseLevels`): every Set of the exercise whose `rung` is a renamed level (logged, skipped or not yet logged; a cleared set's `null` is left alone) gets the new name, and `modifiedAt` is **not** bumped, so an old workout isn't revived and the order is kept. Nothing else changes. Sets on a **removed** level keep the removed name; it is no longer in the ladder, so it ranks below the easiest level (`rungPos` -1).
 
 **The progression engine reads the sets, plus each session's `workoutId`, `date` and `targetsSnapshot`, plus the current Workout's target.** It groups by `(exerciseId, session's workoutId)` and evaluates per `progression-engine.md`. No progression state is stored anywhere — it's always recomputed.
 
