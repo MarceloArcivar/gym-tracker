@@ -38,7 +38,7 @@ export function parseNumber(value) {
 export function escapeHtml(str) {
   const div = document.createElement('div');
   div.textContent = str ?? '';
-  return div.innerHTML;
+  return div.innerHTML.replace(/"/g, '&quot;');
 }
 
 // Escapes a name for a large heading and keeps hyphenated words ("Pull-up")
