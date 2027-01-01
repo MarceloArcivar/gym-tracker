@@ -321,16 +321,16 @@ function weightedFieldsHtml(existing) {
 function ladderFieldsHtml(presets) {
   return `
     <div class="field">
-      <label class="fl">Rung ladder (easiest → hardest)</label>
+      <label class="fl">Levels (easiest → hardest)</label>
       <div id="f-rung-list">${formRungs.map((r, i) => rungRowHtml(r, i)).join('')}</div>
-      <button type="button" class="btn btn-soft btn-small add-rung" id="f-add-rung">${icon('plus')}Add rung</button>
+      <button type="button" class="btn btn-soft btn-small add-rung" id="f-add-rung">${icon('plus')}Add level</button>
     </div>
     ${presets.length > 0 ? `
       <div class="field">
         <label class="fl">Or load a preset</label>
         <select id="f-preset-select">
           <option value="">Choose a preset…</option>
-          ${presets.map((p) => `<option value="${p.id}">${escapeHtml(p.name)} (${p.rungs.length} rungs)</option>`).join('')}
+          ${presets.map((p) => `<option value="${p.id}">${escapeHtml(p.name)} (${p.rungs.length} levels)</option>`).join('')}
         </select>
       </div>
     ` : ''}
@@ -349,8 +349,8 @@ function ladderFieldsHtml(presets) {
 function rungRowHtml(rung, index) {
   return `
     <div class="inline-input rung-row" data-rung-row="${index}">
-      <input type="text" value="${escapeHtml(rung.name)}" data-rung-input="${index}" placeholder="Rung name" aria-label="Rung ${index + 1}">
-      <button type="button" class="icon-btn" data-remove-rung="${index}" aria-label="Remove rung">${icon('close')}</button>
+      <input type="text" value="${escapeHtml(rung.name)}" data-rung-input="${index}" placeholder="Level name" aria-label="Level ${index + 1}">
+      <button type="button" class="icon-btn" data-remove-rung="${index}" aria-label="Remove level">${icon('close')}</button>
     </div>
   `;
 }

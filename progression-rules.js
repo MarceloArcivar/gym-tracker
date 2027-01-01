@@ -158,7 +158,7 @@ export function judgeProgression({ exercise, workout, sessions, sets: givenSets 
     return {
       state: 'plateau',
       level,
-      justification: `${windowSessions.length} sessions at ${levelDisplay(exercise, level)} without hitting target. Consider a deload, a variation, or an easier rung.`
+      justification: `${windowSessions.length} sessions at ${levelDisplay(exercise, level)} without hitting target. Consider a deload, a variation, or an easier level.`
     };
   }
 

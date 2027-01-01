@@ -29,7 +29,7 @@ Evaluate in this order; the first match wins. All counts are in **qualifying ses
 
 2. **Ready to progress** — if the **last 3 sessions** at the current level were all "hitting target" (per §1). → **Loud celebratory nudge.** Suggest: weighted → add one `increment`; laddered → advance to the next rung on the ladder.
 
-3. **Plateau** — if there have been **5 or more sessions** at the current level and the last 3 were **not** all on target (i.e. stuck, not progressing, not a fresh drop). → Quiet nudge: suggest a deload, a variation, or an easier rung.
+3. **Plateau** — if there have been **5 or more sessions** at the current level and the last 3 were **not** all on target (i.e. stuck, not progressing, not a fresh drop). → Quiet nudge: suggest a deload, a variation, or an easier level (the on-screen text says "level", never "rung").
 
 4. **Holding** — anything else (fewer than 3 clean sessions in a row, still building up). → **No nudge** mid-workout. The history view may show calm progress ("2 of 3 clean sessions at 60 kg"); this is display only and never interrupts.
 

@@ -239,7 +239,7 @@ function firstWorkoutHintHtml(screen) {
       </div>
       <ul class="sess-hint-list">
         <li>${icon('check')}<span>${firstLine}</span></li>
-        <li>${icon('ladder')}<span><b>Rungs:</b> some bodyweight moves and holds have levels, from easiest to hardest. Pick the rung you actually did.</span></li>
+        <li>${icon('ladder')}<span><b>Levels:</b> some bodyweight moves and holds have levels, from easiest to hardest. Pick the level you actually did.</span></li>
         <li>${icon('arrowUp')}<span><b>Moving up:</b> hit every target 3 times in a row on this day of your plan, and the app suggests a step up. Nothing changes unless you say yes.</span></li>
       </ul>
     </div>
@@ -525,7 +525,7 @@ function stepperHtml({ key, label, value, unit = '', inputmode = 'numeric' }) {
 
 function rungChipsHtml(exercise, selected, id = 's-rung-chips') {
   return `
-    <div class="eyebrow ctl-label">Rung</div>
+    <div class="eyebrow ctl-label">Level</div>
     <div class="chips" id="${id}">
       ${exercise.rungs.map((r) => `<button type="button" class="chip ${r === selected ? 'on' : ''}" data-rung="${escapeHtml(r)}">${escapeHtml(r)}</button>`).join('')}
     </div>
@@ -1273,7 +1273,7 @@ function renderLevelUp(exercise, workoutId, state) {
   closeActiveSheet();
   const { suggestion } = state;
   const isWeight = suggestion.kind === 'weight';
-  const headline = isWeight ? 'Time to add<br>weight' : "You've earned<br>the next rung";
+  const headline = isWeight ? 'Time to add<br>weight' : "You've earned<br>the next level";
   const fromLabel = isWeight ? `${formatKg(suggestion.from)} kg` : escapeHtml(suggestion.from);
   const toLabel = suggestion.to == null ? null : (isWeight ? `${formatKg(suggestion.to)} kg` : escapeHtml(suggestion.to));
 

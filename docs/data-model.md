@@ -15,7 +15,7 @@ Describes the Dexie schema in `db.js` as it is today (database `gymTracker`, **v
 | **Workout** | A named **template** day within a Program (e.g. "Pull A"). Lists exercises with targets. Intent only — never actual performance. |
 | **Session** | One dated, real occurrence of a Workout — created when "Start" is tapped. Snapshots the Workout's targets so later template edits don't rewrite history. |
 | **Set** | One performed unit within a Session, in the Exercise's mode's shape. |
-| **Rung** | One step on a laddered exercise's progression (e.g. "Straddle"). Applies to `bodyweight-progression` and `skill-hold` only. Stored by **name** (no number), in the exercise's `rungs`, a WorkoutItem's `targetRung` and a Set's `rung`; a name no longer in the ladder ranks below the easiest level. |
+| **Rung** | One step on a laddered exercise's progression (e.g. "Straddle"). Applies to `bodyweight-progression` and `skill-hold` only. Stored by **name** (no number), in the exercise's `rungs`, a WorkoutItem's `targetRung` and a Set's `rung`; a name no longer in the ladder ranks below the easiest level. "Rung" is the code's word only: on screen it is always **level**. |
 | **Ladder preset** | A named, reusable ordered list of rungs, copyable into any laddered exercise. |
 | **Qualifying session** | (Progression) a session that counts toward a streak — see `progression-engine.md`. |
 

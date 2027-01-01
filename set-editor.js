@@ -21,7 +21,7 @@ export async function renderSetEditor({ section, setId, backLabel, onDone }) {
   const removedRung = typeof set.rung === 'string' && set.rung !== '' && rungPos(exercise, set.rung) === -1;
   const rungSelect = () => `
     <div class="field">
-      <label class="fl" for="es-rung">Rung</label>
+      <label class="fl" for="es-rung">Level</label>
       <select id="es-rung">${removedRung ? `<option value="${escapeHtml(set.rung)}" selected>${escapeHtml(set.rung)} (removed)</option>` : ''}${exercise.rungs.map((r) => `<option value="${escapeHtml(r)}" ${r === set.rung ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}</select>
     </div>`;
 

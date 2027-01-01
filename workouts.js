@@ -192,14 +192,14 @@ async function renderTargetForm(workout, onBack) {
       ${rangeFieldHtml()}
     ` : exercise.mode === MODES.BODYWEIGHT_PROGRESSION ? `
       <div class="field">
-        <label class="fl" for="t-rung">Target rung</label>
+        <label class="fl" for="t-rung">Target level</label>
         <select id="t-rung">${exercise.rungs.map((r) => `<option value="${escapeHtml(r)}" ${r === targetDraft.targetRung ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}</select>
       </div>
       <div class="field"><label class="fl" for="t-reps">Reps</label><input type="text" id="t-reps" inputmode="numeric" value="${targetDraft.targetReps}"></div>
       ${rangeFieldHtml()}
     ` : `
       <div class="field">
-        <label class="fl" for="t-rung">Target rung</label>
+        <label class="fl" for="t-rung">Target level</label>
         <select id="t-rung">${exercise.rungs.map((r) => `<option value="${escapeHtml(r)}" ${r === targetDraft.targetRung ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}</select>
       </div>
       <div class="field"><label class="fl" for="t-duration">Duration (seconds)</label><input type="text" id="t-duration" inputmode="numeric" value="${targetDraft.targetDuration}"></div>
