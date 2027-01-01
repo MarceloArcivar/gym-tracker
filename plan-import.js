@@ -113,6 +113,8 @@ function parseLoad(text) {
   if (!t || t === '-') return { kind: 'none', text: t };
   const lower = t.toLowerCase();
   if (/^(bw|body ?weight)$/.test(lower)) return { kind: 'bw', text: t };
+  const level = t.match(/^(?:bw|body ?weight)\s*[-:·]\s*(.+)$/i);
+  if (level) return { kind: 'bw', text: t, rung: level[1].trim() };
   if (/band/.test(lower)) return { kind: 'band', text: t, rung: capitalize(t) };
   const m = t.match(/^(\+)?\s*(\d+(?:[.,]\d+)?)\s*(kg|kgs|kilo|kilos)?\b\s*(.*)$/i);
   if (m && !/^(lb|lbs|pound)/i.test(m[4])) {
@@ -154,7 +156,7 @@ function buildItem(name, note, piece, load, rest) {
   if (piece.duration) {
     item.mode = MODES.SKILL_HOLD;
     item.targetDuration = piece.duration;
-    item.targetRung = load.kind === 'band' ? load.rung : DEFAULT_RUNG;
+    item.targetRung = load.rung || DEFAULT_RUNG;
     if (load.kind === 'weight' || load.kind === 'unknown') item.loadNote = load.text;
   } else if (load.kind === 'weight') {
     item.mode = MODES.WEIGHTED;
@@ -164,7 +166,7 @@ function buildItem(name, note, piece, load, rest) {
   } else if (load.kind === 'bw' || load.kind === 'band') {
     item.mode = MODES.BODYWEIGHT_PROGRESSION;
     item.targetReps = piece.reps;
-    item.targetRung = load.kind === 'band' ? load.rung : DEFAULT_RUNG;
+    item.targetRung = load.rung || DEFAULT_RUNG;
   } else {
     item.mode = MODES.WEIGHTED;
     item.reps = piece.reps;

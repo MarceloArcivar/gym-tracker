@@ -57,9 +57,10 @@ function renderPaste() {
         <li>A <b>day</b> is a line without <code>|</code>, e.g. <code>MONDAY – Pull</code>. A weekday or "Day 1" at the start is dropped; the rest is the day's name.</li>
         <li>Each <b>exercise</b>: <code>Name | sets x target | load | rest</code>. Load and rest can be left out.</li>
         <li><b>Target:</b> <code>4x5</code> · <code>3x8-10</code> (range) · <code>3x40s</code> or <code>1x5 min</code> (a hold) · <code>3x8/leg</code> · <code>1x10 attempts</code> · <code>3x8s + 10</code> (two exercises in one line).</li>
-        <li><b>Load:</b> <code>50 kg</code> · <code>+10 kg</code> (added to bodyweight) · <code>20 kg per hand</code> · <code>BW</code> · <code>Medium band</code>.</li>
+        <li><b>Load:</b> <code>50 kg</code> · <code>+10 kg</code> (added to bodyweight) · <code>20 kg per hand</code> · <code>BW</code> · <code>BW – Tuck</code> (bodyweight at a level) · <code>Medium band</code>.</li>
         <li><b>Rest:</b> <code>90s</code> · <code>2 min</code> · <code>-</code> for no rest timer.</li>
         <li>Words in brackets, like <code>(check set)</code>, are kept as a note.</li>
+        <li>Tip: <b>Copy my plan as text</b> on the Program tab writes your current plan in this format.</li>
       </ul>
       <pre class="pi-example">${escapeHtml(FORMAT_EXAMPLE)}</pre>
       <button type="button" class="btn-text" id="pi-copy">Copy example</button>
