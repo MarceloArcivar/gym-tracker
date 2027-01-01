@@ -1,9 +1,10 @@
-// Program screen: active program header, its days, import-a-plan button, Other programs list (Make active), create-program form.
+// Program screen: active program header, its days, import-a-plan button, copy the plan as text, Other programs list (Make active), create-program form.
 import { db, getActiveProgram, createProgram, setActiveProgram, getWorkoutsForProgram, createWorkout, getInProgressSession } from './db.js';
 import { renderWorkoutEditor } from './workouts.js';
 import { renderPlanImportScreen } from './plan-import-screen.js';
+import { planToText } from './plan-import.js';
 import { escapeHtml, todayString, humanDate, plural, parseNumber } from './util.js';
-import { icon, confirmSheet, noticeSheet } from './ui.js';
+import { icon, openSheet, confirmSheet, noticeSheet } from './ui.js';
 
 const section = () => document.getElementById('screen-program');
 
@@ -65,6 +66,14 @@ async function renderOverview() {
     .sort((a, b) => (b.startedAt || '').localeCompare(a.startedAt || '') || (b.modifiedAt || 0) - (a.modifiedAt || 0));
   const dayCounts = {};
   for (const w of await db.workouts.toArray()) dayCounts[w.programId] = (dayCounts[w.programId] || 0) + 1;
+  const exercises = await db.exercises.toArray();
+  // Built during the render because iPhone Safari only allows a clipboard write straight from the tap.
+  let plan = null;
+  try {
+    plan = planToText(workouts, Object.fromEntries(exercises.map((e) => [e.id, e])));
+  } catch (err) {
+    console.error('Plan to text failed:', err);
+  }
 
   section().innerHTML = `
     <div class="eyebrow">Active program</div>
@@ -82,6 +91,8 @@ async function renderOverview() {
     }
     <button type="button" class="btn btn-ghost p-add-day" id="p-add-day">${icon('plus')}Add a day</button>
     <button type="button" class="btn btn-soft" id="p-import">${icon('note')}Import a new program from text</button>
+    <button type="button" class="btn btn-soft" id="p-copy">Copy my plan as text</button>
+    <div class="note">Copies your days and exercises as text, to keep in Notes, send to a friend, or paste back in with Import.</div>
     ${others.length === 0 ? '' : `
       <div class="section-label">Other programs</div>
       <div class="card list-card">${others.map((p) => `
@@ -111,6 +122,7 @@ async function renderOverview() {
     });
   });
   document.getElementById('p-import').addEventListener('click', openImport);
+  document.getElementById('p-copy').addEventListener('click', () => copyPlan(plan, program.name));
   document.getElementById('p-add-day').addEventListener('click', async () => {
     const workout = await createWorkout({ programId: program.id, name: `Day ${workouts.length + 1}` });
     currentWorkoutId = workout.id;
@@ -143,6 +155,60 @@ async function switchTo(next, current) {
   }
   window.scrollTo(0, 0);
   renderProgramScreen();
+}
+
+// No await before writeText: iPhone Safari refuses a clipboard write that isn't straight from the tap.
+function copyPlan(plan, programName) {
+  if (!plan) {
+    noticeSheet({ title: "Couldn't copy your plan", message: 'Something in this plan couldn\'t be written as text. Nothing was changed.' });
+    return;
+  }
+  if (!plan.text) {
+    noticeSheet({ title: 'Nothing to copy', message: `${programName} has no exercises yet. Add exercises to a day first, then try again.` });
+    return;
+  }
+  let writing;
+  try {
+    writing = navigator.clipboard.writeText(plan.text);
+  } catch (err) {
+    console.error('Clipboard write failed:', err);
+    copyByHand(plan.text);
+    return;
+  }
+  Promise.resolve(writing).then(
+    () => noticeSheet({
+      title: 'Plan copied',
+      message: `${plural(plan.dayCount, 'day')} and ${plural(plan.exerciseCount, 'exercise')} are on your clipboard. Paste them into Notes or a message. To use them again, paste them into Import a new program from text. The program name and weekly goal aren't included, so you type those there.`
+    }),
+    (err) => {
+      console.error('Clipboard write failed:', err);
+      copyByHand(plan.text);
+    }
+  );
+}
+
+function copyByHand(text) {
+  const sheet = openSheet({
+    title: 'Copy it by hand',
+    bodyHtml: `
+      <p class="sheet-msg">Your browser didn't let the app copy. Your whole plan is in the box below: tap and hold inside it, choose Select All, then Copy.</p>
+      <div class="field">
+        <label class="fl" for="p-copy-text">Your plan</label>
+        <textarea id="p-copy-text" class="pi-text" readonly rows="10" spellcheck="false">${escapeHtml(text)}</textarea>
+      </div>
+      <p class="sheet-note">Nothing was changed. The program name and weekly goal aren't in the text.</p>
+      <button type="button" class="btn" id="p-copy-done">Done</button>
+    `
+  });
+  const box = sheet.body.querySelector('#p-copy-text');
+  // Keeps the sheet's drag-to-close from firing while scrolling or selecting inside the box.
+  box.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+  setTimeout(() => {
+    box.focus();
+    box.select();
+    box.setSelectionRange(0, box.value.length);
+  }, 320);
+  sheet.body.querySelector('#p-copy-done').addEventListener('click', () => sheet.close());
 }
 
 function openImport() {
