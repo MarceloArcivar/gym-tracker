@@ -21,8 +21,8 @@ None open right now.
 
 ## Bugs
 
-### Changing an exercise's mode leaves its day targets in the old mode (found 2027-01-01)
-- Changing an exercise's mode in Exercises → Edit exercise (possible only while it has no logged sets) while it's in a day leaves that day's target in the old mode's fields, so the day row can read e.g. "3 × undefined @ undefined" until the target is edited again. Found in the code review round (Gate 1 answer 11) and not fixed that round.
+### Renaming or removing a ladder level leaves a day's target on the old level (found 2027-01-01)
+- In Exercises → Edit exercise, renaming or removing a level of a bodyweight ladder or skill-hold while the exercise is in a day leaves that day's target rung (`targetRung`) on a level the ladder no longer has. The day row and the day preview still show the old level's name (no "undefined"); the day editor's level picker then shows the first level, and a new workout on that day is pre-filled with the old name. Found while fixing the mode-change bug and left out of it (Gate 1 answer 5).
 
 ---
 
@@ -94,4 +94,6 @@ Left out when import was built (2026-12-27):
 
 ## Housekeeping
 
-None open right now.
+### The mode lock note says "logged sets" but counts every set row (found 2027-01-01)
+- Edit exercise locks the mode once the exercise has **any** set row (logged, skipped or not yet logged; every Start creates a row for each planned set), which is the right rule: every row carries the old mode's pre-filled values. But the note reads "Mode is locked because this exercise has N logged sets", which can count sets that were never logged, so a friend might think data is missing.
+- **Fix:** change the note to "Mode is locked because this exercise has been in a workout." (no count), and align `requirements.md` (Exercise library acceptance: "the mode is locked once the exercise has logged sets") and `user-flows.md` Flow 9 item 5 ("locked once sets are logged") to "locked once the exercise has been in a workout". The rule itself doesn't change. From the mode-change fix (Gate 1 answer 6).

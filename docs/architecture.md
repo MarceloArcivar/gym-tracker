@@ -21,15 +21,20 @@ lib/fonts/              self-hosted Fraunces + Inter (variable woff2)
 — core —
 db.js                   the Dexie `db`, the schema, and all shared read/write helpers; pure helpers on
                         data already loaded (groupSetsBySession, findOpenSession, lastSessionForWorkout)
-                        and updateSets (several sets in one transaction, for carry-forward)
+                        and updateSets (several sets in one transaction, for carry-forward);
+                        changeExerciseMode (saves a new mode and gives the exercise's entries in
+                        every day the new mode's starting target, one transaction, refused while
+                        the exercise has any set row)
 util.js                 constants (MUSCLES, MODES, WEIGHT_INCREMENTS, QUALITIES, DEFAULT_REST_MS,
                         DIAL_CIRCUMFERENCE) + isUntagged + pure helpers: ids/dates (newId, now,
                         dateString: the only date formatter, todayString calls it; humanDate…), typed
                         numbers (parseNumber: comma-aware, null when blank or unreadable), the "m:ss"
-                        clock (formatClock), target/set text (targetText, restText, formatSet,
-                        formatSetsSummary, isAddedLoad), set ranking (compareSets, bestSet, setScore,
-                        isLevelUp, rungPos, findPrs: PRs at the time per session, used by Exercise
-                        History, Past workouts and Progress), workout totals (workoutTotals: kg,
+                        clock (formatClock), starting target per mode (startingTarget: the day
+                        editor's Add exercise and a mode change), target/set text (targetText,
+                        restText, formatSet, formatSetsSummary, isAddedLoad), set ranking
+                        (compareSets, bestSet, setScore, isLevelUp, rungPos, findPrs: PRs at the
+                        time per session, used by Exercise History, Past workouts and Progress),
+                        workout totals (workoutTotals: kg,
                         bodyweight reps, seconds held; the summary and Today's Last workout), session
                         comparison (compareSessions: mirrors the engine's sessionPerformance in
                         progression-rules.js, keep the two in step), session blocks (buildChunks,
