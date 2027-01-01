@@ -1,7 +1,7 @@
 // Edit-a-past-set page, shared by Exercise History and Past workouts.
 // Renders into the section the caller gives it; onDone returns to the caller.
 import { db, updateSet, clearSet } from './db.js';
-import { MODES, QUALITIES, escapeHtml, humanDate, formatSet, isAddedLoad, parseNumber } from './util.js';
+import { MODES, QUALITIES, escapeHtml, humanDate, formatSet, isAddedLoad, parseNumber, rungPos } from './util.js';
 import { icon, confirmSheet, noticeSheet } from './ui.js';
 
 function isClearedSet(set) {
@@ -18,10 +18,11 @@ export async function renderSetEditor({ section, setId, backLabel, onDone }) {
   const unlogged = !set.done && !set.skipped;
   const added = isAddedLoad(session?.targetsSnapshot, set.exerciseId);
 
+  const removedRung = typeof set.rung === 'string' && set.rung !== '' && rungPos(exercise, set.rung) === -1;
   const rungSelect = () => `
     <div class="field">
       <label class="fl" for="es-rung">Rung</label>
-      <select id="es-rung">${exercise.rungs.map((r) => `<option value="${escapeHtml(r)}" ${r === set.rung ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}</select>
+      <select id="es-rung">${removedRung ? `<option value="${escapeHtml(set.rung)}" selected>${escapeHtml(set.rung)} (removed)</option>` : ''}${exercise.rungs.map((r) => `<option value="${escapeHtml(r)}" ${r === set.rung ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}</select>
     </div>`;
 
   section.innerHTML = `
