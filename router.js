@@ -27,6 +27,7 @@ const RENDERERS = {
     onQuickTimer: startQuickTimer,
     onSettings: openSettings,
     onPastWorkouts: () => openPastWorkouts('today'),
+    onOpenProgram: () => showScreen('program', { fromTab: true }),
     justFinished: !!opts.finished
   }),
   progress: (opts) => renderProgressScreen({
@@ -91,7 +92,11 @@ function openPastWorkouts(backTo = 'today') {
   renderPastWorkoutsScreen(() => showScreen(backTo, { keepPeriod: true }), TAB_LABELS[backTo]);
 }
 
+let tabsReady = false;
+
 function initTabs() {
+  if (tabsReady) return;
+  tabsReady = true;
   document.querySelectorAll('.tab').forEach((button) => {
     const tab = button.dataset.tab;
     button.innerHTML = `${icon(tab)}<span class="tab-label">${TAB_LABELS[tab]}</span>`;
@@ -105,6 +110,31 @@ async function enterApp(startTab) {
   showScreen(startTab);
 }
 
+// The welcome screen (onboarding). Build my own opens the Program tab's
+// create form with the tab bar hidden, so setup isn't left by accident:
+// Cancel comes back here, Create program shows the tab bar.
+function showWelcome() {
+  for (const tab of TABS) document.getElementById(`screen-${tab}`).hidden = true;
+  for (const s of FULL_SCREENS) document.getElementById(`screen-${s}`).hidden = true;
+  document.getElementById('tab-bar').hidden = true;
+  currentTab = null;
+  document.getElementById('screen-onboarding').hidden = false;
+  renderOnboardingScreen(async ({ jumpTo }) => {
+    if (jumpTo === 'program-create') {
+      openCreateForm({
+        onCancel: showWelcome,
+        onCreated: () => { document.getElementById('tab-bar').hidden = false; }
+      });
+      await enterApp('program');
+      document.getElementById('tab-bar').hidden = true;
+    } else if (jumpTo === 'program') {
+      await enterApp('program');
+    } else {
+      await enterApp('today');
+    }
+  });
+}
+
 async function start() {
   const programCount = await db.programs.count();
 
@@ -114,17 +144,7 @@ async function start() {
     } catch (err) {
       console.error('Failed to add the starter exercises:', err);
     }
-    document.getElementById('screen-onboarding').hidden = false;
-    renderOnboardingScreen(async ({ jumpTo }) => {
-      if (jumpTo === 'program-create') {
-        openCreateForm();
-        await enterApp('program');
-      } else if (jumpTo === 'program') {
-        await enterApp('program');
-      } else {
-        await enterApp('today');
-      }
-    });
+    showWelcome();
   } else {
     await enterApp('today');
   }

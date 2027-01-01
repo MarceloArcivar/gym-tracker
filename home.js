@@ -111,7 +111,7 @@ async function openDayPreview(workout, lastDate, onStart) {
 // The callbacks are supplied by router.js — home.js never navigates itself.
 export async function renderTodayScreen(args) {
   lastArgs = args;
-  const { onStartWorkout, onQuickTimer, onSettings, onPastWorkouts, justFinished = false } = args;
+  const { onStartWorkout, onQuickTimer, onSettings, onPastWorkouts, onOpenProgram, justFinished = false } = args;
   const program = await getActiveProgram();
 
   const wireCommon = () => {
@@ -135,11 +135,13 @@ export async function renderTodayScreen(args) {
   if (workouts.length === 0) {
     section().innerHTML = `
       ${headerHtml(program.name)}
-      <div class="empty-state">This program has no days yet. Add some in the Program tab.</div>
+      <div class="empty-state">This program has no days yet.</div>
+      <button type="button" class="btn" id="h-add-first-day">${icon('plus')}Add your first day</button>
       ${pastWorkoutsCardHtml('h-past-workouts')}
       ${quickTimerButtonHtml()}
     `;
     wireCommon();
+    document.getElementById('h-add-first-day').addEventListener('click', () => onOpenProgram?.());
     return;
   }
 

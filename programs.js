@@ -11,11 +11,14 @@ const section = () => document.getElementById('screen-program');
 let view = 'overview'; // 'overview' | 'create' | 'day' | 'import'
 let currentWorkoutId = null;
 let goToday = null;
+let fromSetup = null; // { onCancel, onCreated } while the create form was opened from the welcome screen
 
 // Called by onboarding's "Build my own" path so the Program tab opens
 // straight into the create-program form instead of the (empty) overview.
-export function openCreateForm() {
+// The router's onCancel brings the welcome screen back.
+export function openCreateForm(setup = null) {
   view = 'create';
+  fromSetup = setup;
 }
 
 // The router passes onGoToday so a saved import can land on Today.
@@ -35,6 +38,17 @@ export async function renderProgramScreen(opts = {}) {
     await renderOverview();
   }
 }
+
+// Shown until some day of the active program has an exercise.
+const NEXT_STEPS_HTML = `
+  <div class="card next-steps">
+    <div class="eyebrow">Next steps</div>
+    <ol>
+      <li>Add a day, e.g. "Push" or "Legs", with <b>Add a day</b> below.</li>
+      <li>Open the day and add exercises, each with its target.</li>
+      <li>Go to Today and tap <b>Start workout</b>.</li>
+    </ol>
+  </div>`;
 
 function backToOverview() {
   view = 'overview';
@@ -79,8 +93,9 @@ async function renderOverview() {
     <div class="eyebrow">Active program</div>
     <h1 class="h-title">${escapeHtml(program.name)}</h1>
     <div class="h-sub">Started ${escapeHtml(humanDate(program.startedAt))} · Goal: ${plural(program.sessionsPerWeekGoal, 'day')} a week</div>
+    ${workouts.some((w) => w.exercises.length > 0) ? '' : NEXT_STEPS_HTML}
     ${workouts.length === 0
-      ? '<div class="empty-state">No days yet. Add the first one below.</div>'
+      ? ''
       : `<div class="card list-card">${workouts.map((w) => `
           <button type="button" class="lrow tap" data-day="${w.id}">
             <span class="ico">${escapeHtml(w.name[0] || '?')}</span>
@@ -206,7 +221,10 @@ function renderCreateForm() {
 
   document.getElementById('c-cancel').addEventListener('click', () => {
     view = 'overview';
-    renderProgramScreen();
+    const setup = fromSetup;
+    fromSetup = null;
+    if (setup) setup.onCancel();
+    else renderProgramScreen();
   });
   document.getElementById('c-save').addEventListener('click', async () => {
     const name = document.getElementById('c-name').value.trim();
@@ -216,6 +234,8 @@ function renderCreateForm() {
     const program = await createProgram({ name, startedAt, sessionsPerWeekGoal });
     await setActiveProgram(program.id);
     view = 'overview';
+    fromSetup?.onCreated();
+    fromSetup = null;
     renderProgramScreen();
   });
 }

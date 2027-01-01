@@ -137,7 +137,7 @@ docs/                   these documents (architecture-explainer.html = plain-lan
 
 ### Screens and navigation
 
-`index.html` has nine sections: five tabs (`today`, `progress`, `program`, `exercises`, `body`) and four full-screen views (`onboarding`, `session`, `settings`, `past-workouts`). The **quick timer reuses the `session` section** (it is never open at the same time as a workout). The tab bar is hidden during onboarding, the session and the quick timer; it stays visible on Settings and Past workouts, and tapping a tab leaves them.
+`index.html` has nine sections: five tabs (`today`, `progress`, `program`, `exercises`, `body`) and four full-screen views (`onboarding`, `session`, `settings`, `past-workouts`). The **quick timer reuses the `session` section** (it is never open at the same time as a workout). The tab bar is hidden during onboarding (including the New program form reached from Build my own, whose Cancel brings the welcome screen back through `router.js` `showWelcome`; `openCreateForm({ onCancel, onCreated })` in `programs.js`), the session and the quick timer; it stays visible on Settings and Past workouts, and tapping a tab leaves them.
 
 - `router.js` is the only module that moves between tabs and full-screen views. It passes callbacks (e.g. `onStartWorkout`, `onSettings`, `onPastWorkouts`) into the screens. **Main tab modules never import each other.**
 - **Past workouts** is opened from Today or Progress with `openPastWorkouts(backTo)` in `router.js` (`'today'` / `'progress'`). Its back button is labelled with the opener's tab name (`renderPastWorkoutsScreen(onBack, backLabel)`) and returns there with `showScreen(backTo, { keepPeriod: true })`, so Progress keeps its selected period (Today ignores it).
