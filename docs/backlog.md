@@ -21,8 +21,7 @@ None open right now.
 
 ## Bugs
 
-### Edit set rewrites a set on a removed level to the easiest level (found 2027-01-01)
-- When a level is removed from a bodyweight ladder or skill-hold in Edit exercise, past sets logged on it keep the removed name (decided in the ladder-level rename fix). On the shared edit page (Exercise History or Past workouts → tap a set), the level dropdown has no choice for that name, so the browser shows the first level, and **Save changes silently rewrites the set to the easiest level**, even when only the reps were corrected. It is the only effect of a removed level that changes data without asking. Related, quieter effects of a removed level in history, left as they are: those sets rank below the easiest level, so the next workout can get a false PR and gold Level-up, and Exercise History's trend line dips. An open workout that still targets a removed level logs it unless a level chip is tapped. And if another level is later renamed to a removed level's name, those old sets join the renamed level in history (rare, two separate edits; QA round 1 note 1, accepted). Left out of the ladder-level rename fix (Gate 1 answer 6).
+None open right now.
 
 ---
 
@@ -79,6 +78,9 @@ Left out when import was built (2026-12-27):
 ### Level-up history on the exercise
 - `user-flows.md` Flow 3 promised "current rung + level-up history … as a small ladder indicator". Exercise History currently shows the ladder only as text ("Tuck → Straddle → Full") and the current state per day.
 - Note: level-ups are not stored anywhere. A history would have to be rebuilt from past sets or targets, or the data model would need a change. Say so before building.
+
+### Sets on a removed level in history (added 2027-01-01)
+- When a level is removed from a bodyweight ladder or skill-hold in Edit exercise, past sets logged on it keep the removed name (decided in the ladder-level rename fix). Those sets rank below the easiest level, so the next workout can get a false PR and gold Level-up, and Exercise History's trend line dips. An open workout that still targets a removed level logs it unless a level chip is tapped. And if another level is later renamed to a removed level's name, those old sets join the renamed level in history (rare, two separate edits; QA round 1 note 1, accepted). The Edit set page already keeps a removed level on Save (edit-set-removed-level, 2027-01-01).
 
 ### Analytics beyond the Progress dashboard
 - Overload trends, estimated 1RM charts, etc. Deferred since the original plan. The Progress dashboard covers the first part.
