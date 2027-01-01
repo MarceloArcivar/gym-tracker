@@ -118,7 +118,9 @@ Beta-readiness fixes are built (2027-01-01), before sharing with friends: versio
 
 Two small Ideas are built (2027-01-01): the edit-set page says Skipped / Not logged, and the sound choice is remembered (Beta 3).
 
-**Next:** the owner tests Beta 3 on the local copy, then decides the push. The backlog has no Ready items; the owner picks from Housekeeping and the Ideas (no open Bugs).
+Beta 3 was tested and pushed live (2027-01-01).
+
+**Next:** collect the friends' feedback (WhatsApp). The backlog has no Bugs, Ready or Housekeeping items; the owner picks from the Ideas (Supersets is the recommended next big one, via `/build-feature`). The backlog has no Ready items; the owner picks from Housekeeping and the Ideas (no open Bugs).
 
 ## Decisions made (keep updated — must survive between sessions)
 
