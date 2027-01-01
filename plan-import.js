@@ -6,7 +6,9 @@
 //
 // Anything it isn't sure of is returned with status 'question' (needs a
 // decision on the review screen) or 'unreadable' (couldn't be read at all).
-import { MODES, MUSCLES } from './util.js';
+// planToText writes a program back in the same format; keep the two in step
+// (checked by the round trip on plan-import-test.html).
+import { MODES, MUSCLES, startingTarget } from './util.js';
 
 export const DEFAULT_RUNG = 'Bodyweight';
 
@@ -236,6 +238,94 @@ export function parsePlan(text) {
   });
 
   return { days };
+}
+
+// ========== Writing a program as text (the reverse of parsePlan) ==========
+
+function oneLine(text) {
+  return String(text ?? '').replace(/\s+/g, ' ').trim();
+}
+
+// Brackets would become a note, | would split the line, and × would read as
+// the letter x (changing the name's key), so they are written as spaces.
+function textName(name) {
+  return oneLine(String(name ?? '').replace(/[()|×✕✖]/g, ' '));
+}
+
+function textNote(note) {
+  return oneLine(String(note ?? '').replace(/[()|]/g, ' '));
+}
+
+function wholeCount(n, fallback) {
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+}
+
+function textSeconds(sec) {
+  return sec >= 60 && sec % 60 === 0 ? `${sec / 60} min` : `${sec}s`;
+}
+
+function textTarget(item, mode, start) {
+  const sets = wholeCount(item.sets, 3);
+  if (mode === MODES.SKILL_HOLD) return `${sets}x${textSeconds(wholeCount(item.targetDuration, start.targetDuration))}`;
+  const weighted = mode === MODES.WEIGHTED;
+  const base = wholeCount(weighted ? item.reps : item.targetReps, weighted ? start.reps : start.targetReps);
+  const range = Number.isInteger(item.repsMax) && item.repsMax > base ? `-${item.repsMax}` : '';
+  const side = PER_SIDE.includes(item.perSide) ? `/${item.perSide}` : '';
+  return `${sets}x${base}${range}${side}`;
+}
+
+function textLoad(item, mode, start) {
+  if (mode !== MODES.WEIGHTED) {
+    const rung = oneLine(String(item.targetRung ?? start.targetRung ?? '').replace(/\|/g, '/'));
+    return !rung || rung === DEFAULT_RUNG ? 'BW' : `BW – ${rung}`;
+  }
+  const weight = Number.isFinite(item.weight) ? item.weight : 0;
+  const notes = (item.loadNote || '').split(',').map((n) => oneLine(n.replace(/\|/g, ' '))).filter(Boolean);
+  const added = notes.includes('added');
+  const others = notes.filter((n) => n !== 'added').join(', ');
+  // A label alone makes the importer ask for the weight, so "still to fill in"
+  // survives; only when the label wouldn't read back as a label does it get "0 kg".
+  if (weight === 0 && !added && others && parseLoad(others).kind === 'unknown') return others;
+  return `${added ? '+' : ''}${weight} kg${others ? ` ${others}` : ''}`;
+}
+
+function textRest(restSeconds) {
+  if (restSeconds == null || !Number.isFinite(restSeconds) || restSeconds < 0) return null;
+  if (restSeconds === 0) return '-';
+  return textSeconds(Math.round(restSeconds));
+}
+
+// days: a program's workouts in order; exerciseById: { [id]: exercise }.
+// Empty days are left out; an item whose exercise is missing is left out too.
+export function planToText(days, exerciseById) {
+  const blocks = [];
+  let exerciseCount = 0;
+  for (const day of days || []) {
+    const lines = [];
+    for (const item of day.exercises || []) {
+      const exercise = exerciseById[item.exerciseId];
+      if (!exercise) {
+        console.error('Copy plan as text: no library exercise for item', item.exerciseId, 'in day', day.name);
+        continue;
+      }
+      const start = startingTarget({ ...exercise, rungs: exercise.rungs || [] });
+      const note = textNote(item.note);
+      const parts = [
+        `${textName(exercise.name)}${note ? ` (${note})` : ''}`,
+        textTarget(item, exercise.mode, start),
+        textLoad(item, exercise.mode, start)
+      ];
+      const rest = textRest(item.restSeconds);
+      if (rest) parts.push(rest);
+      lines.push(parts.join(' | '));
+    }
+    if (!lines.length) continue;
+    const name = oneLine(String(day.name ?? '').replace(/\|/g, '/'));
+    const n = blocks.length + 1;
+    blocks.push([name ? `Day ${n} – ${name}` : `Day ${n}`, ...lines].join('\n'));
+    exerciseCount += lines.length;
+  }
+  return { text: blocks.join('\n\n'), dayCount: blocks.length, exerciseCount };
 }
 
 // Checked in order, first match wins: specific phrases and skills come before
