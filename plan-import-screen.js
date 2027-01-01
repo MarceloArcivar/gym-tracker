@@ -6,11 +6,12 @@
 // a draft held in memory, and nothing is written until Save. Workout data
 // (sets) is never involved, so a lost draft costs only a re-paste.
 import { db, createProgramFromPlan } from './db.js';
-import { parsePlan, normalizeName, suggestMuscle, FORMAT_EXAMPLE, DEFAULT_RUNG } from './plan-import.js';
+import { parsePlan, normalizeName, suggestMuscle, FORMAT_EXAMPLE, AI_PROMPT, DEFAULT_RUNG } from './plan-import.js';
 import { MODES, MUSCLES, escapeHtml, modeLabel, plural, targetText, restText, parseNumber } from './util.js';
-import { icon, modeIconHtml, openSheet, noticeSheet } from './ui.js';
+import { icon, modeIconHtml, openSheet, noticeSheet, copyTextOrShow } from './ui.js';
 
 const MODE_LIST = [MODES.WEIGHTED, MODES.BODYWEIGHT_PROGRESSION, MODES.SKILL_HOLD];
+const AI_PROMPT_START = AI_PROMPT.slice(0, 50);
 
 let ctx = null;          // { el, onBack, onSaved, backLabel }
 let stage = 'paste';     // 'paste' | 'review'
@@ -51,6 +52,10 @@ function renderPaste() {
       <button type="button" class="btn btn-soft" id="pi-paste">Paste</button>
       <button type="button" class="btn btn-soft" id="pi-clear">Clear</button>
     </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-soft" id="pi-ai">Copy instructions for an AI chat</button>
+    </div>
+    <div class="note">Plan written another way? Paste these instructions and your plan into any AI chat, then copy its answer into the box above.</div>
     <details class="card pi-format">
       <summary>Show the format</summary>
       <ul class="pi-format-list">
@@ -61,6 +66,7 @@ function renderPaste() {
         <li><b>Rest:</b> <code>90s</code> · <code>2 min</code> · <code>-</code> for no rest timer.</li>
         <li>Words in brackets, like <code>(check set)</code>, are kept as a note.</li>
         <li>Tip: <b>Copy my plan as text</b> on the Program tab writes your current plan in this format.</li>
+        <li>Plan written another way? Use <b>Copy instructions for an AI chat</b> above.</li>
       </ul>
       <pre class="pi-example">${escapeHtml(FORMAT_EXAMPLE)}</pre>
       <button type="button" class="btn-text" id="pi-copy">Copy example</button>
@@ -102,10 +108,32 @@ function renderPaste() {
       noticeSheet({ title: "Couldn't copy", message: 'Your browser didn\'t allow it. Long-press the example to select and copy it.' });
     }
   });
+  // No await before copyTextOrShow: iPhone Safari refuses a clipboard write that isn't straight from the tap.
+  document.getElementById('pi-ai').addEventListener('click', () => {
+    copyTextOrShow(AI_PROMPT, {
+      copied: {
+        title: 'Instructions copied',
+        message: "Now open any AI chat, paste them in, and add your plan on the line after MY PLAN:. Send it, copy the chat's whole answer (most chats have a copy button under it), then come back here and tap Paste. Don't paste the instructions into this box: they're for the AI chat. The app only copied text and sends nothing anywhere."
+      },
+      byHand: {
+        title: 'Copy it by hand',
+        message: "Your browser didn't let the app copy. The instructions are in the box below: tap and hold inside it, choose Select All, then Copy.",
+        label: 'Instructions for the AI chat',
+        note: 'Nothing was changed. Paste them into any AI chat, add your plan after MY PLAN:, then copy its answer back into the box on this screen.'
+      }
+    });
+  });
   readBtn.addEventListener('click', readPlan);
 }
 
 async function readPlan() {
+  if (pastedText.includes(AI_PROMPT_START)) {
+    noticeSheet({
+      title: "That's the AI instructions",
+      message: "The box has the instructions for the AI chat, not a plan. Paste them into an AI chat with your plan, then paste the chat's answer here. Nothing was changed."
+    });
+    return;
+  }
   const parsed = parsePlan(pastedText);
   const lineCount = parsed.days.reduce((n, d) => n + d.entries.length, 0);
   if (lineCount === 0) {
